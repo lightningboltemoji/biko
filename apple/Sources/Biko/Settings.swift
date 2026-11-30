@@ -1,5 +1,7 @@
 // Settings, in a tab (decisions/biko.md §2.7): account, password, Secret
-// Key, devices and storage. Also export and import.
+// Key, devices and storage. Also export and import. With the notes on this Mac
+// (decisions/embedded.md), there are no other devices, and storage is a folder
+// to show and back up.
 
 import AppKit
 import BikoCore
@@ -64,6 +66,8 @@ struct SettingsPage: View {
     @State private var freshKey = generateSecretKey()
     @State private var shownKey: String?
     @State private var keyMessage: String?
+    @State private var storageMessage: String?
+    @State private var confirmingDelete = false
 
     enum KeyMode { case idle, add, remove }
 
@@ -73,14 +77,14 @@ struct SettingsPage: View {
         PageShell(title: "Settings") {
             PageSection(title: "Account") {
                 Text("Signed in as \(host.username ?? "—")").font(.sans(15))
-                Text(host.serverAddress).font(.sans(12.5)).foregroundStyle(Color.muted)
+                Text(host.onThisMac ? "On this Mac" : host.serverAddress).font(.sans(12.5)).foregroundStyle(Color.muted)
             }
             PageSection(title: "Password") {
                 ConsoleField(label: "Current password", text: $current, secure: true)
                 ConsoleField(label: "New password", text: $new, secure: true)
                 ConsoleField(label: "New password again", text: $again, secure: true)
                 HStack {
-                    Text(message ?? "Your other devices will be signed out.")
+                    Text(message ?? (host.onThisMac ? "" : "Your other devices will be signed out."))
                         .font(.sans(12)).foregroundStyle(Color.muted)
                     Spacer()
                     Button("Change password") { Task { await change() } }
@@ -91,7 +95,9 @@ struct SettingsPage: View {
             PageSection(title: "Secret Key") {
                 switch keyMode {
                 case .idle:
-                    Text(hasKey ? "On." : "Off. Protects your password if the server is breached.")
+                    Text(hasKey ? "On." : host.onThisMac
+                         ? "Off. Protects your password if someone copies this Mac's disk."
+                         : "Off. Protects your password if the server is breached.")
                         .font(.sans(13)).foregroundStyle(Color.muted)
                         .fixedSize(horizontal: false, vertical: true)
                     if let shownKey { SecretKeyBox(key: shownKey) }
@@ -100,7 +106,7 @@ struct SettingsPage: View {
                         Spacer()
                         if hasKey {
                             if shownKey == nil {
-                                Button("Show Secret Key") { shownKey = SecretKeys.load(username: user, server: host.serverAddress) }
+                                Button("Show Secret Key") { shownKey = SecretKeys.load(username: user, server: host.place) }
                                     .buttonStyle(ConsoleButtonStyle())
                             }
                             Button("Remove…") { keyMode = .remove; keyMessage = nil }.buttonStyle(ConsoleButtonStyle())
@@ -113,7 +119,9 @@ struct SettingsPage: View {
                     ConsoleField(label: "Password", text: $keyPassword, secure: true)
                     if let keyMessage { Text(keyMessage).font(.sans(12.5)).foregroundStyle(Color.danger) }
                     HStack(spacing: 10) {
-                        Text("Your other devices will be signed out.").font(.sans(12)).foregroundStyle(Color.muted)
+                        if !host.onThisMac {
+                            Text("Your other devices will be signed out.").font(.sans(12)).foregroundStyle(Color.muted)
+                        }
                         Spacer()
                         Button("Cancel") { keyMode = .idle; keyPassword = "" }.buttonStyle(ConsoleButtonStyle())
                         Button(keyMode == .add ? "Add Secret Key" : "Remove Secret Key") { Task { await changeKey() } }
@@ -122,31 +130,7 @@ struct SettingsPage: View {
                     }
                 }
             }
-            PageSection(title: "Devices") {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(devices) { d in
-                        HStack(alignment: .firstTextBaseline) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(d.label + (d.current ? "  · this Mac" : "")).font(.sans(13.5))
-                                Text(Date(timeIntervalSince1970: Double(d.last_seen_at) / 1000).formatted(.relative(presentation: .named)))
-                                    .font(.sans(12)).foregroundStyle(Color.muted)
-                            }
-                            Spacer()
-                            if !d.current {
-                                Button("Sign out") {
-                                    Task {
-                                        _ = await host.op { try $0.revokeSession(op: $1, id: d.id) }
-                                        await load()
-                                    }
-                                }
-                                .buttonStyle(ConsoleButtonStyle())
-                            }
-                        }
-                        .padding(.vertical, 9)
-                        .overlay(alignment: .bottom) { Rectangle().fill(Color.rule).frame(height: 1) }
-                    }
-                }
-            }
+            if !host.onThisMac { devicesSection }
             PageSection(title: "Storage") {
                 if let usage {
                     let used = ByteCountFormatter.string(fromByteCount: Int64(usage.used_bytes), countStyle: .file)
@@ -165,27 +149,106 @@ struct SettingsPage: View {
                 } else {
                     Text(host.status.online ? "Loading…" : "Unavailable offline.").font(.sans(13)).foregroundStyle(Color.muted)
                 }
+                if host.onThisMac {
+                    HStack(spacing: 10) {
+                        Text(storageMessage ?? "Kept in bikō's folder on this Mac. A backup is a folder any bikō server can serve.")
+                            .font(.sans(12)).foregroundStyle(Color.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer()
+                        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([host.localServerURL]) }
+                            .buttonStyle(ConsoleButtonStyle())
+                        Button("Back up…") { backUp() }.buttonStyle(ConsoleButtonStyle())
+                    }
+                }
             }
             PageSection(title: "This Mac") {
                 HStack {
-                    Text("Signing out deletes this Mac's copy of your notes.").font(.sans(13)).foregroundStyle(Color.muted)
+                    Text(host.onThisMac
+                         ? "Signing out keeps your notes in bikō's folder on this Mac. Sign in again to open them."
+                         : "Signing out deletes this Mac's copy of your notes.")
+                        .font(.sans(13)).foregroundStyle(Color.muted)
+                        .fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     Button("Sign out") {
-                        SecretKeys.delete(username: user, server: host.serverAddress)
+                        SecretKeys.delete(username: user, server: host.place)
                         Task { _ = await host.op { $0.signOut(op: $1) } }
                     }
-                    .buttonStyle(ConsoleButtonStyle(kind: .danger))
+                    .buttonStyle(ConsoleButtonStyle(kind: host.onThisMac ? .bordered : .danger))
+                }
+                if host.onThisMac {
+                    HStack {
+                        Text("Deleting moves the folder, and every note in it, to the Trash.")
+                            .font(.sans(13)).foregroundStyle(Color.muted)
+                        Spacer()
+                        Button("Delete notes…") { confirmingDelete = true }.buttonStyle(ConsoleButtonStyle(kind: .danger))
+                    }
+                    .confirmationDialog("Delete the notes on this Mac?", isPresented: $confirmingDelete) {
+                        Button("Move to Trash", role: .destructive) { Task { await deleteLocal() } }
+                    } message: {
+                        Text("You'll be signed out, and bikō's folder goes to the Trash. Empty the Trash and they're gone for good.")
+                    }
                 }
             }
         }
         .task { await load() }
-        .onAppear { hasKey = SecretKeys.has(username: user, server: host.serverAddress) }
+        .onAppear { hasKey = SecretKeys.has(username: user, server: host.place) }
+    }
+
+    private var devicesSection: some View {
+        PageSection(title: "Devices") {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(devices) { d in
+                    HStack(alignment: .firstTextBaseline) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(d.label + (d.current ? "  · this Mac" : "")).font(.sans(13.5))
+                            Text(Date(timeIntervalSince1970: Double(d.last_seen_at) / 1000).formatted(.relative(presentation: .named)))
+                                .font(.sans(12)).foregroundStyle(Color.muted)
+                        }
+                        Spacer()
+                        if !d.current {
+                            Button("Sign out") {
+                                Task {
+                                    _ = await host.op { try $0.revokeSession(op: $1, id: d.id) }
+                                    await load()
+                                }
+                            }
+                            .buttonStyle(ConsoleButtonStyle())
+                        }
+                    }
+                    .padding(.vertical, 9)
+                    .overlay(alignment: .bottom) { Rectangle().fill(Color.rule).frame(height: 1) }
+                }
+            }
+        }
+    }
+
+    /// A copy of this Mac's notes folder, made with the server's own backup.
+    private func backUp() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "bikō backup \(Date().formatted(.iso8601.year().month().day()))"
+        panel.prompt = "Back Up"
+        panel.message = "A copy of this Mac's notes folder, which any bikō server can serve."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        storageMessage = "Backing up…"
+        Task {
+            do {
+                try await host.backUpLocalNotes(to: url)
+                storageMessage = "Backed up to \(url.lastPathComponent)."
+            } catch {
+                storageMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func deleteLocal() async {
+        SecretKeys.delete(username: user, server: host.place)
+        do { try await host.deleteLocalNotes() } catch { model.say(error.localizedDescription) }
     }
 
     /// Adds or removes the Secret Key: a password change to the same password.
     private func changeKey() async {
         keyMessage = nil
-        let server = host.serverAddress
+        let server = host.place
         let current = hasKey ? SecretKeys.load(username: user, server: server) : nil
         let next = keyMode == .add ? freshKey : nil
         let pw = keyPassword
@@ -211,14 +274,14 @@ struct SettingsPage: View {
 
     private func load() async {
         guard host.phase == .unlocked else { return }
-        devices = (try? await host.op { $0.sessions(op: $1) }.get()) ?? []
+        if !host.onThisMac { devices = (try? await host.op { $0.sessions(op: $1) }.get()) ?? [] }
         usage = try? await host.op { $0.refreshUsage(op: $1) }.get()
     }
 
     private func change() async {
         message = nil
         // The Secret Key, if any, stays as it is.
-        let key = hasKey ? SecretKeys.load(username: user, server: host.serverAddress) : nil
+        let key = hasKey ? SecretKeys.load(username: user, server: host.place) : nil
         let (cur, nxt) = (current, new)
         let r = await host.op { $0.changePassword(op: $1, current: cur, currentSecret: key, new: nxt, newSecret: key) }
         do {

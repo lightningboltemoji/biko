@@ -1,34 +1,88 @@
-//! A native host for the sans-IO engine, and a killable in-process server.
+//! A native host for the sans-IO engine, and a killable server: on a port, or
+//! in process the way the Mac app hosts it (decisions/embedded.md).
 #![allow(dead_code)]
 
 use biko_core::engine::{
     AuthState, Config, Effect, Engine, Event, HttpBody, Method, OpId, OpResult, run_compute,
 };
 use biko_core::ids::{LogId, SpaceId};
+use biko_server::embedded::{self, Embedded};
 use futures_util::{SinkExt, StreamExt};
 use std::collections::BTreeMap;
 use std::future::IntoFuture;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::mpsc;
 use tokio_tungstenite::tungstenite::Message;
 
 // ------------------------------------------------------------ server
 
+/// How devices reach the server.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// HTTP and a WebSocket on a port, as every client does today.
+    Network,
+    /// In this process, without a socket, as the Mac app hosts it.
+    InProcess,
+}
+
+/// The in-process server, while it runs. Devices look it up for each request,
+/// so killing it (taking it out) is like a crash for them.
+pub type Local = Arc<Mutex<Option<Embedded>>>;
+
 pub struct TestServer {
     pub dir: tempfile::TempDir,
     pub port: u16,
+    pub kind: Kind,
     running: Option<(std::thread::JoinHandle<()>, std::sync::mpsc::Sender<()>)>,
+    pub local: Local,
     pub open_signup: bool,
     pub quota: Option<u64>,
     pub web_origins: Vec<String>,
 }
 
+/// Runs a future on a fresh runtime on its own thread, so a synchronous
+/// helper can call async code from inside a test's runtime.
+pub fn block_on_thread<T: Send + 'static>(
+    f: impl std::future::Future<Output = T> + Send + 'static,
+) -> T {
+    std::thread::spawn(move || {
+        tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(f)
+    })
+    .join()
+    .unwrap()
+}
+
 impl TestServer {
     pub fn new(open_signup: bool) -> TestServer {
         TestServer::with_quota(open_signup, None)
+    }
+
+    /// An open-signup server of either kind.
+    pub fn of(kind: Kind) -> TestServer {
+        match kind {
+            Kind::Network => TestServer::new(true),
+            Kind::InProcess => TestServer::in_process(),
+        }
+    }
+
+    /// The server inside the Mac app: open signup, no quota, sessions that
+    /// never expire.
+    pub fn in_process() -> TestServer {
+        let mut s = TestServer {
+            dir: tempfile::tempdir().unwrap(),
+            port: 0,
+            kind: Kind::InProcess,
+            running: None,
+            local: Arc::new(Mutex::new(None)),
+            open_signup: true,
+            quota: None,
+            web_origins: Vec::new(),
+        };
+        s.start();
+        s
     }
 
     pub fn with_quota(open_signup: bool, quota: Option<u64>) -> TestServer {
@@ -45,7 +99,9 @@ impl TestServer {
         let mut s = TestServer {
             dir: tempfile::tempdir().unwrap(),
             port,
+            kind: Kind::Network,
             running: None,
+            local: Arc::new(Mutex::new(None)),
             open_signup,
             quota,
             web_origins,
@@ -62,14 +118,22 @@ impl TestServer {
         format!("127.0.0.1:{}", self.port)
     }
 
-    /// Runs the server on a thread with its own runtime.
+    /// Runs the server on a thread with its own runtime, or opens the folder
+    /// in process.
     pub fn start(&mut self) {
+        if self.kind == Kind::InProcess {
+            let data = self.data();
+            let e = block_on_thread(async move { Embedded::open(&data).await.unwrap() });
+            *self.local.lock().unwrap() = Some(e);
+            return;
+        }
         let cfg = biko_server::state::Config {
             data: self.data(),
             open_signup: self.open_signup,
             default_quota: self.quota,
             trust_proxy: false,
             web_origins: self.web_origins.clone(),
+            expire_sessions: true,
         };
         let port = self.port;
         let (ready_tx, ready_rx) = std::sync::mpsc::channel();
@@ -115,6 +179,8 @@ impl TestServer {
 
     /// Stops the server abruptly, as a crash would.
     pub fn kill(&mut self) {
+        // In process: dropped without a shutdown, its tasks stop mid-flight.
+        drop(self.local.lock().unwrap().take());
         if let Some((handle, stop)) = self.running.take() {
             let _ = stop.send(());
             let _ = handle.join();
@@ -124,6 +190,37 @@ impl TestServer {
     pub fn restart(&mut self) {
         self.kill();
         self.start();
+    }
+
+    /// Stops the in-process server cleanly, as the Mac app does when it quits.
+    pub async fn shutdown(&mut self) {
+        let e = self.local.lock().unwrap().take();
+        if let Some(e) = e {
+            e.shutdown().await;
+        }
+    }
+
+    /// A GET with a token, outside any engine: its status.
+    pub async fn get_status(&self, path: &str, token: &str) -> u16 {
+        match self.kind {
+            Kind::Network => reqwest::Client::new()
+                .get(format!("http://{}{path}", self.base()))
+                .bearer_auth(token)
+                .send()
+                .await
+                .unwrap()
+                .status()
+                .as_u16(),
+            Kind::InProcess => {
+                let answer = self.local.lock().unwrap().as_ref().unwrap().request(
+                    Method::Get,
+                    path,
+                    Some(token),
+                    HttpBody::Empty,
+                );
+                answer.await.unwrap().0
+            }
+        }
     }
 
     pub fn invite(&self, uses: u32) -> String {
@@ -152,10 +249,23 @@ enum Incoming {
     Closed(Option<u16>),
 }
 
-type Sink = futures_util::stream::SplitSink<
+type WsSink = futures_util::stream::SplitSink<
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>,
     Message,
 >;
+
+/// A device's open socket: a WebSocket, or an in-memory connection.
+enum Sink {
+    Ws(WsSink),
+    Local(mpsc::UnboundedSender<Vec<u8>>),
+}
+
+/// Where a device's requests go.
+#[derive(Clone)]
+enum Remote {
+    Network(String),
+    InProcess(Local),
+}
 
 /// A finished request: its ID and (status, body), or `None` if it failed.
 type HttpDone = (u32, Option<(u16, Vec<u8>)>);
@@ -166,7 +276,7 @@ pub struct Device {
     pub engine: Engine,
     pub storage: BTreeMap<String, Vec<u8>>,
     pub clock: Arc<AtomicI64>,
-    pub base: String,
+    remote: Remote,
     pub online: bool,
     pub events: Vec<Event>,
     pub persisted: Option<(biko_core::ids::AccountId, String, String, Vec<u8>)>,
@@ -213,7 +323,10 @@ impl Device {
             engine,
             storage,
             clock,
-            base: server.base(),
+            remote: match server.kind {
+                Kind::Network => Remote::Network(server.base()),
+                Kind::InProcess => Remote::InProcess(server.local.clone()),
+            },
             online: true,
             events: Vec::new(),
             persisted: None,
@@ -315,87 +428,140 @@ impl Device {
                 if !self.online {
                     return self.engine.http_failed(req.id);
                 }
-                let url = format!("http://{}{}", self.base, req.path);
                 if std::env::var("BIKO_TEST_TRACE").is_ok() {
                     eprintln!("[{}] {:?} {}", self.name, req.method, req.path);
                 }
-                let mut b = match req.method {
-                    Method::Get => self.http.get(&url),
-                    Method::Post => self.http.post(&url),
-                    Method::Put => self.http.put(&url),
-                    Method::Delete => self.http.delete(&url),
-                };
-                if let Some(t) = &req.token {
-                    b = b.bearer_auth(t);
-                }
-                b = match req.body {
-                    HttpBody::Empty => b,
-                    HttpBody::Json(j) => b.header("content-type", "application/json").body(j),
-                    HttpBody::Bytes(v) => {
-                        b.header("content-type", "application/octet-stream").body(v)
-                    }
-                };
                 let tx = self.http_tx.clone();
                 let delay = self.jitter();
                 let id = req.id;
                 self.inflight += 1;
-                tokio::spawn(async move {
-                    tokio::time::sleep(Duration::from_millis(delay)).await;
-                    let r = match b.timeout(Duration::from_secs(10)).send().await {
-                        Ok(r) => {
-                            let status = r.status().as_u16();
-                            let body = r.bytes().await.map(|b| b.to_vec()).unwrap_or_default();
-                            Some((status, body))
+                match &self.remote {
+                    Remote::Network(base) => {
+                        let url = format!("http://{base}{}", req.path);
+                        let mut b = match req.method {
+                            Method::Get => self.http.get(&url),
+                            Method::Post => self.http.post(&url),
+                            Method::Put => self.http.put(&url),
+                            Method::Delete => self.http.delete(&url),
+                        };
+                        if let Some(t) = &req.token {
+                            b = b.bearer_auth(t);
                         }
-                        Err(_) => None,
-                    };
-                    let _ = tx.send((id, r));
-                });
+                        b = match req.body {
+                            HttpBody::Empty => b,
+                            HttpBody::Json(j) => {
+                                b.header("content-type", "application/json").body(j)
+                            }
+                            HttpBody::Bytes(v) => {
+                                b.header("content-type", "application/octet-stream").body(v)
+                            }
+                        };
+                        tokio::spawn(async move {
+                            tokio::time::sleep(Duration::from_millis(delay)).await;
+                            let r = match b.timeout(Duration::from_secs(10)).send().await {
+                                Ok(r) => {
+                                    let status = r.status().as_u16();
+                                    let body =
+                                        r.bytes().await.map(|b| b.to_vec()).unwrap_or_default();
+                                    Some((status, body))
+                                }
+                                Err(_) => None,
+                            };
+                            let _ = tx.send((id, r));
+                        });
+                    }
+                    Remote::InProcess(local) => {
+                        let local = local.clone();
+                        tokio::spawn(async move {
+                            tokio::time::sleep(Duration::from_millis(delay)).await;
+                            // A server that's down refuses, as a closed port would.
+                            let answer = local.lock().unwrap().as_ref().map(|e| {
+                                e.request(req.method, &req.path, req.token.as_deref(), req.body)
+                            });
+                            let r = match answer {
+                                Some(a) => a.await,
+                                None => None,
+                            };
+                            let _ = tx.send((id, r));
+                        });
+                    }
+                }
             }
             Effect::WsOpen => {
                 if !self.online {
                     return self.engine.ws_closed();
                 }
-                let url = format!("ws://{}/v1/ws", self.base);
-                match tokio_tungstenite::connect_async(url).await {
-                    Ok((ws, _)) => {
-                        let (sink, mut stream) = ws.split();
-                        let (tx, rx) = mpsc::unbounded_channel();
-                        tokio::spawn(async move {
-                            let mut code = None;
-                            while let Some(m) = stream.next().await {
-                                match m {
-                                    Ok(Message::Binary(b)) => {
-                                        let _ = tx.send(Incoming::Frame(b.to_vec()));
+                let (tx, rx) = mpsc::unbounded_channel();
+                let sink = match &self.remote {
+                    Remote::Network(base) => {
+                        let url = format!("ws://{base}/v1/ws");
+                        match tokio_tungstenite::connect_async(url).await {
+                            Ok((ws, _)) => {
+                                let (sink, mut stream) = ws.split();
+                                tokio::spawn(async move {
+                                    let mut code = None;
+                                    while let Some(m) = stream.next().await {
+                                        match m {
+                                            Ok(Message::Binary(b)) => {
+                                                let _ = tx.send(Incoming::Frame(b.to_vec()));
+                                            }
+                                            Ok(Message::Close(f)) => {
+                                                code = f.map(|f| u16::from(f.code));
+                                                break;
+                                            }
+                                            Err(_) => break,
+                                            _ => {}
+                                        }
                                     }
-                                    Ok(Message::Close(f)) => {
-                                        code = f.map(|f| u16::from(f.code));
-                                        break;
-                                    }
-                                    Err(_) => break,
-                                    _ => {}
-                                }
+                                    let _ = tx.send(Incoming::Closed(code));
+                                });
+                                Some(Sink::Ws(sink))
                             }
-                            let _ = tx.send(Incoming::Closed(code));
-                        });
+                            Err(_) => None,
+                        }
+                    }
+                    Remote::InProcess(local) => {
+                        let conn = local.lock().unwrap().as_ref().map(Embedded::connect);
+                        conn.map(|mut conn| {
+                            tokio::spawn(async move {
+                                let mut code = None;
+                                while let Some(ev) = conn.rx.recv().await {
+                                    match ev {
+                                        embedded::Event::Frame(f) => {
+                                            let _ = tx.send(Incoming::Frame(f));
+                                        }
+                                        embedded::Event::Close(c) => code = Some(c),
+                                    }
+                                }
+                                let _ = tx.send(Incoming::Closed(code));
+                            });
+                            Sink::Local(conn.tx)
+                        })
+                    }
+                };
+                match sink {
+                    Some(sink) => {
                         self.sink = Some(sink);
                         self.rx = Some(rx);
                         self.engine.ws_opened();
                     }
-                    Err(_) => self.engine.ws_closed(),
+                    None => self.engine.ws_closed(),
                 }
             }
             Effect::WsSend(f) => {
-                if let Some(s) = &mut self.sink
-                    && s.send(Message::Binary(f.into())).await.is_err()
-                {
+                let sent = match &mut self.sink {
+                    Some(Sink::Ws(s)) => s.send(Message::Binary(f.into())).await.is_ok(),
+                    Some(Sink::Local(tx)) => tx.send(f).is_ok(),
+                    None => true,
+                };
+                if !sent {
                     self.sink = None;
                     self.rx = None;
                     self.engine.ws_closed();
                 }
             }
             Effect::WsClose => {
-                if let Some(mut s) = self.sink.take() {
+                if let Some(Sink::Ws(mut s)) = self.sink.take() {
                     let _ = s.close().await;
                 }
                 self.rx = None;

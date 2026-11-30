@@ -500,12 +500,19 @@ struct SharePopover: View {
                 Text(space?.name ?? "").font(.mono(11)).foregroundStyle(Color.muted)
             }
             .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 4)
-            Text("Everyone in \(space?.name ?? "") sees every note.")
-                .font(.sans(12.5)).foregroundStyle(Color.muted).padding(.horizontal, 16)
-            if owner { invite.padding(.horizontal, 16).padding(.top, 14) }
-            MonoLabel(text: "People with access · \(members.count)").padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 2)
-            ForEach(members) { m in member(m, owner: owner) }
-            if !owner, let mine = members.first(where: \.is_me) {
+            if host.onThisMac {
+                // decisions/embedded.md: the notes live in this app's own server.
+                Text("Sharing needs a server. These notes are kept on this Mac, where only you can open them.")
+                    .font(.sans(12.5)).foregroundStyle(Color.muted).padding(.horizontal, 16).padding(.bottom, 10)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("Everyone in \(space?.name ?? "") sees every note.")
+                    .font(.sans(12.5)).foregroundStyle(Color.muted).padding(.horizontal, 16)
+                if owner { invite.padding(.horizontal, 16).padding(.top, 14) }
+                MonoLabel(text: "People with access · \(members.count)").padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 2)
+                ForEach(members) { m in member(m, owner: owner) }
+            }
+            if !host.onThisMac, !owner, let mine = members.first(where: \.is_me) {
                 Button("Leave \(space?.name ?? "")") { Task { await run { try $0.removeMember(op: $1, spaceId: model.space ?? "", accountId: mine.account_id) } } }
                     .buttonStyle(ConsoleButtonStyle(kind: .danger)).padding(.horizontal, 16).padding(.vertical, 6)
             }
@@ -524,7 +531,7 @@ struct SharePopover: View {
         }
         .frame(width: 400)
         .popoverCard()
-        .task { if let s = model.space { await host.refreshMembers(s) } }
+        .task { if !host.onThisMac, let s = model.space { await host.refreshMembers(s) } }
     }
 
     private var invite: some View {

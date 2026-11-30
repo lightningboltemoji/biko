@@ -5,11 +5,17 @@ edition.workspace = true
 license.workspace = true
 description = "bikō's server: sealed logs and blobs, a WebSocket relay, and the embedded web app."
 
+[features]
+default = ["web"]
+# Embed web/dist into the binary. The Mac app hosts the server without it
+# (decisions/embedded.md).
+web = []
+
 [dependencies]
 biko-core = { path = "../biko-core" }
 axum = { version = "0.8", features = ["ws", "macros"] }
 tokio = { version = "1", features = ["full"] }
-tower = "0.5"
+tower = { version = "0.5", features = ["util"] }
 tower-http = { version = "0.6", features = ["trace", "compression-gzip", "compression-br", "limit", "cors"] }
 sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "runtime-tokio"] }
 # 0.39+ bundles SQLite 3.54, which fixes CVE-2026-119375.

@@ -1,10 +1,12 @@
 //! biko-server: one binary, one data folder. It stores sealed logs and blobs,
 //! relays edits between devices, and serves the web app, unless the web app is
-//! deployed on its own (`--web-origin`, docs/deploy.md).
+//! deployed on its own (`--web-origin`, docs/deploy.md). The Mac app can also
+//! host it in its own process ([`embedded`], decisions/embedded.md).
 
 pub mod admin;
 pub mod auth;
 pub mod blobs;
+pub mod embedded;
 pub mod hub;
 pub mod logs;
 pub mod ratelimit;
@@ -38,8 +40,10 @@ pub async fn build_state(cfg: Config, limits: ratelimit::Limits) -> anyhow::Resu
     }))
 }
 
-pub fn router(st: State) -> Router {
-    let api = Router::new()
+/// Every API route, without state, CORS or the web app: what the server inside
+/// the Mac app answers.
+pub fn api() -> Router<State> {
+    Router::new()
         .route("/v1/info", get(auth::info))
         .route("/v1/auth/signup/start", post(auth::signup_start))
         .route("/v1/auth/signup/finish", post(auth::signup_finish))
@@ -71,13 +75,17 @@ pub fn router(st: State) -> Router {
         .route("/v1/spaces/{s}/logs/{l}", axum::routing::delete(logs::delete_log))
         .route("/v1/spaces/{s}/blobs/missing", post(blobs::missing))
         .route("/v1/spaces/{s}/blobs/{id}", get(blobs::get).put(blobs::put).delete(blobs::delete))
-        .route("/v1/ws", get(ws::upgrade));
+        .route("/v1/ws", get(ws::upgrade))
+}
+
+/// The API and the web app (or CORS for one deployed elsewhere).
+pub fn router(st: State) -> Router {
     let cors = web::cors(&st.cfg.web_origins);
     let web = match cors {
         None => Router::new().fallback(web::serve).layer(CompressionLayer::new()),
         Some(_) => Router::new().fallback(web::api_only),
     };
-    let app = api.merge(web).with_state(st);
+    let app = api().merge(web).with_state(st);
     let app = match cors {
         Some(cors) => app.layer(cors),
         None => app,
@@ -87,21 +95,27 @@ pub fn router(st: State) -> Router {
 
 /// Expired logins, idle sessions and stale rate-limit buckets.
 pub fn spawn_cleanup(st: State) {
-    tokio::spawn(async move {
-        let mut tick = tokio::time::interval(Duration::from_secs(60));
-        loop {
-            tick.tick().await;
-            st.limits.cleanup();
-            st.logins.lock().unwrap().retain(|_, p| p.expires > Instant::now());
-            let cutoff =
-                state::now_ms() - biko_core::protocol::limits::SESSION_IDLE_DAYS * 24 * 3600 * 1000;
-            let _w = st.write.lock().await;
-            let _ = sqlx::query("delete from sessions where last_seen_at < ?")
-                .bind(cutoff)
-                .execute(&st.db)
-                .await;
+    tokio::spawn(cleanup(st));
+}
+
+/// The loop behind [`spawn_cleanup`], once a minute, forever.
+pub async fn cleanup(st: State) {
+    let mut tick = tokio::time::interval(Duration::from_secs(60));
+    loop {
+        tick.tick().await;
+        st.limits.cleanup();
+        st.logins.lock().unwrap().retain(|_, p| p.expires > Instant::now());
+        if !st.cfg.expire_sessions {
+            continue;
         }
-    });
+        let cutoff =
+            state::now_ms() - biko_core::protocol::limits::SESSION_IDLE_DAYS * 24 * 3600 * 1000;
+        let _w = st.write.lock().await;
+        let _ = sqlx::query("delete from sessions where last_seen_at < ?")
+            .bind(cutoff)
+            .execute(&st.db)
+            .await;
+    }
 }
 
 pub async fn serve(cfg: Config, bind: SocketAddr) -> anyhow::Result<()> {

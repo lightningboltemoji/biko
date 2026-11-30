@@ -36,6 +36,10 @@ pub struct Config {
     /// (docs/deploy.md). Non-empty means: answer the API only, and allow these
     /// origins to call it.
     pub web_origins: Vec<String>,
+    /// End sessions unused for `SESSION_IDLE_DAYS`. Off for the server inside
+    /// the Mac app (decisions/embedded.md), whose one device may stay closed
+    /// for weeks and should still unlock with Touch ID.
+    pub expire_sessions: bool,
 }
 
 /// A login between `login/start` and `login/finish`.
@@ -202,7 +206,8 @@ pub struct Auth {
 }
 
 /// Looks up a token; refreshes `last_seen_at` at most once a minute.
-pub async fn session_for_token(db: &SqlitePool, token: &str) -> ApiResult<Auth> {
+pub async fn session_for_token(st: &AppState, token: &str) -> ApiResult<Auth> {
+    let db = &st.db;
     let now = now_ms();
     let row = sqlx::query("select id, account_id, last_seen_at from sessions where token_hash = ?")
         .bind(hash(token.as_bytes()))
@@ -211,7 +216,7 @@ pub async fn session_for_token(db: &SqlitePool, token: &str) -> ApiResult<Auth> 
         .ok_or_else(ApiError::unauthorized)?;
     let last: i64 = row.get("last_seen_at");
     let id: Vec<u8> = row.get("id");
-    if now - last > limits::SESSION_IDLE_DAYS * 24 * 3600 * 1000 {
+    if st.cfg.expire_sessions && now - last > limits::SESSION_IDLE_DAYS * 24 * 3600 * 1000 {
         sqlx::query("delete from sessions where id = ?").bind(&id).execute(db).await?;
         return Err(ApiError::unauthorized());
     }
@@ -239,7 +244,7 @@ impl FromRequestParts<State> for Auth {
             .and_then(|v| v.to_str().ok())
             .ok_or_else(ApiError::unauthorized)?;
         let token = header.strip_prefix("Bearer ").ok_or_else(ApiError::unauthorized)?;
-        session_for_token(&state.db, token.trim()).await
+        session_for_token(state, token.trim()).await
     }
 }
 

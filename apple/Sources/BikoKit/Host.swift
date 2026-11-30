@@ -1,6 +1,8 @@
 // The Mac's host for biko-core's sans-IO engine: it performs every effect the
-// engine asks for (URLSession, a WebSocket task, SQLite, a background task for
-// Argon2, timers) and feeds results back, then publishes state for SwiftUI.
+// engine asks for (requests and a socket through a Transport, SQLite, a
+// background task for Argon2, timers) and feeds results back, then publishes
+// state for SwiftUI. The transport is a server over the network, or the server
+// inside this app when the notes live on this Mac (decisions/embedded.md).
 
 import AppKit
 import Foundation
@@ -35,6 +37,16 @@ public final class BikoHost: ObservableObject {
     @Published public var serverAddress: String {
         didSet { UserDefaults.standard.set(serverAddress, forKey: "server") }
     }
+    /// Where the notes live: chosen at sign-in, remembered with the session.
+    @Published public var location: NotesLocation {
+        didSet { UserDefaults.standard.set(location.rawValue, forKey: "location") }
+    }
+    public var onThisMac: Bool { location == .thisMac }
+    /// What the kept session and the Secret Keys are filed under: the
+    /// server's address, or `this-mac`.
+    public var place: String { onThisMac ? NotesLocation.thisMac.rawValue : serverAddress }
+    /// The data folder of the server inside the app.
+    public let localServerURL: URL
     public var lastUsername: String {
         get { UserDefaults.standard.string(forKey: "lastUser") ?? "" }
         set { UserDefaults.standard.set(newValue, forKey: "lastUser") }
@@ -43,25 +55,29 @@ public final class BikoHost: ObservableObject {
     public let engine: BikoEngine
     private let store: Store
     private let writes = DispatchQueue(label: "app.biko.store")
-    private let session: URLSession
+    private var network: NetworkTransport!
+    /// The server inside the app, once opened.
+    private var embedded: EmbeddedTransport?
+    private var opening: Task<LocalServer, Error>?
     private var nextOp: UInt32 = 1
     private var waiting: [UInt32: CheckedContinuation<OpResult, Never>] = [:]
     private var listeners: [UUID: (EngineEvent) -> Void] = [:]
-    private var socket: URLSessionWebSocketTask?
     private var socketGen = 0
     private var timer: Task<Void, Never>?
     private var pumping = false
     private let monitor = NWPathMonitor()
 
-    public init(store: Store? = nil) {
+    public init(store: Store? = nil, localServerURL: URL? = nil) {
         self.store = store ?? (try! Store(path: Store.defaultURL()))
-        let cfg = URLSessionConfiguration.default
-        cfg.timeoutIntervalForRequest = 30
-        cfg.waitsForConnectivity = false
-        session = URLSession(configuration: cfg)
-        serverAddress = UserDefaults.standard.string(forKey: "server") ?? "https://"
+        self.localServerURL = localServerURL ?? Self.defaultLocalServerURL()
+        let server = UserDefaults.standard.string(forKey: "server")
+        serverAddress = server ?? "https://"
+        // Someone who has used a server before keeps it; anyone new starts on this Mac.
+        location = UserDefaults.standard.string(forKey: "location").flatMap(NotesLocation.init(rawValue:))
+            ?? (server == nil ? .thisMac : .server)
         engine = BikoEngine(deviceLabel: "bikō for Mac on \(Host.current().localizedName ?? "a Mac")")
         canUnlock = Keychain.hasSession
+        network = NetworkTransport { [weak self] in self?.base }
         monitor.pathUpdateHandler = { [weak self] path in
             guard path.status == .satisfied else { return }
             Task { @MainActor in self?.call { $0.reconnect() } }
@@ -90,8 +106,20 @@ public final class BikoHost: ObservableObject {
             phase = .signedOut
             return
         }
-        serverAddress = kept.server
+        if kept.server == NotesLocation.thisMac.rawValue {
+            location = .thisMac
+        } else {
+            location = .server
+            serverAddress = kept.server
+        }
         phase = .unlocking
+        do {
+            try await prepare()
+        } catch {
+            toast = error.localizedDescription
+            phase = .signedOut
+            return
+        }
         call { try? $0.resume(accountId: kept.accountId, username: kept.username, token: kept.token, accountKey: kept.accountKey) }
     }
 
@@ -99,6 +127,72 @@ public final class BikoHost: ObservableObject {
     public func flush() {
         call { $0.flushNow() }
         writes.sync {}
+    }
+
+    /// Before quitting: flushes, then stops the server inside the app cleanly,
+    /// waiting a few seconds at most. An edit that doesn't make it is still in
+    /// the outbox and goes out again at the next launch.
+    public func shutdown() {
+        flush()
+        guard let server = embedded?.server else { return }
+        embedded = nil
+        opening = nil
+        let done = DispatchSemaphore(value: 0)
+        Task.detached {
+            await server.shutdown()
+            done.signal()
+        }
+        _ = done.wait(timeout: .now() + 4)
+    }
+
+    // ------------------------------------------------------------ this Mac
+
+    /// ~/Library/Application Support/Biko/server: an ordinary biko-server data folder.
+    public static func defaultLocalServerURL() -> URL {
+        Store.defaultURL().deletingLastPathComponent().appendingPathComponent("server", isDirectory: true)
+    }
+
+    /// Opens the server inside the app, when the notes live on this Mac, so
+    /// it's ready before the engine's first request. Call it before signing
+    /// in or up; it does nothing for a server or once open.
+    public func prepare() async throws {
+        guard onThisMac, embedded == nil else { return }
+        let dir = localServerURL.path
+        // One open at a time: a second caller waits for the first.
+        let task = opening ?? Task { try await LocalServer.open(dataDir: dir) }
+        opening = task
+        do {
+            let server = try await task.value
+            if embedded == nil { embedded = EmbeddedTransport(server: server) }
+        } catch {
+            opening = nil
+            throw CoreError(error)
+        }
+    }
+
+    /// Stops the server inside the app, if it's running.
+    public func closeLocalServer() async {
+        let server = embedded?.server
+        embedded = nil
+        opening = nil
+        await server?.shutdown()
+    }
+
+    /// A copy of this Mac's notes folder at `dest` (a new folder), which any
+    /// biko-server can serve.
+    public func backUpLocalNotes(to dest: URL) async throws {
+        guard let server = embedded?.server else { throw CoreError(FfiError.Failed(message: "bikō's folder on this Mac isn't open.")) }
+        do { try await server.backup(dest: dest.path) } catch { throw CoreError(error) }
+    }
+
+    /// Deletes the notes kept on this Mac: signs out, stops the server and
+    /// moves its folder to the Trash.
+    public func deleteLocalNotes() async throws {
+        if phase == .unlocked { _ = await op { $0.signOut(op: $1) } }
+        await closeLocalServer()
+        if FileManager.default.fileExists(atPath: localServerURL.path) {
+            try FileManager.default.trashItem(at: localServerURL, resultingItemURL: nil)
+        }
     }
 
     /// Wipes keys from memory; Touch ID unlocks again.
@@ -221,6 +315,12 @@ public final class BikoHost: ObservableObject {
 
     // ------------------------------------------------------------ effects
 
+    /// Where requests go now; nil while this Mac's server isn't open, which
+    /// the engine sees as an unreachable server.
+    private var transport: Transport? {
+        onThisMac ? embedded : network
+    }
+
     private var base: URL? {
         var s = serverAddress.trimmingCharacters(in: .whitespacesAndNewlines)
         if !s.contains("://") {
@@ -278,37 +378,26 @@ public final class BikoHost: ObservableObject {
     private func perform(_ e: FfiEffect) {
         switch e {
         case let .http(id, method, path, token, json, bytes):
-            guard let url = base.map({ URL(string: $0.absoluteString + path) }) ?? nil else {
+            guard let transport else {
                 engine.httpFailed(id: id)
                 return
             }
-            var req = URLRequest(url: url)
-            req.httpMethod = method
-            if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-            if let json {
-                req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                req.httpBody = Data(json.utf8)
-            } else if let bytes {
-                req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-                req.httpBody = bytes
-            }
-            Task { [weak self, session] in
-                do {
-                    let (data, resp) = try await session.data(for: req)
-                    let status = UInt16((resp as? HTTPURLResponse)?.statusCode ?? 0)
-                    self?.call { $0.httpResponse(id: id, status: status, body: data) }
-                } catch {
+            Task { [weak self] in
+                let answer = await transport.request(method: method, path: path, token: token, json: json, bytes: bytes)
+                if let answer {
+                    self?.call { $0.httpResponse(id: id, status: answer.status, body: answer.body) }
+                } else {
                     self?.call { $0.httpFailed(id: id) }
                 }
             }
         case .wsOpen:
             openSocket()
         case .wsSend(let frame):
-            socket?.send(.data(frame)) { _ in }
+            transport?.send(frame)
         case .wsClose:
             socketGen += 1
-            socket?.cancel(with: .normalClosure, reason: nil)
-            socket = nil
+            network.closeSocket()
+            embedded?.closeSocket()
         case let .compute(id, job):
             Task.detached { [weak self] in
                 let result = runCompute(job: job)
@@ -338,38 +427,18 @@ public final class BikoHost: ObservableObject {
     private func openSocket() {
         socketGen += 1
         let gen = socketGen
-        socket?.cancel(with: .normalClosure, reason: nil)
-        guard let base, var comps = URLComponents(url: base, resolvingAgainstBaseURL: false) else {
-            engine.wsClosed(code: nil)
-            return
-        }
-        comps.scheme = comps.scheme == "https" ? "wss" : "ws"
-        comps.path += "/v1/ws"
-        guard let url = comps.url else { return }
-        let task = session.webSocketTask(with: url)
-        socket = task
-        task.resume()
-        // Frames sent now wait for the handshake; a failed one ends the receive loop.
-        engine.wsOpened()
-        receive(task, gen)
-    }
-
-    private func receive(_ task: URLSessionWebSocketTask, _ gen: Int) {
-        task.receive { [weak self] result in
-            Task { @MainActor in
-                guard let self, gen == self.socketGen else { return }
-                switch result {
-                case .success(.data(let d)):
-                    self.call { $0.wsMessage(frame: d) }
-                    self.receive(task, gen)
-                case .success:
-                    self.receive(task, gen)
-                case .failure:
-                    self.socket = nil
-                    let code = task.closeCode == .invalid ? nil : UInt16(task.closeCode.rawValue)
-                    self.call { $0.wsClosed(code: code) }
-                }
+        let opened = transport?.openSocket { [weak self] event in
+            // A socket the engine has since closed or replaced says nothing.
+            guard let self, gen == self.socketGen else { return }
+            switch event {
+            case .frame(let d): self.call { $0.wsMessage(frame: d) }
+            case .closed(let code): self.call { $0.wsClosed(code: code) }
             }
+        } ?? false
+        if opened {
+            engine.wsOpened()
+        } else {
+            engine.wsClosed(code: nil)
         }
     }
 
@@ -402,7 +471,7 @@ public final class BikoHost: ObservableObject {
                 canUnlock = Keychain.hasSession
             }
         case let .persistSession(accountId, username, token, accountKey):
-            Keychain.save(KeptSession(accountId: accountId, username: username, token: token, accountKey: accountKey, server: serverAddress))
+            Keychain.save(KeptSession(accountId: accountId, username: username, token: token, accountKey: accountKey, server: place))
             canUnlock = true
         case .forgetSession:
             Keychain.delete()

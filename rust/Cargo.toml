@@ -6,7 +6,7 @@ members = ["biko-core", "biko-server", "biko-wasm", "biko-swift"]
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
-rust-version = "1.85"
+rust-version = "1.98"
 
 [workspace.dependencies]
 loro = "1.18"

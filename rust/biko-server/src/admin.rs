@@ -4,7 +4,7 @@ use crate::auth::normalize_invite;
 use crate::state::{AppState, Config, hash, now_ms, open_db};
 use anyhow::{Context, bail};
 use biko_core::ids::SpaceId;
-use sqlx::Row;
+use sqlx::{Row, SqlitePool};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -117,6 +117,7 @@ pub async fn delete_user(data: &Path, username: &str) -> anyhow::Result<()> {
             default_quota: None,
             trust_proxy: false,
             web_origins: Vec::new(),
+            expire_sessions: true,
         },
         opaque: biko_core::opaque::Server::generate(),
         hub: Default::default(),
@@ -139,13 +140,19 @@ pub async fn delete_user(data: &Path, username: &str) -> anyhow::Result<()> {
 /// A consistent copy: `VACUUM INTO` for the database, then the blobs and the
 /// OPAQUE setup.
 pub async fn backup(data: &Path, dest: &Path) -> anyhow::Result<()> {
+    let db = open_db(data).await?;
+    backup_from(&db, data, dest).await
+}
+
+/// [`backup`] through a pool that's already open (the server inside the Mac
+/// app, decisions/embedded.md).
+pub async fn backup_from(db: &SqlitePool, data: &Path, dest: &Path) -> anyhow::Result<()> {
     if dest.join("biko.db").exists() {
         bail!("{} already holds a backup", dest.display());
     }
     std::fs::create_dir_all(dest)?;
-    let db = open_db(data).await?;
     let target = dest.join("biko.db");
-    sqlx::query("vacuum into ?").bind(target.to_string_lossy().to_string()).execute(&db).await?;
+    sqlx::query("vacuum into ?").bind(target.to_string_lossy().to_string()).execute(db).await?;
     copy_dir(&data.join("blobs"), &dest.join("blobs"))?;
     let key = data.join("server-setup.key");
     if key.exists() {

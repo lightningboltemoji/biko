@@ -93,6 +93,7 @@ async fn main() -> anyhow::Result<()> {
                 default_quota: (q > 0).then_some(q),
                 trust_proxy,
                 web_origins,
+                expire_sessions: true,
             };
             biko_server::serve(cfg, bind).await
         }

@@ -1,7 +1,8 @@
 //! Embeds the web build (`web/dist`) into the binary: a table of
 //! `include_bytes!`, generated into OUT_DIR, and the build's hash
 //! (spec/reproducible-builds.md). Without a web build, a placeholder page is
-//! embedded instead, so `cargo build` works on its own.
+//! embedded instead, so `cargo build` works on its own. Without the `web`
+//! feature (the server inside the Mac app), nothing is: the table is empty.
 
 use sha2::{Digest, Sha256};
 use std::fmt::Write as _;
@@ -23,6 +24,14 @@ fn walk(dir: &Path, base: &Path, out: &mut Vec<(String, PathBuf)>) {
 fn main() {
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
     let out_dir = PathBuf::from(std::env::var("OUT_DIR").unwrap());
+    if std::env::var_os("CARGO_FEATURE_WEB").is_none() {
+        std::fs::write(
+            out_dir.join("assets.rs"),
+            "pub static WEB_BUILD: &str = \"\";\npub static ASSETS: &[(&str, &[u8])] = &[];\n",
+        )
+        .unwrap();
+        return;
+    }
     let dist = manifest
         .join("../../web/dist")
         .canonicalize()

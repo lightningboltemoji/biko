@@ -1,6 +1,6 @@
 # Embedded server
 
-**Decision (2026-11-29): the Mac app can run without a separate server by hosting biko-server in its own process and reaching it without a socket.** Planned, not built. This record says why that shape, how it fits the code as it stands, the order to build it in, and what's still to decide.
+**Decision (2026-11-29): the Mac app can run without a separate server by hosting biko-server in its own process and reaching it without a socket.** Built the same day, through Phase 4; Phase 5 is still to come. This record says why that shape, how it fits the code, the order it was built in, and what the build measured and changed (§5).
 
 ## 1. The shape
 
@@ -40,7 +40,7 @@ The embedded data folder (`biko.db`, `server-setup.key`, `blobs/`) is an ordinar
 
 ### Phase 0: spike (half a day)
 
-Link biko-server into the xcframework and check:
+Link biko-server into the xcframework and check (results in §5.1):
 
 - **Binary size.** tokio, axum, hyper and sqlx will add several MB.
 - **Two SQLite copies.** `libsqlite3-sys` bundles SQLite 3.54 into the static library, and GRDB links the system `libsqlite3`. The bundled definitions will probably win for the whole image, so GRDB runs on the bundled copy without any warning. That's likely fine, arguably better, but confirm it with `nm -m` and run the Store tests.
@@ -113,3 +113,28 @@ Behind an `embedded` feature:
 - biko-swift gains an `embedded` feature that depends on biko-server, and biko-server a `web` feature, so the Mac app carries the server without the web app.
 - The engine, the protocol, the envelope and the web app are untouched.
 - The share extension is unaffected: it hands its text to the app through `biko://new` and never talks to a server.
+
+## 5. As built (2026-11-29)
+
+### 5.1 Phase 0
+
+- **Binary size.** The release `Biko` executable went from 11.7 MB to 16.4 MB (+4.7 MB), and the app bundle is 19 MB. The core is built without the `web` feature, so none of `web/dist` comes along.
+- **Two SQLite copies.** As predicted, the bundled definitions win for the whole image: GRDB reports `sqlite_version()` 3.54.1 (the bundled copy) where the system's is 3.54.0. Four symbols still bound to `/usr/lib/libsqlite3`: GRDB declares `SQLITE_ENABLE_SNAPSHOT` on Apple platforms, and the bundled build lacked the `sqlite3_snapshot_*` functions, so a `DatabasePool` snapshot would have handed one copy's connection to the other. `apple/Makefile` now builds the core with `LIBSQLITE3_FLAGS=SQLITE_ENABLE_SNAPSHOT`. After that, `nm -m` shows 281 `sqlite3_*` definitions in the binary and none from `libsqlite3`, and `otool -L` no longer lists the system library. `StoreTests` checks the round trip and the version.
+- **Async across UniFFI.** It works as expected: `Embedded`'s futures spawn onto the server's own runtime and await its `JoinHandle`, so they run on Swift's executor without UniFFI's tokio feature. `LocalServer.open` is an async constructor.
+
+### 5.2 What changed from the plan
+
+- **The folder lock** is `std::fs::File::try_lock` (a non-blocking `flock`) on `server.lock`, which needs Rust 1.89. The workspace's `rust-version` went to 1.98, the version the README and the Dockerfile already require.
+- **`Embedded::open` is async,** like every other method, so it can run on any executor. Each method spawns its work at the call and returns a future that borrows nothing. So a host can hold the server behind a lock and still await answers, and dropping the server mid-request answers `None`, as a dropped connection would. Dropping an `Embedded` without `shutdown` stops it like a crash, which the e2e "kill" scenarios use.
+- **`shutdown` drains first.** Each connection stops taking frames but handles the ones already queued, so an edit flushed on quit is written before the pool closes. Then the WAL is checkpointed and the folder unlocked.
+- **The WebSocket loop** (`ws::serve`) also checks the frame size itself, so the in-memory connection keeps the WebSocket's limit.
+- **`/v1/info`** reports an empty `web_build` from the app's server, since the core has no web build.
+- **Where notes live** is remembered in `UserDefaults` as well as in the kept session. A first launch starts on *This Mac*; anyone who had saved a server address keeps *A server*.
+- **The status bar** says "opening…" while the app's server is starting. "folder behind" stands for "server behind" when rollback detection fires.
+- **Deleting for good** moves the server folder to the Trash after signing out. Restoring it from the Trash brings the notes back.
+
+### 5.3 Tests
+
+- **e2e, over both transports:** sign up and sync, two devices converge, a kill mid-edit, and the plaintext canary (scanning the folder). Each runs as `<scenario>::network` and `<scenario>::in_process`.
+- **e2e, the app's server only:** one process per folder (including after a crash); a clean shutdown checkpoints the WAL and the same session carries on after reopening. Idle sessions run both ways: they expire on a real server and survive in process.
+- **Swift:** `LocalServerTests` covers async requests, the folder lock, and a bad Hello closing with 4001. `ThisMacTests` signs up through `BikoHost` on This Mac, types, quits, and signs in again from an empty cache.

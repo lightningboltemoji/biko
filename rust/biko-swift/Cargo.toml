@@ -13,8 +13,15 @@ name = "biko_swift"
 name = "uniffi-bindgen"
 path = "src/bindgen.rs"
 
+[features]
+# biko-server inside the app, reached without a socket (decisions/embedded.md).
+# apple/Makefile builds with it.
+embedded = ["dep:biko-server", "dep:tokio"]
+
 [dependencies]
 biko-core = { path = "../biko-core" }
+biko-server = { path = "../biko-server", default-features = false, optional = true }
+tokio = { version = "1", default-features = false, features = ["sync"], optional = true }
 uniffi = { version = "0.32", features = ["cli"] }
 serde = { workspace = true }
 serde_json = { workspace = true }

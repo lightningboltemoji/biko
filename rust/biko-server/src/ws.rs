@@ -3,11 +3,12 @@
 use crate::hub::{ConnId, Out};
 use crate::spaces::role_in;
 use crate::state::{Auth, State, session_for_token};
+use axum::body::Bytes;
 use axum::extract::State as S;
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
 use axum::response::Response;
 use biko_core::protocol::{CLOSE_BAD_TOKEN, ClientMsg, ServerMsg, limits};
-use futures_util::{SinkExt, StreamExt};
+use futures_util::{Sink, SinkExt, Stream, StreamExt};
 use sqlx::Row;
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
@@ -15,23 +16,60 @@ use tokio::sync::mpsc;
 const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
 /// Drop a connection that's silent this long (clients ping every 30 s).
 const IDLE_TIMEOUT: Duration = Duration::from_secs(90);
+/// The largest frame a client may send: one sealed entry and its envelope.
+pub const MAX_FRAME: usize = limits::MAX_ENTRY_SEALED + 4096;
+
+/// What a connection receives, from a real WebSocket or the in-memory one
+/// inside the Mac app ([`crate::embedded`]).
+pub enum Incoming {
+    /// A postcard frame.
+    Binary(Bytes),
+    /// The client closed, or the connection failed.
+    Close,
+    /// Anything else (text, pings): it counts as activity and nothing more.
+    Other,
+}
 
 pub async fn upgrade(S(st): S<State>, ws: WebSocketUpgrade) -> Response {
-    ws.max_message_size(limits::MAX_ENTRY_SEALED + 4096).on_upgrade(move |socket| run(st, socket))
+    ws.max_message_size(MAX_FRAME).on_upgrade(move |socket| run(st, socket))
 }
 
 async fn run(st: State, socket: WebSocket) {
-    let (mut sink, mut stream) = socket.split();
+    let (sink, stream) = socket.split();
+    let incoming = stream.map(|m| match m {
+        Ok(Message::Binary(b)) => Incoming::Binary(b),
+        Ok(Message::Close(_)) | Err(_) => Incoming::Close,
+        Ok(_) => Incoming::Other,
+    });
+    let outgoing = sink.with(|out: Out| {
+        futures_util::future::ready(Ok::<_, axum::Error>(match out {
+            Out::Msg(m) => Message::Binary(m.encode().into()),
+            Out::Close(code) => Message::Close(Some(CloseFrame { code, reason: "".into() })),
+        }))
+    });
+    serve(st, incoming, outgoing).await
+}
+
+/// One connection, from Hello to close, over any frame stream and sink. The
+/// server on a port and the one inside the Mac app share every check: the
+/// Hello and its token, the frame size, the timeouts and the presence limit.
+pub async fn serve<I, O>(st: State, incoming: I, outgoing: O)
+where
+    I: Stream<Item = Incoming> + Send,
+    O: Sink<Out> + Send + 'static,
+{
+    let mut incoming = std::pin::pin!(incoming);
+    let mut sink = Box::pin(outgoing);
     // The first frame must be Hello with a valid token.
-    let hello = tokio::time::timeout(HELLO_TIMEOUT, stream.next()).await;
+    let hello = tokio::time::timeout(HELLO_TIMEOUT, incoming.next()).await;
     let token = match hello {
-        Ok(Some(Ok(Message::Binary(b)))) => match ClientMsg::decode(&b) {
+        Ok(Some(Incoming::Binary(b))) if b.len() <= MAX_FRAME => match ClientMsg::decode(&b) {
             Some(ClientMsg::Hello { token, .. }) => token,
             _ => return close(&mut sink, CLOSE_BAD_TOKEN).await,
         },
         _ => return close(&mut sink, CLOSE_BAD_TOKEN).await,
     };
-    let Ok(auth) = session_for_token(&st.db, &token).await else {
+    let Ok(auth) = session_for_token(&st, &token).await else {
         return close(&mut sink, CLOSE_BAD_TOKEN).await;
     };
 
@@ -45,38 +83,32 @@ async fn run(st: State, socket: WebSocket) {
 
     let writer = tokio::spawn(async move {
         while let Some(out) = rx.recv().await {
-            match out {
-                Out::Msg(m) => {
-                    if sink.send(Message::Binary(m.encode().into())).await.is_err() {
-                        break;
-                    }
-                }
-                Out::Close(code) => {
-                    let _ = sink
-                        .send(Message::Close(Some(CloseFrame { code, reason: "".into() })))
-                        .await;
-                    break;
-                }
+            let last = matches!(out, Out::Close(_));
+            if sink.send(out).await.is_err() || last {
+                break;
             }
         }
     });
 
     let mut presence = (Instant::now(), 0u32);
     loop {
-        let next = tokio::time::timeout(IDLE_TIMEOUT, stream.next()).await;
+        let next = tokio::time::timeout(IDLE_TIMEOUT, incoming.next()).await;
         let msg = match next {
-            Ok(Some(Ok(m))) => m,
+            Ok(Some(m)) => m,
             _ => break,
         };
         match msg {
-            Message::Binary(b) => {
+            Incoming::Binary(b) => {
+                if b.len() > MAX_FRAME {
+                    break;
+                }
                 let Some(m) = ClientMsg::decode(&b) else { continue };
                 if !handle(&st, &auth, conn, &tx, m, &mut presence).await {
                     break;
                 }
             }
-            Message::Close(_) => break,
-            _ => {}
+            Incoming::Close => break,
+            Incoming::Other => {}
         }
         if writer.is_finished() {
             break;
@@ -87,8 +119,8 @@ async fn run(st: State, socket: WebSocket) {
     let _ = writer.await;
 }
 
-async fn close<S2: SinkExt<Message> + Unpin>(sink: &mut S2, code: u16) {
-    let _ = sink.send(Message::Close(Some(CloseFrame { code, reason: "".into() }))).await;
+async fn close<O: Sink<Out>>(sink: &mut std::pin::Pin<Box<O>>, code: u16) {
+    let _ = sink.send(Out::Close(code)).await;
 }
 
 /// Returns false to drop the connection.

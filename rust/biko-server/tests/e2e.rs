@@ -1,12 +1,32 @@
 //! End-to-end: the real engine against the real server.
 
 mod common;
-use biko_core::engine::{Event, OpResult};
+use biko_core::engine::{Event, HttpBody, Method, OpResult};
+use biko_server::embedded::{Embedded, OpenError};
 use common::*;
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn signup_create_and_sync_to_second_device() {
-    let server = TestServer::new(true);
+/// Runs a scenario twice: against a server on a port, and against the one the
+/// Mac app hosts in process (decisions/embedded.md). The tests are
+/// `<scenario>::network` and `<scenario>::in_process`.
+macro_rules! both {
+    ($name:ident) => {
+        mod $name {
+            use super::Kind;
+            #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+            async fn network() {
+                super::$name(Kind::Network).await
+            }
+            #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+            async fn in_process() {
+                super::$name(Kind::InProcess).await
+            }
+        }
+    };
+}
+
+both!(signup_create_and_sync_to_second_device);
+async fn signup_create_and_sync_to_second_device(kind: Kind) {
+    let server = TestServer::of(kind);
     let mut a = Device::new("a", &server);
     let r = sign_up(&mut a, "alice", "correct horse battery", None).await;
     assert!(is_ok(&r), "{r:?}");
@@ -142,9 +162,9 @@ async fn invite_required_unless_open() {
     );
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn two_devices_edit_offline_and_converge() {
-    let server = TestServer::new(true);
+both!(two_devices_edit_offline_and_converge);
+async fn two_devices_edit_offline_and_converge(kind: Kind) {
+    let server = TestServer::of(kind);
     let mut a = Device::new("a", &server);
     assert!(is_ok(&sign_up(&mut a, "alice", "pw", None).await));
     let space = a.first_space();
@@ -185,9 +205,9 @@ async fn two_devices_edit_offline_and_converge() {
     assert!(fa.contains(&"A folder".to_string()) && fa.contains(&"B folder".to_string()));
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn killing_the_server_mid_edit_loses_nothing() {
-    let mut server = TestServer::new(true);
+both!(killing_the_server_mid_edit_loses_nothing);
+async fn killing_the_server_mid_edit_loses_nothing(kind: Kind) {
+    let mut server = TestServer::of(kind);
     let mut a = Device::new("a", &server);
     assert!(is_ok(&sign_up(&mut a, "alice", "pw", None).await));
     let space = a.first_space();
@@ -253,9 +273,9 @@ fn contains(hay: &[u8], needle: &[u8]) -> bool {
     hay.windows(needle.len()).any(|w| w == needle)
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn plaintext_canary_never_reaches_the_server() {
-    let mut server = TestServer::new(true);
+both!(plaintext_canary_never_reaches_the_server);
+async fn plaintext_canary_never_reaches_the_server(kind: Kind) {
+    let mut server = TestServer::of(kind);
     let mut a = Device::new(&format!("{CANARY} device"), &server);
     assert!(is_ok(&sign_up(&mut a, "alice", "pw", None).await));
     let space = a.first_space();
@@ -1252,4 +1272,85 @@ async fn console_activity_pins_versions_and_copies() {
     settle(&mut [&mut a, &mut b]).await;
     assert_eq!(b.text(&space, &made), "# Venue ideas\n\n");
     assert!(b.engine.tree(&space).iter().any(|i| i.title == "Venue ideas"));
+}
+
+// ------------------------------------------------------------ in process
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_folder_is_served_by_one_process_at_a_time() {
+    let dir = tempfile::tempdir().unwrap();
+    let first = Embedded::open(dir.path()).await.unwrap();
+    let second = Embedded::open(dir.path()).await;
+    assert!(matches!(second, Err(OpenError::Locked(_))), "locked: {:?}", second.err());
+    let info = first.request(Method::Get, "/v1/info", None, HttpBody::Empty).await;
+    let (status, body) = info.expect("the first still answers");
+    assert_eq!(status, 200);
+    let info: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(info["open_signup"], true);
+    let missing = first.request(Method::Get, "/v1/nothing", None, HttpBody::Empty).await;
+    assert_eq!(missing.unwrap().0, 404);
+    // A clean stop unlocks the folder, and so does a crash.
+    first.shutdown().await;
+    drop(Embedded::open(dir.path()).await.unwrap());
+    Embedded::open(dir.path()).await.unwrap().shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_clean_shutdown_checkpoints_and_the_session_carries_on() {
+    let mut server = TestServer::in_process();
+    let mut a = Device::new("a", &server);
+    assert!(is_ok(&sign_up(&mut a, "alice", "pw", None).await));
+    let space = a.first_space();
+    let (_, note) = a.engine.create_note(&space, None, None).unwrap();
+    a.engine.open_note(&space, &note).unwrap();
+    a.type_text(&space, &note, 0, "before the quit\n");
+    // Typed and handed over, not yet acknowledged: the app quits right away.
+    a.engine.flush_now();
+    while a.step().await {}
+    server.shutdown().await;
+    let wal = server.data().join("biko.db-wal");
+    assert!(
+        std::fs::metadata(&wal).map(|m| m.len() == 0).unwrap_or(true),
+        "closing the pool checkpointed the WAL"
+    );
+    settle_for(&mut [&mut a], 30).await;
+
+    server.start();
+    let end = a.text(&space, &note).encode_utf16().count();
+    a.type_text(&space, &note, end, "after the relaunch\n");
+    settle(&mut [&mut a]).await;
+    settle(&mut [&mut a]).await;
+    assert_eq!(a.pending(), 0);
+    assert!(a.unlocked(), "the same session, still good");
+    assert!(
+        !a.events.iter().any(|e| matches!(e, Event::Banner { active: true, .. })),
+        "no banners: {:?}",
+        a.events.iter().filter(|e| matches!(e, Event::Banner { .. })).collect::<Vec<_>>()
+    );
+
+    let mut b = Device::new("b", &server);
+    assert!(is_ok(&sign_in(&mut b, "alice", "pw").await));
+    settle(&mut [&mut a, &mut b]).await;
+    assert_eq!(b.text(&space, &note), "before the quit\nafter the relaunch\n");
+}
+
+both!(idle_sessions_expire_only_on_a_real_server);
+async fn idle_sessions_expire_only_on_a_real_server(kind: Kind) {
+    let server = TestServer::of(kind);
+    let mut a = Device::new("a", &server);
+    let op = a.op();
+    a.engine.sign_up(op, "alice", "pw", None, None, true);
+    assert!(is_ok(&wait_op(&mut a, op).await));
+    settle(&mut [&mut a]).await;
+    let token = a.persisted.clone().expect("kept").2;
+    assert_eq!(server.get_status("/v1/me", &token).await, 200);
+    // Nobody has used the session for a year.
+    let db = biko_server::state::open_db(&server.data()).await.unwrap();
+    sqlx::query("update sessions set last_seen_at = 0").execute(&db).await.unwrap();
+    db.close().await;
+    let want = match kind {
+        Kind::Network => 401,
+        Kind::InProcess => 200,
+    };
+    assert_eq!(server.get_status("/v1/me", &token).await, want);
 }

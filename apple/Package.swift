@@ -29,7 +29,11 @@ let package = Package(
             path: "Sources/BikoShare",
             linkerSettings: [.unsafeFlags(["-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"])]
         ),
-        .testTarget(name: "BikoKitTests", dependencies: ["BikoKit"], path: "Tests/BikoKitTests"),
+        .testTarget(
+            name: "BikoKitTests",
+            dependencies: ["BikoKit", .product(name: "GRDB", package: "GRDB.swift")],
+            path: "Tests/BikoKitTests"
+        ),
     ],
     swiftLanguageModes: [.v5]
 )

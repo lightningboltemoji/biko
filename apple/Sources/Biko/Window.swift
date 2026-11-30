@@ -495,6 +495,15 @@ struct SyncState: View {
         let has = { (k: String) in mine.contains { $0.kind == k } }
         let (text, color, help): (String, Color, String) = {
             if has("session_ended") { return ("signed out", .danger, "This session ended. Sign in again to send what's waiting.") }
+            // On this Mac, offline can't happen and there's no quota: edits are
+            // "saved", not "synced". Rollback detection stays: restoring the
+            // folder from a backup older than this cache is what it catches.
+            if host.onThisMac {
+                if has("rollback_detected") { return ("folder behind", .accent, "bikō's folder on this Mac has less than this window has seen, as after restoring an older backup. Edits stay here until it catches up.") }
+                if !host.status.online { return ("opening…", .muted, "Opening bikō's folder on this Mac.") }
+                if host.status.pending > 0 || host.status.syncing > 0 { return ("saving…", .accent, "") }
+                return ("saved", .ok, "Every edit is saved on this Mac, sealed.")
+            }
             if has("rollback_detected") { return ("server behind", .accent, "The server has less than this device has seen. Edits stay here until it catches up.") }
             if has("quota_exceeded") { return ("storage full", .danger, "The server's storage for this account is full. Edits stay on this Mac.") }
             if !host.status.online { return ("offline", .muted, "Offline. Edits stay on this Mac and send when it's back.") }

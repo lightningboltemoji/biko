@@ -26,7 +26,8 @@ impl Limits {
         }
     }
 
-    /// Effectively unlimited, for tests.
+    /// Effectively unlimited: for tests, and the server inside the Mac app,
+    /// whose only client is the app itself.
     pub fn relaxed() -> Limits {
         Limits {
             login_user: RateLimiter::keyed(Quota::per_second(n(1000))),

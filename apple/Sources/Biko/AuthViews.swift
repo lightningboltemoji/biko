@@ -1,5 +1,6 @@
 // Sign in, sign up and unlock (decisions/biko.md §2.7): the wordmark and one
-// column of fields, in the Console look.
+// column of fields, in the Console look. Both forms ask where the notes live:
+// this Mac, or a server (decisions/embedded.md).
 
 import AppKit
 import BikoKit
@@ -133,6 +134,42 @@ struct ConsoleCheckbox: ToggleStyle {
     }
 }
 
+/// Where the notes live: this Mac (the server inside the app) or a server.
+struct LocationPicker: View {
+    @Binding var location: NotesLocation
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            MonoLabel(text: "Keep notes on")
+            HStack(spacing: 3) {
+                option("This Mac", .thisMac)
+                option("A server", .server)
+            }
+            .padding(3)
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.control, lineWidth: 1))
+            Text(location == .thisMac
+                 ? "Nothing to set up. Other devices and sharing need a server."
+                 : "Your notes sync across devices and can be shared.")
+                .font(.sans(12)).foregroundStyle(Color.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func option(_ title: String, _ value: NotesLocation) -> some View {
+        let on = location == value
+        return Button { location = value } label: {
+            Text(title)
+                .font(.sans(13, weight: on ? 600 : 400))
+                .frame(maxWidth: .infinity, minHeight: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(on ? Color.accent : Color.muted)
+        .background(on ? Color.accentTint : .clear, in: RoundedRectangle(cornerRadius: 6))
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
 struct LabeledField: View {
     let label: String
     @Binding var text: String
@@ -189,7 +226,10 @@ struct SignInView: View {
 
     var body: some View {
         AuthShell(title: "Sign in to bikō") {
-            LabeledField(label: "Server", text: $host.serverAddress, prompt: "https://biko.example.com")
+            LocationPicker(location: $host.location)
+            if !host.onThisMac {
+                LabeledField(label: "Server", text: $host.serverAddress, prompt: "https://biko.example.com")
+            }
             LabeledField(label: "Username", text: $username)
             LabeledField(label: "Password", text: $password, secure: true)
             if !keySaved {
@@ -219,15 +259,22 @@ struct SignInView: View {
                 .frame(maxWidth: .infinity).padding(.top, 18)
         }
         .onAppear { if username.isEmpty { username = host.lastUsername } }
-        .onChange(of: username, initial: true) { _, u in
-            keySaved = SecretKeys.has(username: u, server: host.serverAddress)
+        .onChange(of: [username, host.place], initial: true) { _, _ in
+            keySaved = SecretKeys.has(username: username, server: host.place)
         }
     }
 
     private func signIn() async {
         busy = true
         error = nil
-        let server = host.serverAddress
+        do {
+            try await host.prepare()
+        } catch {
+            self.error = error.localizedDescription
+            busy = false
+            return
+        }
+        let server = host.place
         let saved = keySaved ? SecretKeys.load(username: username, server: server) : nil
         let typed = typingKey && !typedKey.trimmingCharacters(in: .whitespaces).isEmpty ? typedKey : nil
         let key = saved ?? typed
@@ -259,17 +306,22 @@ struct SignUpView: View {
 
     var body: some View {
         AuthShell(title: "Create an account") {
-            LabeledField(label: "Server", text: $host.serverAddress, prompt: "https://biko.example.com")
+            LocationPicker(location: $host.location)
+            if !host.onThisMac {
+                LabeledField(label: "Server", text: $host.serverAddress, prompt: "https://biko.example.com")
+            }
             LabeledField(label: "Username", text: $username)
             LabeledField(label: "Password", text: $password, secure: true)
             LabeledField(label: "Password again", text: $repeatPassword, secure: true)
-            if openSignup == false {
+            if !host.onThisMac && openSignup == false {
                 LabeledField(label: "Invite code", text: $invite, prompt: "XXXX-XXXX-XXXX-XXXX")
             }
             Toggle(isOn: $withKey) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Add a Secret Key")
-                    Text("Protects your password if the server is breached.")
+                    Text(host.onThisMac
+                         ? "Protects your password if someone copies this Mac's disk."
+                         : "Protects your password if the server is breached.")
                         .font(.sans(12)).foregroundStyle(Color.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -301,10 +353,27 @@ struct SignUpView: View {
                 Spacer()
             }
         }
-        .task(id: host.serverAddress) { await checkServer() }
+        .task(id: host.place) { await checkServer() }
+        .onChange(of: host.location, initial: true) { _, l in
+            if l == .thisMac && username.isEmpty { username = Self.macUsername() }
+        }
     }
 
+    /// The Mac's short user name, as a bikō username would have it. It matters
+    /// once the notes move to a server, where usernames are unique and sharing
+    /// goes by them, so it stays editable.
+    static func macUsername() -> String {
+        let allowed = Set("abcdefghijklmnopqrstuvwxyz0123456789-_")
+        return String(NSUserName().lowercased().filter { allowed.contains($0) }.prefix(32))
+    }
+
+    /// Whether the server wants an invite. This Mac's server never does, and
+    /// isn't asked: this would go over the network, not through the host.
     private func checkServer() async {
+        if host.onThisMac {
+            openSignup = true
+            return
+        }
         var s = host.serverAddress.trimmingCharacters(in: .whitespaces)
         if !s.contains("://") { s = "https://" + s }
         guard let url = URL(string: s + "/v1/info") else { return }
@@ -319,11 +388,18 @@ struct SignUpView: View {
     private func signUp() async {
         busy = true
         error = nil
+        do {
+            try await host.prepare()
+        } catch {
+            self.error = error.localizedDescription
+            busy = false
+            return
+        }
         let key = withKey ? secretKey : nil
-        let server = host.serverAddress
+        let server = host.place
+        let invite = host.onThisMac || openSignup == true ? nil : invite
         let r = await host.op {
-            $0.signUp(op: $1, username: username, password: password, secretKey: key,
-                      invite: openSignup == true ? nil : invite, stay: true)
+            $0.signUp(op: $1, username: username, password: password, secretKey: key, invite: invite, stay: true)
         }
         do {
             try r.check()

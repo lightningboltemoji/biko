@@ -447,8 +447,10 @@ name = "biko-swift"
 version = "0.1.0"
 dependencies = [
  "biko-core",
+ "biko-server",
  "serde",
  "serde_json",
+ "tokio",
  "uniffi",
 ]
 

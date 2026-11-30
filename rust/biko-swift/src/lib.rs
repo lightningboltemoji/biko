@@ -20,6 +20,9 @@ use std::sync::{Arc, Mutex};
 
 uniffi::setup_scaffolding!();
 
+#[cfg(feature = "embedded")]
+mod local;
+
 #[derive(Debug, uniffi::Error)]
 pub enum FfiError {
     Failed { message: String },

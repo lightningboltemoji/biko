@@ -547,8 +547,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Keep syncing with no window open; the Dock icon brings it back.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
+    /// Edits out, then the server inside the app (if the notes live on this
+    /// Mac) stopped cleanly.
     func applicationWillTerminate(_ notification: Notification) {
-        MainActor.assumeIsolated { AppModel.shared.host.flush() }
+        MainActor.assumeIsolated { AppModel.shared.host.shutdown() }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

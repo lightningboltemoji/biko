@@ -45,9 +45,14 @@ all: app
 CARGO_HOME    ?= $(HOME)/.cargo
 CORE_RUSTFLAGS := --remap-path-prefix=$(CARGO_HOME)=/cargo --remap-path-prefix=$(ROOT)=/biko
 
+# With `embedded`, the core carries biko-server (without the web app), so the
+# app can keep notes on this Mac with no server to run (decisions/embedded.md).
+# Its bundled SQLite then serves GRDB too, whose definitions win over the
+# system's: built with snapshots, which GRDB declares on Apple platforms, so
+# none of GRDB's calls still resolve to /usr/lib/libsqlite3.
 core:
 	@for a in $(ARCHS); do \
-	  MACOSX_DEPLOYMENT_TARGET=14.0 RUSTFLAGS="$(CORE_RUSTFLAGS)" cargo build --manifest-path $(RUST)/Cargo.toml -p biko-swift --release --target $$a-apple-darwin || exit 1; \
+	  MACOSX_DEPLOYMENT_TARGET=14.0 RUSTFLAGS="$(CORE_RUSTFLAGS)" LIBSQLITE3_FLAGS=SQLITE_ENABLE_SNAPSHOT cargo build --manifest-path $(RUST)/Cargo.toml -p biko-swift --features embedded --release --target $$a-apple-darwin || exit 1; \
 	done
 
 bindings: core
@@ -87,9 +92,10 @@ app: xcframework
 	@mkdir -p build/Biko.app/Contents/Resources/Fonts
 	@cp Resources/Fonts/*.ttf Resources/Fonts/OFL-*.txt build/Biko.app/Contents/Resources/Fonts/
 	@# The asset-catalog icon (CFBundleIconName), which share menus and newer UI
-	@# use, and the amber accent colour (NSAccentColorName).
-	@xcrun actool Resources/Assets.xcassets --compile build/Biko.app/Contents/Resources --platform macosx \
-	  --minimum-deployment-target 14.0 --app-icon AppIcon --accent-color AccentColor --output-partial-info-plist build/assets-partial.plist >/dev/null
+	@# use, and the amber accent colour (NSAccentColorName). Paths are absolute: actool's
+	@# shared ibtoold daemon resolves relative ones against its own working directory.
+	@xcrun actool $(abspath Resources/Assets.xcassets) --compile $(abspath build/Biko.app/Contents/Resources) --platform macosx \
+	  --minimum-deployment-target 14.0 --app-icon AppIcon --accent-color AccentColor --output-partial-info-plist $(abspath build/assets-partial.plist) >/dev/null
 	@cp .build/$(SWIFT_CONFIG)/BikoShare build/Biko.app/Contents/PlugIns/BikoShare.appex/Contents/MacOS/BikoShare
 	@cp Resources/AppIcon.icns build/Biko.app/Contents/Resources/Assets.car build/Biko.app/Contents/PlugIns/BikoShare.appex/Contents/Resources/
 	@sed -e 's/__BUNDLE_ID__/$(BUNDLE_ID)/g' -e 's/__VERSION__/$(VERSION)/g' -e 's/__BUILD__/$(BUILD)/g' Resources/ShareInfo.plist > build/Biko.app/Contents/PlugIns/BikoShare.appex/Contents/Info.plist
