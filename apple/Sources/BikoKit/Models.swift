@@ -160,7 +160,7 @@ public enum FolderSort: String, Codable, CaseIterable, Identifiable, Sendable {
     /// As a menu names it.
     public var label: String {
         switch self {
-        case .manual: "Manual · drag to arrange"
+        case .manual: "Manual"
         case .name_asc: "Name, A to Z"
         case .name_desc: "Name, Z to A"
         case .created_desc: "Newest first"

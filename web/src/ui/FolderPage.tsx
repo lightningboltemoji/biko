@@ -29,27 +29,19 @@ export function SharedWith({ space }: { space: SpaceSummary }) {
   const me = useAtomValue(authAtom).accountId;
   const others = members.filter((m) => !m.is_me);
   if (!others.length) return <span>only you</span>;
-  const roles = new Set(others.map((m) => m.role));
-  const role = roles.size === 1 && roles.has("viewer") ? "can view" : "can edit";
   return (
-    <>
-      <span>shared with</span>
-      <span className="flex pl-1">
-        {others.slice(0, 6).map((m) => (
-          <span
-            key={m.account_id}
-            title={m.username}
-            className="c-avatar -ml-1 h-[18px] w-[18px] text-[9.5px]"
-            style={{ background: colorOf(m.account_id, me) }}
-          >
-            {initial(m.username)}
-          </span>
-        ))}
-      </span>
-      <span className="truncate">
-        {others.map((m) => m.username).join(", ")} · {role}
-      </span>
-    </>
+    <span className="flex pl-1">
+      {others.slice(0, 6).map((m) => (
+        <span
+          key={m.account_id}
+          title={m.username}
+          className="c-avatar -ml-1 h-[18px] w-[18px] text-[9.5px]"
+          style={{ background: colorOf(m.account_id, me) }}
+        >
+          {initial(m.username)}
+        </span>
+      ))}
+    </span>
   );
 }
 
@@ -232,7 +224,7 @@ export function FolderPage({
                     { label: "Folder settings…", onSelect: () => act.folderSettings(folder) },
                     "separator",
                     {
-                      label: "Move folder to Trash",
+                      label: "Move to Trash",
                       danger: true,
                       disabled: !act.canWrite,
                       onSelect: () => act.trash([folder]),
@@ -441,9 +433,6 @@ export function FolderPage({
               )}
             </p>
           )}
-          <p className="c-meta mt-4 ml-2.5 text-[11px]">
-            drag rows onto a pinned folder or a path segment to move · ⇧-click selects a range
-          </p>
         </div>
       </div>
 
@@ -493,7 +482,7 @@ export function FolderPage({
                 setSel(new Set());
               }}
             >
-              Delete
+              Trash
             </button>
             <span aria-hidden="true" className="mx-1 h-[18px] w-px bg-ctl" />
             <button

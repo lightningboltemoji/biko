@@ -85,9 +85,7 @@ export function Launcher({
   });
   if (!folder) return null;
   const others = members.filter((m) => !m.is_me);
-  const path = [space.name, ...ancestors(items, node).map((f) => f.title), folder.title].join(
-    " / ",
-  );
+  const path = [space.name, ...ancestors(items, node).map((f) => f.title)].join(" / ");
   return (
     <Popover at={at} onClose={close} width={368} label={folder.title}>
       <div
@@ -141,12 +139,12 @@ export function Launcher({
             }}
           >
             <Icon name="plus" size={14} className="text-accent" strokeWidth={2.2} />
-            New note in {folder.title}
+            New note
             <kbd className="c-kbd ml-auto text-ink2">{label(keys.newNote)}</kbd>
           </button>
         </div>
         <div className="c-label px-3.5 pt-1.5 pb-1">
-          {notes.length} {notes.length === 1 ? "note" : "notes"} · last changed
+          {notes.length} {notes.length === 1 ? "note" : "notes"}
         </div>
         <div className="px-1.5 pb-1.5">
           {rows.map((r, i) => {
@@ -226,7 +224,7 @@ export function Launcher({
               act.openFolder(node, true);
             }}
           >
-            Open folder in tab <kbd className="c-kbd">⌘↵</kbd>
+            Open as tab <kbd className="c-kbd">⌘↵</kbd>
           </button>
           <button
             type="button"
@@ -238,9 +236,6 @@ export function Launcher({
           >
             Unpin
           </button>
-          <span className="ml-auto pr-2 font-mono text-[11px] text-muted">
-            drop a tab here to move it
-          </span>
         </div>
       </div>
     </Popover>
@@ -314,10 +309,6 @@ export function Browse({
         />
       </div>
       <div className="flex flex-none items-center gap-x-4 border-t border-sel px-3.5 py-2 font-mono text-[11px] text-muted">
-        <span className="hidden sm:inline">
-          <span className="text-ink">↑↓←→</span> move · <span className="text-ink">↵</span> open ·{" "}
-          <span className="text-ink">⌘↵</span> new tab · drag to move or arrange
-        </span>
         <button
           type="button"
           className="ml-auto flex items-center gap-1.5 hover:text-ink"
@@ -452,7 +443,6 @@ export function MovePalette({
       id: "create",
       folder: null,
       title: query ? `New folder “${query}”` : "New folder…",
-      sub: "here, then move",
       depth: 0,
       group: "",
       create: true,
@@ -590,11 +580,7 @@ export function RenameDialog({
           autoFocus
           onFocus={(e) => e.currentTarget.select()}
           onChange={(e) => setName(e.target.value)}
-          hint={
-            it.kind === "note"
-              ? "A note's name is its title: renaming edits its first heading."
-              : undefined
-          }
+          hint={it.kind === "note" ? "Edits the note's first heading." : undefined}
         />
         <div className="flex justify-end gap-2">
           <Button onClick={close}>Cancel</Button>
@@ -642,7 +628,7 @@ export function NameVersionDialog({
           autoFocus
           placeholder="Before venue change"
           onChange={(e) => setName(e.target.value)}
-          hint="Everyone in the workspace sees it. Leave it empty to take the name away."
+          hint="Leave empty to remove."
         />
         <div className="flex justify-end gap-2">
           <Button onClick={close}>Cancel</Button>
@@ -683,7 +669,6 @@ export function NewSpace() {
           onChange={(e) => setName(e.target.value)}
           autoFocus
           placeholder="Team"
-          hint="A workspace has its own key, folders and notes, and is shared on its own."
         />
         <div className="flex justify-end gap-2">
           <Button onClick={close}>Cancel</Button>
@@ -736,7 +721,7 @@ export function Confirm({
   onConfirm,
 }: {
   title: string;
-  body: string;
+  body?: string;
   action: string;
   danger?: boolean;
   onConfirm: () => void;
@@ -747,7 +732,7 @@ export function Confirm({
     <Dialog onClose={close} width={400}>
       <div className="space-y-3 p-5">
         <h2 className="m-0 text-[14px] font-semibold text-head">{title}</h2>
-        <p className="m-0 text-[13px] leading-relaxed text-ink2">{body}</p>
+        {body && <p className="m-0 text-[13px] leading-relaxed text-ink2">{body}</p>}
         <div className="flex justify-end gap-2 pt-2">
           <Button onClick={close}>Cancel</Button>
           <Button

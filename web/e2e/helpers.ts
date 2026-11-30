@@ -61,7 +61,7 @@ export async function signIn(page: Page, username: string, password: string, sta
   await page.goto("/signin");
   await page.getByLabel("Username").fill(username);
   await page.getByLabel("Password").fill(password);
-  if (stay) await page.getByText("Stay unlocked on this device").click();
+  if (stay) await page.getByText("Stay unlocked").click();
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByTestId("space-switcher").waitFor();
 }
@@ -77,7 +77,7 @@ export async function newNote(page: Page) {
 export async function goTo(page: Page, title: string) {
   await page.keyboard.press("ControlOrMeta+KeyK");
   const dialog = page.getByRole("dialog", { name: "Go to" });
-  await dialog.getByPlaceholder("Go to note, folder or heading").fill(title);
+  await dialog.getByPlaceholder("Go to…").fill(title);
   await dialog
     .getByRole("option", { name: new RegExp(`^${title}\\b`) })
     .first()

@@ -166,7 +166,7 @@ struct SecretKeyBox: View {
                 .lineLimit(1)
                 .fixedSize()
                 .accessibilityIdentifier("secret-key")
-            Text("Save it in a password manager or print it. bikō keeps a copy on each device you sign in on, but can't show it to you anywhere else.")
+            Text("Save it in a password manager or print it.")
                 .font(.sans(12.5)).foregroundStyle(Color.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -192,12 +192,12 @@ struct SignInView: View {
             LabeledField(label: "Server", text: $host.serverAddress, prompt: "https://biko.example.com")
             LabeledField(label: "Username", text: $username)
             LabeledField(label: "Password", text: $password, secure: true)
-            if keySaved {
-                Text("This Mac has your Secret Key.").font(.sans(12)).foregroundStyle(Color.muted)
-            } else if typingKey {
-                ConsoleField(label: "Secret Key", text: $typedKey, placeholder: "M1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX", mono: true)
-            } else {
-                Button("I use a Secret Key") { typingKey = true }.buttonStyle(ConsoleButtonStyle(kind: .quiet))
+            if !keySaved {
+                if typingKey {
+                    ConsoleField(label: "Secret Key", text: $typedKey, placeholder: "M1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX", mono: true)
+                } else {
+                    Button("I use a Secret Key") { typingKey = true }.buttonStyle(ConsoleButtonStyle(kind: .quiet))
+                }
             }
             if let error { Text(error).font(.sans(13)).foregroundStyle(Color.danger) }
             Button {
@@ -214,7 +214,7 @@ struct SignInView: View {
                 Button("Create an account") { signingUp = true }.buttonStyle(ConsoleButtonStyle(kind: .quiet)).underline()
                 Spacer()
             }
-            Text("Your password never leaves this device. After signing in, Touch ID unlocks bikō on this Mac.")
+            Text("Your password never leaves this device.")
                 .font(.sans(12.5)).foregroundStyle(Color.muted).multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity).padding(.top, 18)
         }
@@ -269,7 +269,7 @@ struct SignUpView: View {
             Toggle(isOn: $withKey) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Add a Secret Key")
-                    Text("Random characters you keep with your password. Even someone with the server's database can't guess your password without it. You type it once on each new device.")
+                    Text("Protects your password if the server is breached.")
                         .font(.sans(12)).foregroundStyle(Color.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -277,9 +277,9 @@ struct SignUpView: View {
             .toggleStyle(ConsoleCheckbox())
             if withKey {
                 SecretKeyBox(key: secretKey)
-                Toggle("I've saved my Secret Key somewhere safe", isOn: $keySaved).toggleStyle(ConsoleCheckbox())
+                Toggle("I've saved it", isOn: $keySaved).toggleStyle(ConsoleCheckbox())
             }
-            Text("† bikō can't reset passwords. There's no email and no recovery key, so if you forget this password\(withKey ? " or lose your Secret Key" : ""), your notes are gone.")
+            Text("There's no password reset. Forget it\(withKey ? " or lose your Secret Key" : "") and your notes are gone.")
                 .font(.sans(12.5))
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)

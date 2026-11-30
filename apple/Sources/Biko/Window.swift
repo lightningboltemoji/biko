@@ -16,7 +16,7 @@ struct MainView: View {
         let bars = !model.focus || peek
         VStack(spacing: 0) {
             if model.currentSpace == nil {
-                Text(host.spaces.isEmpty ? "Loading your workspaces…" : "")
+                Text(host.spaces.isEmpty ? "Loading…" : "")
                     .font(.mono(11.5)).foregroundStyle(Color.muted)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -132,8 +132,8 @@ struct WorkspaceMenu: View {
             Button("Workspace Settings…") { model.overlay = .folderSettings(nil) }
             Button("Share…") { model.overlay = .share }
             Divider()
-            Button("Import a Folder of Markdown…") { importFolder(model) }.disabled(space?.role == .viewer)
-            Button("Export as .zip…") { exportSpace(model) }
+            Button("Import Folder…") { importFolder(model) }.disabled(space?.role == .viewer)
+            Button("Export…") { exportSpace(model) }
             Divider()
             Button(space?.role == .owner ? "Delete Workspace…" : "Leave Workspace…", role: .destructive) {
                 guard let space else { return }
@@ -142,7 +142,7 @@ struct WorkspaceMenu: View {
                     title: owner ? "Delete “\(space.name)”?" : "Leave “\(space.name)”?",
                     body: owner
                         ? "Every note, folder and file in it is deleted, for everyone it's shared with. This can't be undone."
-                        : "Its notes leave this account's devices. Someone with access can add you again.",
+                        : "Someone with access can add you back.",
                     action: owner ? "Delete workspace" : "Leave", danger: true
                 ) { Task { _ = await model.host.op { try $0.deleteSpace(op: $1, spaceId: space.id) } } })
             }
@@ -399,7 +399,7 @@ struct StatusBar: View {
                 .help("History  ⌘Y")
             }
             if isNote, case let .note(n, _) = place, model.freshNotes[n] != nil, editor.blank || editor.unchanged {
-                Text("\(editor.blank ? "empty" : "unchanged") · discarded if you close it")
+                Text("\(editor.blank ? "empty" : "unchanged") · discarded on close")
             }
             if isNote { Text("\(editor.words.formatted()) \(editor.words == 1 ? "word" : "words")").monospacedDigit() }
             if case .folder(let f) = place {
@@ -431,7 +431,6 @@ struct StatusBar: View {
         return HStack(spacing: 10) {
             Circle().fill(c).frame(width: 6, height: 6)
             Text("FOLLOWING \(f.name.uppercased())").tracking(0.7).foregroundStyle(c)
-            Text("· esc to stop")
             Button("STOP") { model.follow = nil }.buttonStyle(ConsoleButtonStyle(height: 22)).font(.mono(11))
         }
         .padding(.leading, 4)

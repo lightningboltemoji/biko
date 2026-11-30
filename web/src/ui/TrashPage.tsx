@@ -34,8 +34,7 @@ export function TrashPage({ space }: { space: SpaceSummary }) {
             <div>
               <h1 className="c-h1">Trash</h1>
               <div className="c-meta mt-2">
-                {items.length} {items.length === 1 ? "item" : "items"} · each is deleted for good 30
-                days after it went
+                {items.length} {items.length === 1 ? "item" : "items"} · emptied after 30 days
               </div>
             </div>
             {items.length > 0 && canWrite && (
@@ -46,7 +45,7 @@ export function TrashPage({ space }: { space: SpaceSummary }) {
                   setOverlay({
                     kind: "confirm",
                     title: "Empty the Trash?",
-                    body: `${items.length} ${items.length === 1 ? "item is" : "items are"} deleted for good, for everyone in ${space.name}. This can't be undone.`,
+                    body: `Deletes ${items.length} ${items.length === 1 ? "item" : "items"} for everyone in ${space.name}. Can't be undone.`,
                     action: "Empty Trash",
                     danger: true,
                     run: () =>
@@ -185,7 +184,6 @@ function WorkspaceHistory({ space, canWrite }: { space: SpaceSummary; canWrite: 
           className={`text-muted transition-transform ${open ? "rotate-90" : ""}`}
         />
         <span className="c-label">Workspace history</span>
-        <span className="c-meta">deleted for good, renamed or moved? find it as it was</span>
       </button>
       {open && (
         <div className="mt-4 flex h-[420px] overflow-hidden rounded-lg border border-ctl">
@@ -206,11 +204,7 @@ function WorkspaceHistory({ space, canWrite }: { space: SpaceSummary; canWrite: 
             ))}
           </div>
           <div className="min-w-0 flex-1 overflow-y-auto p-2">
-            {!picked && (
-              <p className="m-0 p-6 text-center text-muted">
-                Pick a moment to see the workspace as it was.
-              </p>
-            )}
+            {!picked && <p className="m-0 p-6 text-center text-muted">Pick a time</p>}
             {tree.map((it) => {
               const changed =
                 !current.has(`${it.id}|${it.title}|${it.parent}`) || it.trashed_at != null;

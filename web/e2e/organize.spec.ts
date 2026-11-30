@@ -54,7 +54,7 @@ test("a new note starts at its title, and one closed empty goes away", async ({ 
 
   // The caret is on an empty title line: what's typed first names the note.
   await newNote(page);
-  await expect(page.getByText("empty · discarded if you close it")).toBeVisible();
+  await expect(page.getByText("empty · discarded on close")).toBeVisible();
   await page.keyboard.type("Errands");
   await page.keyboard.press("Enter");
   await page.keyboard.type("Post office");
@@ -117,7 +117,7 @@ test("a folder's settings: its sort order, and a dated template for new notes", 
     .click();
   await expect(page.getByTestId("note-title")).toHaveText(today);
   await expect.poll(() => editorText(page)).toBe(`# ${today}\n\n## Notes\n\n`);
-  await expect(page.getByText("unchanged · discarded if you close it")).toBeVisible();
+  await expect(page.getByText("unchanged · discarded on close")).toBeVisible();
   await page.keyboard.press("ControlOrMeta+Alt+KeyW");
   await goTo(page, "Diary");
   await expect(page.locator("table tbody tr")).toHaveCount(0);
@@ -131,7 +131,7 @@ test("a folder's settings: its sort order, and a dated template for new notes", 
   await expect.poll(() => editorText(page)).toBe(`# ${today}\n\n## Notes\n\nA walk.`);
   await page.keyboard.press("ControlOrMeta+KeyK");
   const go = page.getByRole("dialog", { name: "Go to" });
-  await go.getByPlaceholder("Go to note, folder or heading").fill("Zebra");
+  await go.getByPlaceholder("Go to…").fill("Zebra");
   await go.getByRole("option", { name: /Create note/ }).click();
   await expect.poll(() => editorText(page)).toBe("# Zebra\n\n## Notes\n\n");
   await goTo(page, "Diary");
@@ -193,7 +193,7 @@ test("tabs, pins and a pinned folder's launcher", async ({ browser }) => {
   // The launcher makes a note in the folder and lists it.
   await pinned.getByRole("button", { name: /Offsites/ }).click();
   const launcher = page.getByRole("dialog", { name: "Offsites" });
-  await launcher.getByRole("button", { name: /New note in Offsites/ }).click();
+  await launcher.getByRole("button", { name: /^New note/ }).click();
   await page.keyboard.type("Lisbon");
   await expect(page.getByTestId("note-title")).toHaveText("Lisbon");
   await pinned.getByRole("button", { name: /Offsites/ }).click();

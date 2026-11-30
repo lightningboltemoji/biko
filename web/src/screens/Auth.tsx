@@ -109,9 +109,7 @@ export function SignIn() {
           autoFocus={!!username}
           required
         />
-        {saved ? (
-          <p className="text-[12px] text-muted">This device has your Secret Key.</p>
-        ) : typing ? (
+        {saved ? null : typing ? (
           <Field
             label="Secret Key"
             value={typed}
@@ -121,7 +119,7 @@ export function SignIn() {
             spellCheck={false}
             placeholder="M1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX"
             className="font-mono"
-            hint="Needed once on each new device. It's on the page you saved when you added it."
+            hint="Needed once per device."
           />
         ) : (
           <button
@@ -139,7 +137,7 @@ export function SignIn() {
             onChange={(e) => setStay(e.target.checked)}
             className="c-check"
           />
-          Stay unlocked on this device
+          Stay unlocked
         </label>
         {error && (
           <p role="alert" className="text-[13px] text-danger">
@@ -174,6 +172,7 @@ export function SignUp() {
   const [, navigate] = useLocation();
   const [openSignup, setOpenSignup] = useState<boolean | null>(null);
   const [username, setUsername] = useState("");
+  const [nameLeft, setNameLeft] = useState(false);
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
   const [invite, setInvite] = useState("");
@@ -192,6 +191,10 @@ export function SignUp() {
   }, []);
 
   const mismatch = repeat.length > 0 && repeat !== password;
+  // The rule shows only once what's typed breaks it: past 3 characters, or on leaving the field.
+  const name = username.trim();
+  const nameBad =
+    name.length > 0 && !/^[A-Za-z0-9_-]{3,32}$/.test(name) && (nameLeft || name.length >= 3);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (password !== repeat) return setError("The passwords don't match.");
@@ -225,7 +228,12 @@ export function SignUp() {
           spellCheck={false}
           autoFocus
           required
-          hint="3–32 letters, digits, hyphens or underscores."
+          onBlur={() => setNameLeft(true)}
+          hint={
+            nameBad ? (
+              <span className="text-danger">3–32 letters, digits, hyphens or underscores.</span>
+            ) : undefined
+          }
         />
         <Field
           label="Password"
@@ -267,8 +275,7 @@ export function SignUp() {
           <span>
             Add a Secret Key
             <span className="block text-[12px] text-muted">
-              Random characters you keep with your password. Even someone with the server's database
-              can't guess your password without it. You type it once on each new device.
+              Protects your password if the server is breached.
             </span>
           </span>
         </label>
@@ -282,13 +289,13 @@ export function SignUp() {
                 onChange={(e) => setKeySaved(e.target.checked)}
                 className="c-check"
               />
-              I've saved my Secret Key somewhere safe
+              I've saved it
             </label>
           </>
         )}
         <div className="rounded-lg border border-[rgba(245,181,68,0.35)] bg-[rgba(245,181,68,0.07)] p-3 text-[13px] leading-[1.55] text-ink2">
-          bikō can't reset passwords. There's no email and no recovery key, so if you forget this
-          password{withKey ? " or lose your Secret Key" : ""}, your notes are gone.
+          There's no password reset. Forget it{withKey ? " or lose your Secret Key" : ""} and your
+          notes are gone.
         </div>
         <label className="flex items-center gap-2 text-[13px]">
           <input
@@ -340,9 +347,6 @@ export function Splash() {
 export function Elsewhere({ onTakeOver }: { onTakeOver: () => void }) {
   return (
     <Shell title="bikō is open in another tab">
-      <p className="mb-8 text-[13px] leading-relaxed text-ink2">
-        To keep your notes consistent, bikō runs in one tab at a time.
-      </p>
       <Button kind="primary" className="w-full" onClick={onTakeOver}>
         Use bikō here
       </Button>

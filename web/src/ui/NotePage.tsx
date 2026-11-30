@@ -66,9 +66,7 @@ function Outline({ space, note }: { space: string; note: string }) {
       }
     >
       <div className="c-label mb-3">Outline</div>
-      {outline.length === 0 && (
-        <p className="m-0 max-w-[200px] leading-5 text-muted">Headings appear here as you write</p>
-      )}
+      {outline.length === 0 && <p className="m-0 leading-5 text-muted">No headings</p>}
       {outline.map((h, i) => {
         const who = here.get(i) ?? [];
         const followed = follow && who.find((w) => w.account === follow.account);
@@ -108,13 +106,6 @@ function Outline({ space, note }: { space: string; note: string }) {
           </a>
         );
       })}
-      {follow && (
-        <div className="mt-[18px] border-t border-chrome pt-3.5 text-[11px] leading-[1.6] text-muted">
-          your view follows {follow.name}'s cursor.
-          <br />
-          scroll or click to stop.
-        </div>
-      )}
     </nav>
   );
 }
@@ -151,23 +142,20 @@ function Location({
         ·
       </span>
       {others.length ? (
-        <>
-          <span className="flex pl-1">
-            {others.slice(0, 5).map((m) => (
-              <span
-                key={m.account_id}
-                title={m.username}
-                className="c-avatar -ml-1 h-4 w-4 text-[9px]"
-                style={{ background: colorOf(m.account_id, me) }}
-              >
-                {initial(m.username)}
-              </span>
-            ))}
-          </span>
-          <span>can see this · shared via {space.name}</span>
-        </>
+        <span className="flex pl-1">
+          {others.slice(0, 5).map((m) => (
+            <span
+              key={m.account_id}
+              title={m.username}
+              className="c-avatar -ml-1 h-4 w-4 text-[9px]"
+              style={{ background: colorOf(m.account_id, me) }}
+            >
+              {initial(m.username)}
+            </span>
+          ))}
+        </span>
       ) : (
-        <span>only you can see this</span>
+        <span>only you</span>
       )}
     </div>
   );
@@ -196,8 +184,7 @@ function StartHints({ act, parent }: { act: Actions; parent: string | null }) {
   return (
     <div className="mt-2 pb-40 text-[15px] leading-[1.7] text-faint">
       <p className="m-0">
-        Start writing. Markdown works as you type: {code("#")} heading, {code("-")} list,{" "}
-        {code("[ ]")} task, {code("```")} code.
+        {code("#")} heading · {code("-")} list · {code("[ ]")} task · {code("```")} code
       </p>
       <div className="mt-8 flex flex-wrap items-center gap-1.5">
         <span className="c-label mr-1.5">Start from</span>
@@ -213,7 +200,7 @@ function StartHints({ act, parent }: { act: Actions; parent: string | null }) {
           </button>
         ))}
         <label className="c-meta ml-2 cursor-pointer hover:text-ink">
-          or paste / drop .md files
+          or drop .md
           <input
             type="file"
             accept=".md,.markdown,.txt,text/markdown,text/plain"
@@ -295,7 +282,6 @@ function FocusMarks({ space, note }: { space: string; note: string }) {
           <span>
             {words.toLocaleString()} {words === 1 ? "word" : "words"}
           </span>
-          <span>esc or move to an edge for the bars</span>
         </div>
       </div>
     </>
@@ -331,9 +317,7 @@ function RawPane({ space, note, canWrite }: { space: string; note: string; canWr
       <div className="px-1 pt-9 pr-6 pb-40">
         <div className="flex justify-between pb-[18px] pl-11 font-mono text-[11px] tracking-[0.08em] text-muted">
           <span>MARKDOWN</span>
-          <span className="tracking-normal">
-            authors {authors ? "on" : "off"} · {label(keys.authors)}
-          </span>
+          <span className="tracking-normal">authors {authors ? "on" : "off"}</span>
         </div>
         <div ref={host} className="biko-editor" data-testid="raw-pane" />
       </div>

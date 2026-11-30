@@ -14,17 +14,11 @@ import { Button, Dialog } from "./primitives";
 
 type TemplateMode = "inherit" | "blank" | "custom";
 
-/** Placeholders offered as buttons; the rest are in the help line. */
+/** Placeholders offered as buttons; Moment's date tokens work too. */
 const INSERTS: { text: string; hint: string }[] = [
   { text: "{date}", hint: "2026-11-26" },
   { text: "{time}", hint: "14:05" },
   { text: "{weekday}", hint: "Thursday" },
-  { text: "{YYYY}", hint: "year" },
-  { text: "{MM}", hint: "month, 01–12" },
-  { text: "{DD}", hint: "day, 01–31" },
-  { text: "{MMMM}", hint: "November" },
-  { text: "{Do}", hint: "26th" },
-  { text: "{WW}", hint: "ISO week" },
   { text: "{folder}", hint: "this folder's name" },
   { text: "{cursor}", hint: "where the caret starts" },
 ];
@@ -145,7 +139,7 @@ export function FolderSettingsDialog({
           template?.title === was?.title && template?.body === was?.body && !template === !was;
         if (!same) e.setFolderTemplate(space.id, folder ?? undefined, template);
       });
-      toast(`Saved ${folder ? `${name}'s` : `${space.name}'s`} settings`);
+      toast("Saved");
       close();
     } catch (err) {
       toast(String(err).replace(/^Error: /, ""));
@@ -170,12 +164,6 @@ export function FolderSettingsDialog({
           save();
         }}
       >
-        <p className="text-[12.5px] leading-[1.55] text-muted">
-          {folder
-            ? `These apply in ${name} and the folders inside it, unless they set their own. Everyone in ${space.name} shares them.`
-            : `These apply everywhere in ${space.name}, unless a folder sets its own. Everyone in the workspace shares them.`}
-        </p>
-
         <fieldset className="min-w-0 border-0 p-0">
           <legend className="c-label mb-2">Sort</legend>
           <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
@@ -198,14 +186,10 @@ export function FolderSettingsDialog({
                 onChange={() => setSort(s.id)}
                 disabled={!canWrite}
               >
-                {s.id === "manual" ? "Manual" : s.label}
-                {s.id === "manual" && (
-                  <span className="block font-mono text-[10.5px] text-muted">drag to arrange</span>
-                )}
+                {s.label}
               </Choice>
             ))}
           </div>
-          <p className="mt-1.5 mb-0 text-[12px] text-muted">Folders always come before notes.</p>
         </fieldset>
 
         <fieldset className="min-w-0 border-0 p-0">
@@ -231,7 +215,6 @@ export function FolderSettingsDialog({
               disabled={!canWrite}
             >
               A blank note
-              <span className="block font-mono text-[10.5px] text-muted">an empty title</span>
             </Choice>
             <Choice
               name="tpl"
@@ -243,7 +226,6 @@ export function FolderSettingsDialog({
               disabled={!canWrite}
             >
               A template
-              <span className="block font-mono text-[10.5px] text-muted">title and body</span>
             </Choice>
           </div>
 
@@ -262,7 +244,7 @@ export function FolderSettingsDialog({
                     ref={titleRef}
                     className="c-input text-[14px]"
                     value={title}
-                    placeholder="{YYYY}-{MM}-{DD}, or empty to type one each time"
+                    placeholder="Optional"
                     onFocus={(e) => {
                       lastField.current = e.currentTarget;
                     }}
@@ -303,14 +285,11 @@ export function FolderSettingsDialog({
                 ))}
               </div>
               <p className="m-0 text-[12px] leading-[1.55] text-muted">
-                Dates take Moment's tokens, alone or together: {"{YYYY-MM-DD}"}, {"{dddd, MMMM Do}"}
-                , {"{[Week] W}"}. <span className="font-mono">mm</span> is minutes;{" "}
-                <span className="font-mono">MM</span> is the month. Anything else in braces stays as
-                written.
+                Takes Moment date tokens, e.g. <span className="font-mono">{"{YYYY-MM-DD}"}</span>
               </p>
               {preview && (
                 <div>
-                  <div className="c-label mb-1.5">A note made now</div>
+                  <div className="c-label mb-1.5">Preview</div>
                   <pre className="c-tpl-preview">
                     {preview.text.slice(0, preview.cursor)}
                     <span aria-hidden="true" className="c-tpl-caret" />
@@ -322,11 +301,7 @@ export function FolderSettingsDialog({
           )}
         </fieldset>
 
-        {!canWrite && (
-          <p className="m-0 text-[12.5px] text-muted">
-            Only people who can edit {space.name} can change these.
-          </p>
-        )}
+        {!canWrite && <p className="m-0 text-[12.5px] text-muted">View only</p>}
         <div className="sticky bottom-0 -mx-4 -mb-4 flex justify-end gap-2 border-t border-sel bg-pop px-4 py-3">
           <Button onClick={close}>Cancel</Button>
           <Button kind="primary" type="submit" disabled={!canWrite}>

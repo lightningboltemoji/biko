@@ -872,6 +872,7 @@ Everything else named in this plan is MIT, or dual MIT/Apache-2.0. TLS lives in 
 | 2026-11-25 | The workspace stays the unit of sharing for now. Sharing a single folder or note (its own key, shown inside the tree) and view links are planned separately ([decisions/biko.md](decisions/biko.md) §4). |
 | 2026-11-25 | Link is ⇧⌘K on both platforms, since ⌘K is Go to. |
 | 2026-11-26 | Console cleanup: a heading's `#`s show anywhere on the heading, at its size; Browse and the Start page show two levels at a time; each folder (and the workspace) sets its sort order and a new-note template with date placeholders, kept in the index and inherited down the tree (§7.3, [decisions/biko.md](decisions/biko.md) §2.4). |
+| 2026-11-29 | Planned: an embedded server for the Mac app, so it runs without a separate server. biko-server runs in the app's process, reached without a socket: HTTP effects go straight to its router, the WebSocket becomes in-memory channels into its hub. The engine and protocol don't change, and the data folder stays a normal server folder, so moving to a hosted server is a copy ([decisions/embedded.md](decisions/embedded.md)). |
 
 **Defaults chosen without discussion** (change freely): Bun and Biome; no Secret Key unless chosen at signup or in Settings; "Stay unlocked" off by default; sessions expire after 30 days unused; trash kept 30 days; blob cleanup after a 7-day grace period; snapshot after 500 entries or 256 KiB; 5 GiB default quota; username rules in §10.5; changing the password signs out other devices.
 

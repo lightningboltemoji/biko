@@ -346,7 +346,7 @@ export function Shell() {
   if (!space || !place) {
     return (
       <div className="grid h-full place-items-center font-mono text-[11.5px] text-muted">
-        {spaces.length ? "" : "Loading your workspaces…"}
+        {spaces.length ? "" : "Loading…"}
       </div>
     );
   }

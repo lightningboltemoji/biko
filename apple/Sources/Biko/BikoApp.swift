@@ -500,7 +500,7 @@ final class AppModel: ObservableObject {
         let url = "biko://open/\(space)/\(note)" + (slug.map { "#\($0)" } ?? "")
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(url, forType: .string)
-        say(slug.map { "Copied a link to #\($0)" } ?? "Copied the link")
+        say("Link copied")
     }
 
     func history(note: String) { open(.note(note: note, history: true)) }

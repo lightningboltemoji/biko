@@ -83,7 +83,7 @@ export type Overlay =
   | {
       kind: "confirm";
       title: string;
-      body: string;
+      body?: string;
       action: string;
       danger?: boolean;
       run: () => void;

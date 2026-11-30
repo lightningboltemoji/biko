@@ -149,7 +149,7 @@ export function useFolderSettings(
 
 /** The sort orders, as menus name them. */
 export const SORTS: { id: SortOrder; label: string; short: string }[] = [
-  { id: "manual", label: "Manual · drag to arrange", short: "Manual" },
+  { id: "manual", label: "Manual", short: "Manual" },
   { id: "name_asc", label: "Name, A to Z", short: "Name A–Z" },
   { id: "name_desc", label: "Name, Z to A", short: "Name Z–A" },
   { id: "created_desc", label: "Newest first", short: "Newest" },

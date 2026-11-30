@@ -106,8 +106,7 @@ struct OutlineColumn: View {
             VStack(alignment: .leading, spacing: 0) {
                 MonoLabel(text: "Outline").padding(.bottom, 12)
                 if editor.outline.isEmpty {
-                    Text("Headings appear here as you write").font(.mono(12)).foregroundStyle(Color.muted)
-                        .lineSpacing(4).frame(maxWidth: 200, alignment: .leading)
+                    Text("No headings").font(.mono(12)).foregroundStyle(Color.muted)
                 }
                 // The numbers' column fits the longest, so "2.10.3" doesn't run into its title.
                 let numberWidth = max(26, CGFloat(editor.outline.map(\.number.count).max() ?? 0) * 7.3 + 2)
@@ -138,11 +137,6 @@ struct OutlineColumn: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                }
-                if let f = model.follow {
-                    Text("your view follows \(f.name)'s cursor.\nscroll or click to stop.")
-                        .font(.mono(11)).foregroundStyle(Color.muted).lineSpacing(3)
-                        .padding(.top, 14).hairline(.top).padding(.top, 18)
                 }
             }
             .padding(.top, 52)
@@ -183,14 +177,13 @@ struct FreshNote: View {
                 .help("Change location  ⇧⌘M")
                 Text("·").foregroundStyle(Color.separatorInk)
                 if others.isEmpty {
-                    Text("only you can see this")
+                    Text("only you")
                 } else {
                     HStack(spacing: -4) {
                         ForEach(others.prefix(5), id: \.account_id) { m in
                             Avatar(name: m.username, color: Color.person(m.account_id, me: model.me), size: 16)
                         }
                     }
-                    Text("can see this · shared via \(space.name)")
                 }
             }
             .font(.mono(11.5))
@@ -206,9 +199,8 @@ struct FreshNote: View {
         VStack(alignment: .leading, spacing: 0) {
             Spacer().frame(height: 74)
             Group {
-                Text("Start writing. Markdown works as you type: ") + Text("#").font(.mono(13)) + Text(" heading, ")
-                    + Text("-").font(.mono(13)) + Text(" list, ") + Text("[ ]").font(.mono(13)) + Text(" task, ")
-                    + Text("```").font(.mono(13)) + Text(" code.")
+                Text("#").font(.mono(13)) + Text(" heading · ") + Text("-").font(.mono(13)) + Text(" list · ")
+                    + Text("[ ]").font(.mono(13)) + Text(" task · ") + Text("```").font(.mono(13)) + Text(" code")
             }
             .font(.sans(15))
             .foregroundStyle(Color.faint)
@@ -265,7 +257,6 @@ struct FocusMarks: View {
                 HStack(spacing: 16) {
                     Text("FOCUS").tracking(0.9)
                     Text("\(editor.words.formatted()) \(editor.words == 1 ? "word" : "words")")
-                    Text("esc or move to an edge for the bars")
                 }
                 .font(.mono(11))
                 .foregroundStyle(Color.muted)
@@ -464,7 +455,7 @@ struct RawPane: NSViewRepresentable {
         let host = NSHostingView(rootView: HStack {
             Text("MARKDOWN").font(.mono(11)).tracking(0.9).foregroundStyle(Color.muted)
             Spacer()
-            Text("authors \(model.authorsOn ? "on" : "off") · ⇧⌘B").font(.mono(11)).foregroundStyle(Color.muted)
+            Text("authors \(model.authorsOn ? "on" : "off")").font(.mono(11)).foregroundStyle(Color.muted)
         }.padding(.leading, 44).padding(.trailing, 24))
         host.frame = NSRect(x: 0, y: 0, width: 400, height: 20)
         host.translatesAutoresizingMaskIntoConstraints = false

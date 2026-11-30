@@ -4,7 +4,15 @@
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
 import type { SpaceSummary, TreeItem } from "../core/types";
-import { authAtom, followAtom, overlayAtom, presenceAtom, toastAtom } from "../state/atoms";
+import {
+  authAtom,
+  followAtom,
+  overlayAtom,
+  presenceAtom,
+  statusAtom,
+  store,
+  toastAtom,
+} from "../state/atoms";
 import { biko } from "../state/biko";
 import {
   activate,
@@ -85,12 +93,12 @@ function WorkspaceSwitcher({ space, spaces }: { space: SpaceSummary; spaces: Spa
             { label: "Share…", onSelect: () => setOverlay({ kind: "share" }) },
             "separator" as const,
             {
-              label: "Import a folder of markdown…",
+              label: "Import folder…",
               disabled: space.role === "viewer",
               onSelect: () => importFolder(space.id, toast),
             },
             {
-              label: "Export as .zip",
+              label: "Export…",
               onSelect: () => void exportSpace(space.id, space.name, toast),
             },
             "separator" as const,
@@ -103,7 +111,7 @@ function WorkspaceSwitcher({ space, spaces }: { space: SpaceSummary; spaces: Spa
                   title: owner ? `Delete “${space.name}”?` : `Leave “${space.name}”?`,
                   body: owner
                     ? "Every note, folder and file in it is deleted, for everyone it's shared with. This can't be undone."
-                    : "Its notes leave this account's devices. Someone with access can add you again.",
+                    : "Someone with access can add you back.",
                   action: owner ? "Delete workspace" : "Leave",
                   danger: true,
                   run: () => void biko().op((e, op) => e.deleteSpace(op, space.id)),
@@ -363,7 +371,8 @@ function Account() {
                 setOverlay({
                   kind: "confirm",
                   title: "Sign out?",
-                  body: "This device forgets your notes and your session. Edits not yet sent are lost.",
+                  body:
+                    store.get(statusAtom).pending > 0 ? "Unsent edits will be lost." : undefined,
                   action: "Sign out",
                   danger: true,
                   run: () => void biko().op((e, op) => e.signOut(op)),

@@ -22,7 +22,7 @@ import {
   useNoteStats,
 } from "./data";
 import { Icon } from "./icons";
-import { keys, label, matches } from "./keys";
+import { keys, matches } from "./keys";
 import { ago, colorOf } from "./people";
 import { type MenuEntry, menuAtButton, useMenu } from "./primitives";
 import { DRAG_NODE } from "./TabStrip";
@@ -320,15 +320,7 @@ export function Columns({
             {activeNote?.note ? (
               <NotePreview space={space.id} it={activeNote} />
             ) : (
-              <p className="m-auto max-w-[240px] text-center text-[12.5px] leading-[1.6] text-muted">
-                Pick a folder to see what's in it.
-                {act.canWrite && (
-                  <>
-                    <br />
-                    Drag notes and folders onto one to move them, or between rows to arrange.
-                  </>
-                )}
-              </p>
+              <p className="m-auto text-center text-[12.5px] text-muted">Pick a folder</p>
             )}
           </div>
         )}
@@ -394,7 +386,6 @@ function Column({
   const manual = sort === "manual";
   const sortMenu = useMenu();
   const rowMenu = useMenu();
-  const notes = list.filter((k) => k.kind === "note").length;
   const meta = !compact || col === 1;
   const from = settings?.sort_from ? items.find((i) => i.id === settings.sort_from)?.title : null;
   const inherited =
@@ -450,7 +441,7 @@ function Column({
             aria-haspopup="menu"
             aria-expanded={sortMenu.isOpen}
             aria-label={`Sort ${title}: ${sortLabel(sort)}`}
-            title={inherited ? `Sorted ${inherited}` : "Sort"}
+            title={`Sort: ${sortLabel(sort)}${inherited ? `, ${inherited}` : ""}`}
             onClick={(e) => sortMenu.open(menuAtButton(e.currentTarget, true, 230), sortEntries())}
           >
             <Icon name="sort" size={12} />
@@ -577,12 +568,6 @@ function Column({
             )}
           </div>
         )}
-        {notes > 0 && !manual && col === 1 && (
-          <div className="px-3 pt-2 pb-1 font-mono text-[10.5px] text-faint">
-            sorted {sortLabel(sort).toLowerCase()}
-            {inherited ? `, ${inherited}` : ""} · drag onto a folder to move
-          </div>
-        )}
       </div>
       {rowMenu.render(250)}
     </div>
@@ -606,10 +591,6 @@ function NotePreview({ space, it }: { space: string; it: TreeItem }) {
         {st ? ` · ${st.words.toLocaleString()} words` : ""}
       </div>
       {st?.preview && <p className="m-0 text-[13px] leading-[1.6] text-ink2">{st.preview}</p>}
-      <div className="mt-1 font-mono text-[11px] text-muted">
-        <span className="text-ink">↵</span> open ·{" "}
-        <span className="text-ink">{label(keys.goTo)}</span> go to anything
-      </div>
     </div>
   );
 }

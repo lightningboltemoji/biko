@@ -119,7 +119,7 @@ export function StartPage({
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={lk.onKeyDown}
-            placeholder="Go to note, folder or heading"
+            placeholder="Go to…"
             className="c-input text-[15px]"
           />
           <kbd className="c-kbd-chip">{label(keys.goTo)}</kbd>
@@ -192,8 +192,7 @@ export function StartPage({
                       onClick={() => act.newNote(here)}
                     >
                       <Icon name="newNote" size={14} className="text-accent" />
-                      New note in{" "}
-                      <span className="max-w-[180px] truncate font-semibold">{hereTitle}</span>
+                      New note
                       <kbd className="c-kbd">{label(keys.newNote)}</kbd>
                     </button>
                     <button
@@ -208,16 +207,16 @@ export function StartPage({
                 )}
                 <button
                   type="button"
-                  className="c-btn h-[30px] text-body"
+                  className="c-btn h-[30px] w-[30px] justify-center px-0 text-muted"
                   onClick={() => act.folderSettings(here)}
+                  aria-label={here ? "Folder settings" : "Workspace settings"}
                   title={
                     here
                       ? `How ${hereTitle} sorts and starts new notes`
                       : "How the workspace sorts and starts new notes"
                   }
                 >
-                  <Icon name="settings" size={14} className="text-muted" />
-                  {here ? "Folder settings" : "Workspace settings"}
+                  <Icon name="settings" size={14} />
                 </button>
                 <button
                   type="button"

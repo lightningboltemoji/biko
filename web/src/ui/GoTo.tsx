@@ -14,7 +14,6 @@ import { open, type Place, showSpace } from "../state/tabs";
 import type { Actions } from "./actions";
 import { ancestors } from "./data";
 import { Icon, type IconName } from "./icons";
-import { keys, label } from "./keys";
 import { ago } from "./people";
 import { useDismiss } from "./primitives";
 import { startFolder } from "./StartPage";
@@ -187,7 +186,6 @@ export function useResults(
         group: "Workspaces",
         icon: "workspace",
         title: s.name,
-        sub: "Switch workspace",
         run: () => showSpace(s.id),
       });
     }
@@ -358,7 +356,7 @@ export function GoTo({
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={keys2.onKeyDown}
-            placeholder="Go to note, folder or heading"
+            placeholder="Go to…"
             className="c-input text-[15px]"
           />
           <kbd className="c-kbd">esc</kbd>
@@ -371,15 +369,8 @@ export function GoTo({
         />
         <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-sel px-3.5 py-2 font-mono text-[11px] text-muted">
           <span>
-            <span className="text-ink">↵</span> open
-          </span>
-          <span>
             <span className="text-ink">⌘↵</span> new tab
           </span>
-          <span>
-            <span className="text-ink">↑↓</span> choose
-          </span>
-          <span className="ml-auto">{label(keys.goTo)} anywhere</span>
         </div>
       </div>
     </div>,

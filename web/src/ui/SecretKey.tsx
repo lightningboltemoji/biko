@@ -26,8 +26,7 @@ export function SecretKeyBox({ value }: { value: string }) {
         {value}
       </code>
       <p className="mt-2 text-[12px] leading-snug text-muted">
-        Save it in a password manager or print it. bikō keeps a copy on each device you sign in on,
-        but can't show it to you anywhere else.
+        Save it in a password manager or print it.
       </p>
     </div>
   );

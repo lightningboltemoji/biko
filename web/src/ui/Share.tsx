@@ -62,7 +62,7 @@ export function Share({
         <span className="truncate font-mono text-[11px] text-muted">{space.name}</span>
       </div>
       <p className="m-0 px-4 text-[12.5px] leading-normal text-muted">
-        Everyone in {space.name} can see every note in it, and its history.
+        Everyone in {space.name} sees every note.
       </p>
 
       {isOwner && <Invite space={space.id} />}
@@ -146,19 +146,17 @@ export function Share({
                     const same = biko().call((e) =>
                       e.verifyMember(space.id, m.account_id, m.safety_code),
                     );
-                    if (!same)
-                      toast("Their keys changed while you were comparing. Compare the new code.");
+                    if (!same) toast("Keys changed. Compare again.");
                     void refreshMembers(space.id);
                   }}
                 >
-                  Codes match: mark verified
+                  Mark verified
                 </button>
               </div>
             )}
             {m.key_changed && (
               <p className="m-0 mt-1 ml-9 text-[12px] leading-normal text-danger">
-                {m.username}'s keys changed since you first saw them. Compare the code before
-                sharing anything new.
+                {m.username}'s keys changed. Compare codes again.
               </p>
             )}
           </div>
@@ -183,24 +181,6 @@ export function Share({
       </div>
       {roleMenu.render(180)}
 
-      <div className="border-t border-sel px-4 pt-3 pb-3.5">
-        <div className="c-label mb-2">General access</div>
-        <div className="flex items-center gap-2.5">
-          <span
-            aria-hidden="true"
-            className="grid h-[26px] w-[26px] flex-none place-items-center rounded-md bg-press text-ink2"
-          >
-            <Icon name="lock" size={14} />
-          </span>
-          <span className="flex min-w-0 flex-col gap-px">
-            <span className="text-[13px] text-ink">Only people with access</span>
-            <span className="font-mono text-[11px] text-muted">
-              notes are sealed for these people alone
-            </span>
-          </span>
-        </div>
-      </div>
-
       {note && (
         <div className="flex items-center gap-3 border-t border-sel px-4 pt-2.5 pb-3">
           <button
@@ -215,15 +195,11 @@ export function Share({
             Copy link
             <kbd className="c-kbd">{label(keys.copyLink)}</kbd>
           </button>
-          <span className="min-w-0 font-mono text-[11px] leading-[1.45] text-muted">
-            links open at the heading you're on
-            {slug && (
-              <>
-                {" · "}
-                <span className="text-ink2">#{slug}</span>
-              </>
-            )}
-          </span>
+          {slug && (
+            <span className="min-w-0 truncate font-mono text-[11px] leading-[1.45] text-ink2">
+              #{slug}
+            </span>
+          )}
         </div>
       )}
     </Popover>
@@ -331,8 +307,7 @@ function Invite({ space }: { space: string }) {
             {check.safety_code}
           </p>
           <p className="m-0 text-[12px] leading-normal text-muted">
-            Ask {check.username} to read theirs to you. If the codes match, nobody is standing
-            between you.
+            Ask {check.username} to read theirs. They should match.
           </p>
           {check.key_changed && (
             <p className="m-0 mt-2 text-[12px] text-danger">

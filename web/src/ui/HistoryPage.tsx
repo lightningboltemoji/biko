@@ -315,7 +315,7 @@ export function HistoryPage({
     try {
       biko().call((e) => e.restoreVersion(space.id, note, pick.seq));
       leave();
-      toast(`Restored the version from ${when(pick.end)}`);
+      toast("Restored");
     } catch (err) {
       toast(String(err));
     }
@@ -447,7 +447,7 @@ export function HistoryPage({
                 className="c-btn font-medium"
                 onClick={() => {
                   void navigator.clipboard?.writeText(preview?.text ?? "");
-                  toast("Copied the version's text");
+                  toast("Copied");
                 }}
               >
                 Copy text
@@ -468,7 +468,6 @@ export function HistoryPage({
           className="flex-none border-t border-chrome bg-[#121315]"
         >
           <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 pt-2.5 pr-3.5 pb-1.5 pl-6 font-mono text-[11.5px]">
-            <span className="tracking-[0.08em] text-muted">HISTORY</span>
             {pick && (
               <span className="flex items-center gap-2 text-ink">
                 <span

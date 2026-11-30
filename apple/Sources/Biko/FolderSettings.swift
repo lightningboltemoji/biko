@@ -11,11 +11,9 @@ import SwiftUI
 
 private enum TemplateMode { case inherit, blank, custom }
 
-/// Placeholders offered as buttons; the rest are in the help line.
+/// Placeholders offered as buttons; Moment's date tokens work too.
 private let inserts: [(String, String)] = [
     ("{date}", "2026-11-26"), ("{time}", "14:05"), ("{weekday}", "Thursday"),
-    ("{YYYY}", "year"), ("{MM}", "month, 01–12"), ("{DD}", "day, 01–31"),
-    ("{MMMM}", "November"), ("{Do}", "26th"), ("{WW}", "ISO week"),
     ("{folder}", "this folder's name"), ("{cursor}", "where the caret starts"),
 ]
 
@@ -54,15 +52,10 @@ struct FolderSettingsSheet: View {
             .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 4)
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    Text(folder == nil
-                        ? "These apply everywhere in \(name), unless a folder sets its own. Everyone in the workspace shares them."
-                        : "These apply in \(name) and the folders inside it, unless they set their own. Everyone in \(model.currentSpace?.name ?? "") shares them.")
-                        .font(.sans(12.5)).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
                     sortSection
                     templateSection
                     if !model.canWrite {
-                        Text("Only people who can edit \(model.currentSpace?.name ?? "the workspace") can change these.")
-                            .font(.sans(12.5)).foregroundStyle(Color.muted)
+                        Text("View only").font(.sans(12.5)).foregroundStyle(Color.muted)
                     }
                 }
                 .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 16)
@@ -107,10 +100,9 @@ struct FolderSettingsSheet: View {
                     choice(sort == nil, "As \(aboveName)", above.map { $0.sort.short } ?? "Manual") { sort = nil }
                 }
                 ForEach(FolderSort.allCases) { s in
-                    choice(sort == s, s == .manual ? "Manual" : s.label, s == .manual ? "drag to arrange" : nil) { sort = s }
+                    choice(sort == s, s.label, nil) { sort = s }
                 }
             }
-            Text("Folders always come before notes.").font(.sans(12)).foregroundStyle(Color.muted)
         }
     }
 
@@ -124,8 +116,8 @@ struct FolderSettingsSheet: View {
                     let from = above?.template == nil ? "a blank note" : "its template"
                     choice(mode == .inherit, "As \(aboveName)", from) { mode = .inherit }
                 }
-                choice(mode == .blank, "A blank note", "an empty title") { mode = .blank }
-                choice(mode == .custom, "A template", "title and body") {
+                choice(mode == .blank, "A blank note", nil) { mode = .blank }
+                choice(mode == .custom, "A template", nil) {
                     mode = .custom
                     field = .title
                 }
@@ -136,7 +128,7 @@ struct FolderSettingsSheet: View {
                         MonoLabel(text: "Title")
                         HStack(spacing: 8) {
                             Text("#").font(.mono(13)).foregroundStyle(Color.faint)
-                            TextField("{YYYY}-{MM}-{DD}, or empty to type one each time", text: $title)
+                            TextField("Optional", text: $title)
                                 .textFieldStyle(.plain).font(.sans(14)).foregroundStyle(Color.ink)
                                 .focused($field, equals: .title)
                                 .accessibilityLabel("Title")
@@ -168,7 +160,7 @@ struct FolderSettingsSheet: View {
                             .help(hint)
                         }
                     }
-                    Text("Dates take Moment's tokens, alone or together: {YYYY-MM-DD}, {dddd, MMMM Do}, {[Week] W}. mm is minutes; MM is the month. Anything else in braces stays as written.")
+                    Text("Takes Moment date tokens, e.g. {YYYY-MM-DD}")
                         .font(.sans(12)).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
                     preview
                 }
@@ -186,7 +178,7 @@ struct FolderSettingsSheet: View {
             let ns = p.text as NSString
             let at = min(max(0, p.cursor), ns.length)
             VStack(alignment: .leading, spacing: 6) {
-                MonoLabel(text: "A note made now")
+                MonoLabel(text: "Preview")
                 (Text(ns.substring(to: at)) + Text("▏").foregroundColor(Color.accent) + Text(ns.substring(from: at)))
                     .font(.mono(12.5)).foregroundStyle(Color.bodyInk).lineSpacing(3)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -246,7 +238,7 @@ struct FolderSettingsSheet: View {
                 try host.call { try $0.setFolderTemplate(spaceId: space, folder: folder, title: t?.title, body: t?.body) }
             }
             model.overlay = nil
-            model.say("Saved \(folder == nil ? (model.currentSpace?.name ?? "the workspace") : name)'s settings")
+            model.say("Saved")
         } catch {
             model.say(error.localizedDescription)
         }

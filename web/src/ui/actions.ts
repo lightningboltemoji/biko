@@ -312,7 +312,7 @@ export function useActions(space: SpaceSummary | undefined, items: TreeItem[]) {
 
   const copyLink = (note: string, slug?: string) => {
     void navigator.clipboard?.writeText(noteLink(s, note, slug)).then(
-      () => toast(slug ? `Copied a link to #${slug}` : "Copied the link"),
+      () => toast("Link copied"),
       () => toast("Couldn't copy the link"),
     );
   };

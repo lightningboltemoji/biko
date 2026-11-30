@@ -45,7 +45,7 @@ function findPanel(view: EditorView): Panel {
 
   const row = el("div", "cm-find-row");
   const field = el("input", "cm-find-field");
-  field.placeholder = "Find in this note";
+  field.placeholder = "Find";
   field.setAttribute("aria-label", "Find in this note");
   field.setAttribute("main-field", "true");
   field.spellcheck = false;

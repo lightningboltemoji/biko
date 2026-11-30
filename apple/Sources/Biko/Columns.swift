@@ -226,10 +226,6 @@ struct Columns: View {
                             row(k, col: col, folder: folder, list: list, picked: picked, manual: sort == .manual, items: items).id(k.id)
                         }
                         if list.isEmpty { emptyColumn(folder) }
-                        if !list.isEmpty, col == 1, sort != .manual {
-                            Text("sorted \(sort.short.lowercased()) · drag onto a folder to move")
-                                .font(.mono(10.5)).foregroundStyle(Color.faint).padding(.horizontal, 6).padding(.top, 8)
-                        }
                     }
                     .padding(.horizontal, 6).padding(.bottom, 8)
                 }
@@ -385,15 +381,13 @@ struct Columns: View {
                         if let st { Text(" · \(st.words.formatted()) words").font(.mono(11)).foregroundStyle(Color.muted) }
                     }
                     if let p = st?.preview, !p.isEmpty { Text(p).font(.sans(13)).foregroundStyle(Color.ink2).lineSpacing(3) }
-                    Text("↵ open").font(.mono(11)).foregroundStyle(Color.muted)
                     Spacer()
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                Text("Pick a folder to see what's in it." + (model.canWrite ? "\nDrag notes and folders onto one to move them, or between rows to arrange." : ""))
-                    .font(.sans(12.5)).foregroundStyle(Color.muted).multilineTextAlignment(.center).lineSpacing(4)
-                    .frame(maxWidth: 260)
+                Text("Pick a folder")
+                    .font(.sans(12.5)).foregroundStyle(Color.muted)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }

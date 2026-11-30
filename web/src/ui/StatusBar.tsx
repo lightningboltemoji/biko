@@ -212,7 +212,6 @@ function Following() {
       <span className="whitespace-nowrap tracking-[0.06em]" style={{ color: c }}>
         FOLLOWING {follow.name.toUpperCase()}
       </span>
-      <span className="c-wide-only whitespace-nowrap">· esc to stop</span>
       <button
         type="button"
         className="c-btn h-[22px] px-2 font-mono text-[11px] tracking-[0.04em]"
@@ -319,7 +318,6 @@ export function StatusBar({
       ) : viewing ? (
         <div role="status" className="flex min-w-0 items-center gap-2.5 whitespace-nowrap pl-1">
           <span className="tracking-[0.06em] text-accent">VIEWING {viewing.toUpperCase()}</span>
-          <span className="c-wide-only">· esc to return to now</span>
         </div>
       ) : (
         <>
@@ -348,7 +346,7 @@ export function StatusBar({
         )}
         {isNote && fresh && (
           <span className="c-wide-only">
-            {docBlank ? "empty" : "unchanged"} · discarded if you close it
+            {docBlank ? "empty" : "unchanged"} · discarded on close
           </span>
         )}
         {isNote && (

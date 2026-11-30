@@ -91,9 +91,7 @@ struct SettingsPage: View {
             PageSection(title: "Secret Key") {
                 switch keyMode {
                 case .idle:
-                    Text(hasKey
-                         ? "Your account uses a Secret Key. You type it once on each new device."
-                         : "Add a Secret Key so that even someone with the server's database can't guess your password.")
+                    Text(hasKey ? "On." : "Off. Protects your password if the server is breached.")
                         .font(.sans(13)).foregroundStyle(Color.muted)
                         .fixedSize(horizontal: false, vertical: true)
                     if let shownKey { SecretKeyBox(key: shownKey) }
@@ -111,18 +109,14 @@ struct SettingsPage: View {
                         }
                     }
                 case .add, .remove:
-                    if keyMode == .add {
-                        SecretKeyBox(key: freshKey)
-                    } else {
-                        Text("Without a Secret Key, your password alone signs in.").font(.sans(13)).foregroundStyle(Color.muted)
-                    }
+                    if keyMode == .add { SecretKeyBox(key: freshKey) }
                     ConsoleField(label: "Password", text: $keyPassword, secure: true)
                     if let keyMessage { Text(keyMessage).font(.sans(12.5)).foregroundStyle(Color.danger) }
                     HStack(spacing: 10) {
                         Text("Your other devices will be signed out.").font(.sans(12)).foregroundStyle(Color.muted)
                         Spacer()
                         Button("Cancel") { keyMode = .idle; keyPassword = "" }.buttonStyle(ConsoleButtonStyle())
-                        Button(keyMode == .add ? "I've saved it, add it" : "Remove Secret Key") { Task { await changeKey() } }
+                        Button(keyMode == .add ? "Add Secret Key" : "Remove Secret Key") { Task { await changeKey() } }
                             .buttonStyle(ConsoleButtonStyle(kind: keyMode == .add ? .primary : .danger))
                             .disabled(keyPassword.isEmpty)
                     }
@@ -134,7 +128,7 @@ struct SettingsPage: View {
                         HStack(alignment: .firstTextBaseline) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(d.label + (d.current ? "  · this Mac" : "")).font(.sans(13.5))
-                                Text("Last active \(Date(timeIntervalSince1970: Double(d.last_seen_at) / 1000).formatted(.relative(presentation: .named)))")
+                                Text(Date(timeIntervalSince1970: Double(d.last_seen_at) / 1000).formatted(.relative(presentation: .named)))
                                     .font(.sans(12)).foregroundStyle(Color.muted)
                             }
                             Spacer()
@@ -168,7 +162,6 @@ struct SettingsPage: View {
                     } else {
                         Text("\(used) used").font(.sans(13))
                     }
-                    Text("Sizes are of encrypted, padded data.").font(.sans(12)).foregroundStyle(Color.muted)
                 } else {
                     Text(host.status.online ? "Loading…" : "Unavailable offline.").font(.sans(13)).foregroundStyle(Color.muted)
                 }
@@ -204,11 +197,11 @@ struct SettingsPage: View {
             if let next {
                 SecretKeys.save(next, username: user, server: server)
                 shownKey = next
-                keyMessage = "Secret Key added. Your other devices were signed out."
+                keyMessage = "Secret Key added."
             } else {
                 SecretKeys.delete(username: user, server: server)
                 shownKey = nil
-                keyMessage = "Secret Key removed. Your other devices were signed out."
+                keyMessage = "Secret Key removed."
             }
             hasKey = next != nil
             keyPassword = ""

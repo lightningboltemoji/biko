@@ -83,9 +83,7 @@ export function Settings({ space }: { space: string }) {
                         <span className="ml-2 font-normal text-muted">This device</span>
                       )}
                     </div>
-                    <div className="text-[12px] text-muted">
-                      Last active {relativeTime(d.last_seen_at)}
-                    </div>
+                    <div className="text-[12px] text-muted">{relativeTime(d.last_seen_at)}</div>
                   </div>
                   {!d.current && (
                     <Button
@@ -124,7 +122,6 @@ export function Settings({ space }: { space: string }) {
                     />
                   </div>
                 )}
-                <p className="mt-2 text-[12px] text-muted">Sizes are of encrypted, padded data.</p>
               </div>
             ) : (
               <p className="text-[13px] text-faint">
@@ -133,10 +130,7 @@ export function Settings({ space }: { space: string }) {
             )}
           </Section>
           <Section title="Import">
-            <p className="mb-3 text-[13px] text-muted">
-              Bring in a folder of markdown, such as an Obsidian vault or a Bear export.
-            </p>
-            <Button onClick={() => importFolder(space, toast)}>Import a folder…</Button>
+            <Button onClick={() => importFolder(space, toast)}>Import folder…</Button>
           </Section>
           <Section title="About">
             <About />
@@ -228,12 +222,12 @@ function SecretKeySettings({
         await rememberSecretKey(username, next);
         onChange(next);
         setMode("show");
-        setMsg({ ok: true, text: "Secret Key added. Your other devices were signed out." });
+        setMsg({ ok: true, text: "Secret Key added." });
       } else {
         await forgetSecretKey(username);
         onChange(null);
         setMode("idle");
-        setMsg({ ok: true, text: "Secret Key removed. Your other devices were signed out." });
+        setMsg({ ok: true, text: "Secret Key removed." });
       }
       setPassword("");
     } catch (err) {
@@ -245,9 +239,7 @@ function SecretKeySettings({
 
   const status = (
     <p className="text-[13px] text-muted">
-      {secret
-        ? "Your account uses a Secret Key. You type it once on each new device."
-        : "Add a Secret Key so that even someone with the server's database can't guess your password."}
+      {secret ? "On." : "Off. Protects your password if the server is breached."}
     </p>
   );
   const message = msg && (
@@ -257,13 +249,7 @@ function SecretKeySettings({
   if (mode === "add" || mode === "remove") {
     return (
       <form onSubmit={change} className="space-y-2.5">
-        {mode === "add" ? (
-          <SecretKeyBox value={fresh} />
-        ) : (
-          <p className="text-[13px] text-muted">
-            Without a Secret Key, your password alone signs in.
-          </p>
-        )}
+        {mode === "add" && <SecretKeyBox value={fresh} />}
         <Field
           label="Password"
           type="password"
@@ -284,7 +270,7 @@ function SecretKeySettings({
               type="submit"
               disabled={busy || !password}
             >
-              {busy ? "Saving…" : mode === "add" ? "I've saved it, add it" : "Remove Secret Key"}
+              {busy ? "Saving…" : mode === "add" ? "Add Secret Key" : "Remove Secret Key"}
             </Button>
           </div>
         </div>
@@ -325,7 +311,7 @@ function ChangePassword({ secret }: { secret: string | null }) {
       // The Secret Key, if any, stays as it is.
       const key = secret ?? undefined;
       ok(await biko().op((en, op) => en.changePassword(op, current, key, next, key)));
-      setMsg({ ok: true, text: "Password changed. Your other devices were signed out." });
+      setMsg({ ok: true, text: "Password changed." });
       setCurrent("");
       setNext("");
       setRepeat("");

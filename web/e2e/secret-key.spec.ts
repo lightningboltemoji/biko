@@ -13,7 +13,7 @@ test("a Secret Key is needed once per new device, then remembered", async ({ bro
   const create = a.page.getByRole("button", { name: "Create account" });
   await a.page.getByText("I understand").click();
   await expect(create).toBeDisabled(); // until the key is saved
-  await a.page.getByText("I've saved my Secret Key").click();
+  await a.page.getByText("I've saved it").click();
   await create.click();
   await a.page.getByTestId("space-switcher").waitFor();
 
@@ -32,7 +32,7 @@ test("a Secret Key is needed once per new device, then remembered", async ({ bro
   // Locked and back: this device remembers the key.
   await lock(b.page);
   await b.page.getByLabel("Password").fill("weak");
-  await expect(b.page.getByText("This device has your Secret Key.")).toBeVisible();
+  await expect(b.page.getByText("I use a Secret Key")).toHaveCount(0);
   await b.page.getByRole("button", { name: "Sign in" }).click();
   await b.page.getByTestId("space-switcher").waitFor();
   await a.context.close();

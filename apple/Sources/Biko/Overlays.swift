@@ -28,7 +28,7 @@ struct OverlayHost: View {
                     Backdrop()
                     HStack { Spacer(); SharePopover().padding(.trailing, 136).padding(.top, 38) }
                 case .newSpace:
-                    Dimmed(center: true) { NameDialog(title: "New workspace", initial: "", placeholder: "Team", action: "Create workspace", hint: "A workspace has its own key, folders and notes, and is shared on its own.") { name in
+                    Dimmed(center: true) { NameDialog(title: "New workspace", initial: "", placeholder: "Team", action: "Create workspace") { name in
                         Task {
                             let r = await model.host.op { $0.createSpace(op: $1, name: name.isEmpty ? "Untitled workspace" : name) }
                             if let id = try? r.get(String.self) { model.open(space: id) }
@@ -42,10 +42,10 @@ struct OverlayHost: View {
                 case .rename(let id):
                     let it = model.items.first { $0.id == id }
                     Dimmed(center: true) { NameDialog(title: it?.isFolder == true ? "Rename folder" : "Rename note", initial: it?.title ?? "", action: "Rename",
-                                                      hint: it?.isFolder == true ? nil : "A note's name is its title: renaming edits its first heading.") { model.rename(id, to: $0) } }
+                                                      hint: it?.isFolder == true ? nil : "Edits the note's first heading.") { model.rename(id, to: $0) } }
                 case let .nameVersion(note, seq, current):
                     Dimmed(center: true) { NameDialog(title: current.isEmpty ? "Name this version" : "Rename version", initial: current, placeholder: "Before venue change", action: "Save",
-                                                      hint: "Everyone in the workspace sees it. Leave it empty to take the name away.", allowEmpty: true) { name in
+                                                      hint: "Leave empty to remove.", allowEmpty: true) { name in
                         guard let s = model.space else { return }
                         do { try model.host.call { try $0.nameVersion(spaceId: s, note: note, seq: seq, name: name) } } catch { model.say(error.localizedDescription) }
                     } }
@@ -154,7 +154,7 @@ enum GoToResults {
             out.append(GoToResult(id: "c:\(name)", group: "Commands", symbol: symbol, title: name) { _ in run() })
         }
         for s in model.host.spaces where s.id != space && s.name.lowercased().contains(lower) {
-            out.append(GoToResult(id: "w:\(s.id)", group: "Workspaces", symbol: "square.grid.2x2", title: s.name, sub: "Switch workspace") { _ in model.open(space: s.id) })
+            out.append(GoToResult(id: "w:\(s.id)", group: "Workspaces", symbol: "square.grid.2x2", title: s.name) { _ in model.open(space: s.id) })
         }
         if model.canWrite {
             let parent = model.hereFolder
@@ -213,7 +213,7 @@ struct GoToPalette: View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").font(.system(size: 14)).foregroundStyle(Color.muted)
-                TextField("Go to note, folder or heading", text: $query)
+                TextField("Go to…", text: $query)
                     .textFieldStyle(.plain).font(.sans(15)).foregroundStyle(Color.ink)
                     .focused($focused)
                     .onSubmit { run(results[safe: active], newTab: NSEvent.modifierFlags.contains(.command)) }
@@ -226,9 +226,8 @@ struct GoToPalette: View {
             ScrollView { ResultList(results: results, active: active) { r, newTab in run(r, newTab: newTab) }.padding(6) }
                 .frame(maxHeight: 420)
             HStack(spacing: 16) {
-                Text("↵ open"); Text("⌘↵ new tab"); Text("↑↓ choose")
+                Text("⌘↵ new tab")
                 Spacer()
-                Text("⌘K anywhere")
             }
             .font(.mono(11)).foregroundStyle(Color.muted)
             .padding(.horizontal, 14).frame(height: 32).hairline(.top, .selectedRow)
@@ -267,7 +266,7 @@ struct Launcher: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(folder.title).font(.sans(13, weight: 600)).foregroundStyle(Color.head)
-                    Text(([model.currentSpace?.name ?? ""] + ancestors(of: node, in: items).map(\.title) + [folder.title]).joined(separator: " / "))
+                    Text(([model.currentSpace?.name ?? ""] + ancestors(of: node, in: items).map(\.title)).joined(separator: " / "))
                         .font(.mono(11)).foregroundStyle(Color.muted).lineLimit(1)
                     Spacer()
                     HStack(spacing: -4) {
@@ -277,12 +276,12 @@ struct Launcher: View {
                 .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 8)
                 HoverRow(selected: true, action: { model.overlay = nil; model.newNote(in: node) }) {
                     Image(systemName: "plus").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.accent)
-                    Text("New note in \(folder.title)").foregroundStyle(Color.ink)
+                    Text("New note").foregroundStyle(Color.ink)
                     Spacer()
                     Kbd(keys: "⌘N")
                 }
                 .padding(.horizontal, 6).disabled(!model.canWrite)
-                MonoLabel(text: "\(list.count) \(list.count == 1 ? "note" : "notes") · last changed").padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 4)
+                MonoLabel(text: "\(list.count) \(list.count == 1 ? "note" : "notes")").padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 4)
                 VStack(spacing: 0) {
                     ForEach(list.prefix(8)) { r in
                         let live = r.note.map { host.people(model.space ?? "", $0) } ?? []
@@ -303,11 +302,10 @@ struct Launcher: View {
                 }
                 .padding(.horizontal, 6).padding(.bottom, 6)
                 HStack(spacing: 4) {
-                    Button { model.overlay = nil; model.open(.folder(node), newTab: true) } label: { HStack { Text("Open folder in tab"); Kbd(keys: "⌘↵") } }
+                    Button { model.overlay = nil; model.open(.folder(node), newTab: true) } label: { HStack { Text("Open as tab"); Kbd(keys: "⌘↵") } }
                         .buttonStyle(ConsoleButtonStyle(kind: .quiet, height: 30)).fixedSize()
                     Button("Unpin") { model.overlay = nil; model.togglePin(node) }.buttonStyle(ConsoleButtonStyle(kind: .quiet, height: 30)).fixedSize()
                     Spacer()
-                    Text("drop a tab here to move it").font(.mono(11)).foregroundStyle(Color.muted).lineLimit(1).padding(.trailing, 8)
                 }
                 .font(.sans(12.5))
                 .padding(6).hairline(.top, .selectedRow)
@@ -338,7 +336,6 @@ struct Browse: View {
         VStack(spacing: 0) {
             if ready { Columns(at: $at, compact: true) { model.overlay = nil } }
             HStack(spacing: 16) {
-                Text("↑↓←→ move · ↵ open · ⌘↵ new tab · drag to move or arrange")
                 Spacer()
                 let trash = model.space.map(host.trash) ?? []
                 Button { model.overlay = nil; model.open(.trash, newTab: true) } label: {
@@ -417,7 +414,7 @@ struct MovePalette: View {
                 out.append(Row(id: "f:\(f.id)", folder: f.id, title: f.title, sub: pathOf(f), group: "Folders"))
             }
         }
-        out.append(Row(id: "create", folder: nil, title: q.isEmpty ? "New folder…" : "New folder “\(query.trimmingCharacters(in: .whitespaces))”", sub: "here, then move", group: "", create: true))
+        out.append(Row(id: "create", folder: nil, title: q.isEmpty ? "New folder…" : "New folder “\(query.trimmingCharacters(in: .whitespaces))”", group: "", create: true))
         return out
     }
 
@@ -503,7 +500,7 @@ struct SharePopover: View {
                 Text(space?.name ?? "").font(.mono(11)).foregroundStyle(Color.muted)
             }
             .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 4)
-            Text("Everyone in \(space?.name ?? "") can see every note in it, and its history.")
+            Text("Everyone in \(space?.name ?? "") sees every note.")
                 .font(.sans(12.5)).foregroundStyle(Color.muted).padding(.horizontal, 16)
             if owner { invite.padding(.horizontal, 16).padding(.top, 14) }
             MonoLabel(text: "People with access · \(members.count)").padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 2)
@@ -512,27 +509,17 @@ struct SharePopover: View {
                 Button("Leave \(space?.name ?? "")") { Task { await run { try $0.removeMember(op: $1, spaceId: model.space ?? "", accountId: mine.account_id) } } }
                     .buttonStyle(ConsoleButtonStyle(kind: .danger)).padding(.horizontal, 16).padding(.vertical, 6)
             }
-            VStack(alignment: .leading, spacing: 8) {
-                MonoLabel(text: "General access")
-                HStack(spacing: 10) {
-                    Image(systemName: "lock").frame(width: 26, height: 26).background(Color.press, in: RoundedRectangle(cornerRadius: 6)).foregroundStyle(Color.ink2)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Only people with access").font(.sans(13)).foregroundStyle(Color.ink)
-                        Text("notes are sealed for these people alone").font(.mono(11)).foregroundStyle(Color.muted)
-                    }
-                }
-            }
-            .padding(16).hairline(.top, .selectedRow).padding(.top, 8)
             if let note = model.place.note {
                 HStack(spacing: 12) {
                     Button { model.copyLink(note: note, slug: editor.currentSlug); model.overlay = nil } label: {
                         HStack { Image(systemName: "link"); Text("Copy link"); Kbd(keys: "⇧⌘C") }
                     }
                     .buttonStyle(ConsoleButtonStyle(height: 30)).fixedSize()
-                    Text("links open at the heading you're on" + (editor.currentSlug.map { " · #\($0)" } ?? ""))
-                        .font(.mono(11)).foregroundStyle(Color.muted)
+                    if let slug = editor.currentSlug {
+                        Text("#\(slug)").font(.mono(11)).foregroundStyle(Color.ink2).lineLimit(1)
+                    }
                 }
-                .padding(.horizontal, 16).padding(.vertical, 12).hairline(.top, .selectedRow)
+                .padding(.horizontal, 16).padding(.vertical, 12).hairline(.top, .selectedRow).padding(.top, 8)
             }
         }
         .frame(width: 400)
@@ -564,7 +551,7 @@ struct SharePopover: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Your safety code with \(check.username):").font(.sans(12.5)).foregroundStyle(Color.ink2)
                     Text(check.safety_code).font(.mono(15)).tracking(1.6).foregroundStyle(Color.head).textSelection(.enabled)
-                    Text("Ask \(check.username) to read theirs to you. If the codes match, nobody is standing between you.")
+                    Text("Ask \(check.username) to read theirs. They should match.")
                         .font(.sans(12)).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
                     if check.key_changed { Text("These keys differ from the ones you saw for \(check.username) before.").font(.sans(12)).foregroundStyle(Color.danger) }
                     HStack {
@@ -607,15 +594,15 @@ struct SharePopover: View {
                 }
             }
             if !m.is_me && !m.verified {
-                Button("Codes match: mark verified") {
+                Button("Mark verified") {
                     let same = (try? host.call { try $0.verifyMember(spaceId: model.space ?? "", accountId: m.account_id, safetyCode: m.safety_code) }) ?? false
-                    if !same { model.say("Their keys changed while you were comparing. Compare the new code.") }
+                    if !same { model.say("Keys changed. Compare again.") }
                     Task { if let s = model.space { await host.refreshMembers(s) } }
                 }
                 .buttonStyle(.plain).font(.sans(12)).foregroundStyle(Color.ink2).underline().padding(.leading, 36)
             }
             if m.key_changed {
-                Text("\(m.username)'s keys changed since you first saw them. Compare the code before sharing anything new.")
+                Text("\(m.username)'s keys changed. Compare codes again.")
                     .font(.sans(12)).foregroundStyle(Color.danger).padding(.leading, 36).fixedSize(horizontal: false, vertical: true)
             }
         }

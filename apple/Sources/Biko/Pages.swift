@@ -118,7 +118,7 @@ struct FolderPage: View {
                                 Button("Move to…") { model.overlay = .move([folder]) }.disabled(!model.canWrite)
                                 Button("Folder Settings…") { model.overlay = .folderSettings(folder) }
                                 Divider()
-                                Button("Move Folder to Trash", role: .destructive) { model.trash([folder]) }.disabled(!model.canWrite)
+                                Button("Move to Trash", role: .destructive) { model.trash([folder]) }.disabled(!model.canWrite)
                             } label: { Image(systemName: "ellipsis") }
                             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                             .frame(width: 30, height: 30)
@@ -159,8 +159,6 @@ struct FolderPage: View {
                     if shown.isEmpty {
                         Text(filter.isEmpty ? "Nothing here yet." : "Nothing matches.").foregroundStyle(Color.muted).padding(.top, 20).padding(.leading, 10)
                     }
-                    Text("drag rows onto a pinned folder or a path segment to move · ⇧-click selects a range")
-                        .font(.mono(11)).foregroundStyle(Color.muted).padding(.top, 16).padding(.leading, 10)
                 }
                 .frame(maxWidth: 1040, alignment: .leading)
                 .padding(.horizontal, 40)
@@ -234,7 +232,7 @@ struct FolderPage: View {
                 .buttonStyle(ConsoleButtonStyle(kind: .quiet, height: 30)).disabled(!model.canWrite)
             Button("Pin") { model.pinAll(Array(selection)) }.buttonStyle(ConsoleButtonStyle(kind: .quiet, height: 30))
             Button("Duplicate") { model.duplicate(Array(selection)); selection = [] }.buttonStyle(ConsoleButtonStyle(kind: .quiet, height: 30)).disabled(!model.canWrite)
-            Button("Delete") { model.trash(Array(selection)); selection = [] }.buttonStyle(ConsoleButtonStyle(kind: .danger, height: 30)).disabled(!model.canWrite)
+            Button("Trash") { model.trash(Array(selection)); selection = [] }.buttonStyle(ConsoleButtonStyle(kind: .danger, height: 30)).disabled(!model.canWrite)
             Rectangle().fill(Color.control).frame(width: 1, height: 18).padding(.horizontal, 4)
             IconButton(symbol: "xmark", label: "Clear selection (Esc)", size: 30) { selection = [] }
         }
@@ -245,7 +243,7 @@ struct FolderPage: View {
     }
 }
 
-/// Who the workspace is shared with: "shared with (M)(J) maya, jonas · can edit".
+/// Who the workspace is shared with: their avatars, or "only you".
 struct SharedWith: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var host: BikoHost
@@ -256,12 +254,10 @@ struct SharedWith: View {
             if others.isEmpty {
                 Text("only you")
             } else {
-                HStack(spacing: 8) {
-                    Text("shared with")
-                    HStack(spacing: -4) {
-                        ForEach(others.prefix(6), id: \.account_id) { m in Avatar(name: m.username, color: Color.person(m.account_id, me: model.me), size: 18) }
+                HStack(spacing: -4) {
+                    ForEach(others.prefix(6), id: \.account_id) { m in
+                        Avatar(name: m.username, color: Color.person(m.account_id, me: model.me), size: 18).help(m.username)
                     }
-                    Text("\(others.map(\.username).joined(separator: ", ")) · \(others.allSatisfy { $0.role == .viewer } ? "can view" : "can edit")")
                 }
             }
         }
@@ -317,7 +313,7 @@ struct StartPage: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").font(.system(size: 14)).foregroundStyle(Color.muted)
-                TextField("Go to note, folder or heading", text: $query).textFieldStyle(.plain).font(.sans(15))
+                TextField("Go to…", text: $query).textFieldStyle(.plain).font(.sans(15))
                     .onSubmit { if let r = GoToResults.compute(query, model: model).first { r.run(false) } }
                 Kbd(keys: "⌘K", chip: true)
             }
@@ -398,7 +394,7 @@ struct StartPage: View {
                 Button { model.newNote(in: here) } label: {
                     HStack(spacing: 7) {
                         Image(systemName: "doc.badge.plus").foregroundStyle(Color.accent)
-                        Text("New note in ") + Text(hereTitle).bold()
+                        Text("New note")
                         Kbd(keys: "⌘N")
                     }
                 }
@@ -409,9 +405,11 @@ struct StartPage: View {
                 .buttonStyle(ConsoleButtonStyle(height: 30))
             }
             Button { model.overlay = .folderSettings(here) } label: {
-                Label(here == nil ? "Workspace settings" : "Folder settings", systemImage: "gearshape")
+                Image(systemName: "gearshape").foregroundStyle(Color.muted).frame(width: 14)
             }
             .buttonStyle(ConsoleButtonStyle(height: 30))
+            .help(here == nil ? "How the workspace sorts and starts new notes" : "How \(hereTitle) sorts and starts new notes")
+            .accessibilityLabel(here == nil ? "Workspace settings" : "Folder settings")
             Button { model.open(.trash, newTab: NSEvent.modifierFlags.contains(.command)) } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "trash")
@@ -477,7 +475,7 @@ struct TrashPage: View {
     var body: some View {
         let items: [TreeItem] = { _ = host.treeRev; return model.space.map(host.trash) ?? [] }()
         PageShell(title: "Trash") {
-            Text("\(items.count) \(items.count == 1 ? "item" : "items") · each is deleted for good 30 days after it went")
+            Text("\(items.count) \(items.count == 1 ? "item" : "items") · emptied after 30 days")
                 .font(.mono(11.5)).foregroundStyle(Color.muted).padding(.bottom, 20)
             ForEach(items) { it in
                 HStack(spacing: 12) {
@@ -500,7 +498,6 @@ struct TrashPage: View {
                 HStack(spacing: 8) {
                     Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).rotationEffect(.degrees(showHistory ? 90 : 0))
                     MonoLabel(text: "Workspace history")
-                    Text("deleted for good, renamed or moved? find it as it was").font(.mono(11.5)).foregroundStyle(Color.muted)
                 }
             }
             .buttonStyle(.plain)
@@ -545,7 +542,7 @@ struct WorkspaceHistory: View {
             Rectangle().fill(Color.selectedRow).frame(width: 1)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if picked == nil { Text("Pick a moment to see the workspace as it was.").foregroundStyle(Color.muted).padding(24) }
+                    if picked == nil { Text("Pick a time").foregroundStyle(Color.muted).padding(24) }
                     ForEach(past) { it in
                         let changed = !now.contains("\(it.id)|\(it.title)|\(it.parent ?? "")") || it.trashed_at != nil
                         HStack(spacing: 8) {
@@ -626,7 +623,7 @@ struct HistoryPage: View {
                     Button("Copy text") {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(preview?.text ?? "", forType: .string)
-                        model.say("Copied the version's text")
+                        model.say("Copied")
                     }
                     .buttonStyle(ConsoleButtonStyle())
                     Button { confirm = false } label: { HStack { Text("Cancel"); Kbd(keys: "esc") } }.buttonStyle(ConsoleButtonStyle(kind: .quiet))
@@ -658,7 +655,7 @@ struct HistoryPage: View {
         do {
             try host.call { try $0.restoreVersion(spaceId: space, note: note, seq: p.seq) }
             leave()
-            model.say("Restored the version from \(when(p.end))")
+            model.say("Restored")
         } catch { model.say(error.localizedDescription) }
     }
 
@@ -695,7 +692,6 @@ struct HistoryPage: View {
     private var timeline: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 14) {
-                Text("HISTORY").tracking(0.9).foregroundStyle(Color.muted)
                 if let p = pick {
                     HStack(spacing: 8) {
                         RoundedRectangle(cornerRadius: 2).fill(Color.person(p.author, me: model.me)).frame(width: 8, height: 8)
@@ -734,7 +730,6 @@ struct HistoryPage: View {
         HStack(spacing: 10) {
             if let p = pick, at != 0 {
                 Text("VIEWING \(when(p.end).uppercased())").tracking(0.6).foregroundStyle(Color.accent)
-                Text("· esc to return to now")
             } else {
                 PathBar()
             }
