@@ -1,0 +1,272 @@
+import { editorText, expect, goTo, newNote, profile, signUp, test, uniqueName } from "./helpers";
+
+const PW = "correct horse battery staple";
+
+test("folders and notes: a folder, a note in it, move and trash with Undo", async ({ browser }) => {
+  const a = await profile(browser);
+  const page = a.page;
+  await signUp(page, uniqueName("org"), PW);
+
+  // A new folder asks for its name.
+  await page.keyboard.press("ControlOrMeta+Alt+Shift+KeyN");
+  await page.getByRole("textbox", { name: "Name" }).fill("Work");
+  await page.keyboard.press("Enter");
+
+  // Its tab makes the first note in it, opened on the title line.
+  await goTo(page, "Work");
+  await expect(page.getByRole("heading", { name: "Work" })).toBeVisible();
+  await page
+    .getByRole("button", { name: /^New note/ })
+    .first()
+    .click();
+  await page.locator(".cm-content").waitFor();
+  await page.keyboard.type("Plan");
+  await expect(page.getByTestId("note-title")).toHaveText("Plan");
+  const path = page.getByRole("navigation", { name: "Path" });
+  await expect(path).toContainText("Work");
+
+  // Move (⌥⇧⌘M) says where it went in the status bar, with Undo.
+  await page.keyboard.press("ControlOrMeta+Alt+Shift+KeyM");
+  const move = page.getByRole("dialog", { name: /^Move/ });
+  await move.getByRole("option").filter({ hasText: "top level" }).first().click();
+  await expect(page.getByRole("status").filter({ hasText: "Moved “Plan” to" })).toBeVisible();
+  await expect(path).not.toContainText("Work");
+  await page.getByRole("button", { name: "UNDO" }).click();
+  await expect(path).toContainText("Work");
+
+  // Trash from Browse closes its tab; Undo brings it back.
+  await path.getByRole("button", { name: "Work" }).click();
+  const browse = page.getByRole("dialog", { name: /^Browse/ });
+  await browse.getByRole("option", { name: /^Plan/ }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Move to Trash" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Moved “Plan” to Trash" })).toBeVisible();
+  await expect(page.getByTestId("note-title")).not.toHaveText("Plan");
+  await page.getByRole("button", { name: "UNDO" }).click();
+  await goTo(page, "Plan");
+  await expect(page.getByTestId("note-title")).toHaveText("Plan");
+  await a.context.close();
+});
+
+test("a new note starts at its title, and one closed empty goes away", async ({ browser }) => {
+  const a = await profile(browser);
+  const page = a.page;
+  await signUp(page, uniqueName("title"), PW);
+
+  // The caret is on an empty title line: what's typed first names the note.
+  await newNote(page);
+  await expect(page.getByText("empty · discarded if you close it")).toBeVisible();
+  await page.keyboard.type("Errands");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Post office");
+  await expect(page.getByTestId("note-title")).toHaveText("Errands");
+  await expect(page.getByRole("navigation", { name: "Open tabs" })).toContainText("Errands");
+
+  // A # typed on the title line replaces New note's own; a template fills a blank note.
+  await newNote(page);
+  await page.keyboard.type("## Sub");
+  await expect.poll(() => editorText(page)).toBe("## Sub");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Backspace");
+  await page.getByRole("button", { name: "Checklist" }).click();
+  await expect.poll(() => editorText(page)).toContain("# Checklist");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Backspace");
+
+  // Closed while empty, it's discarded, not trashed.
+  await page.keyboard.press("ControlOrMeta+Alt+KeyW");
+  await expect(page.getByRole("navigation", { name: "Open tabs" })).not.toContainText("Untitled");
+  await page.keyboard.press("ControlOrMeta+Alt+KeyT");
+  await expect(page.getByText("Recent")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Untitled/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Errands/ }).first()).toBeVisible();
+  await a.context.close();
+});
+
+test("a folder's settings: its sort order, and a dated template for new notes", async ({
+  browser,
+}) => {
+  const a = await profile(browser);
+  const page = a.page;
+  await signUp(page, uniqueName("diary"), PW);
+  await page.keyboard.press("ControlOrMeta+Alt+Shift+KeyN");
+  await page.getByRole("textbox", { name: "Name" }).fill("Diary");
+  await page.keyboard.press("Enter");
+  await goTo(page, "Diary");
+
+  // Its settings: newest first, and new notes titled with the date.
+  await page.getByRole("button", { name: "More folder actions" }).click();
+  await page.getByRole("menuitem", { name: "Folder settings…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Diary · settings" });
+  await dialog.getByRole("radio", { name: /^Newest first/ }).check({ force: true });
+  await dialog.getByRole("radio", { name: /^A template/ }).check({ force: true });
+  await dialog.getByRole("textbox", { name: "Title" }).fill("{YYYY}-{MM}-{DD}");
+  await dialog.getByRole("textbox", { name: "Body" }).fill("## Notes\n\n{cursor}");
+  const today = await page.evaluate(() => {
+    const d = new Date();
+    const p = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  });
+  await expect(dialog.locator("pre")).toContainText(`# ${today}`);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("button", { name: /^Sort/ })).toContainText("Newest");
+
+  // A new note starts from it, the caret at {cursor}; closed unchanged, it goes away.
+  await page
+    .getByRole("button", { name: /^New note/ })
+    .first()
+    .click();
+  await expect(page.getByTestId("note-title")).toHaveText(today);
+  await expect.poll(() => editorText(page)).toBe(`# ${today}\n\n## Notes\n\n`);
+  await expect(page.getByText("unchanged · discarded if you close it")).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+Alt+KeyW");
+  await goTo(page, "Diary");
+  await expect(page.locator("table tbody tr")).toHaveCount(0);
+
+  // Written in, it stays; Go to's Create note keeps the title typed and the template's body.
+  await page
+    .getByRole("button", { name: /^New note/ })
+    .first()
+    .click();
+  await page.keyboard.type("A walk.");
+  await expect.poll(() => editorText(page)).toBe(`# ${today}\n\n## Notes\n\nA walk.`);
+  await page.keyboard.press("ControlOrMeta+KeyK");
+  const go = page.getByRole("dialog", { name: "Go to" });
+  await go.getByPlaceholder("Go to note, folder or heading").fill("Zebra");
+  await go.getByRole("option", { name: /Create note/ }).click();
+  await expect.poll(() => editorText(page)).toBe("# Zebra\n\n## Notes\n\n");
+  await goTo(page, "Diary");
+  // Newest first: Zebra, then the dated one.
+  await expect(page.locator("table tbody tr").first()).toContainText("Zebra");
+
+  // Sorted by name, A to Z instead.
+  await page.getByRole("button", { name: /^Sort/ }).click();
+  await page.getByRole("menuitem", { name: "Name, A to Z" }).click();
+  await expect(page.locator("table tbody tr").first()).toContainText(today);
+  await a.context.close();
+});
+
+test("the Start page: the workspace two levels at a time", async ({ browser }) => {
+  const a = await profile(browser);
+  const page = a.page;
+  await signUp(page, uniqueName("start"), PW);
+  await page.keyboard.press("ControlOrMeta+Alt+Shift+KeyN");
+  await page.getByRole("textbox", { name: "Name" }).fill("Projects");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ControlOrMeta+Alt+KeyT");
+  const browse = page.getByRole("region", { name: /^Browse/ });
+  await browse.getByRole("option", { name: /^Projects/ }).click();
+
+  // Its column makes a folder in it; going into that folder keeps two columns.
+  await browse.getByRole("button", { name: "New folder in Projects" }).click();
+  await page.getByRole("textbox", { name: "Name" }).fill("Launch");
+  await page.keyboard.press("Enter");
+  await browse.getByRole("option", { name: /^Launch/ }).click();
+  await expect(browse.getByRole("listbox")).toHaveCount(2);
+  await expect(browse.getByRole("listbox").first()).toHaveAccessibleName("Projects");
+  await expect(browse.getByRole("listbox").last()).toHaveAccessibleName("Launch");
+
+  // Each column makes notes in its own folder.
+  await browse.getByRole("button", { name: "New note in Launch", exact: true }).click();
+  await page.keyboard.type("Checklist");
+  await expect(page.getByRole("navigation", { name: "Path" })).toContainText("Launch");
+
+  // Back on the Start page, ← goes up a level.
+  await page.keyboard.press("ControlOrMeta+Alt+KeyT");
+  await browse.getByRole("option", { name: /^Checklist/ }).waitFor();
+  await browse.getByRole("button", { name: "Up a level" }).click();
+  await expect(browse.getByRole("listbox").last()).toHaveAccessibleName("Projects");
+  await a.context.close();
+});
+
+test("tabs, pins and a pinned folder's launcher", async ({ browser }) => {
+  const a = await profile(browser);
+  const page = a.page;
+  await signUp(page, uniqueName("pins"), PW);
+  await page.keyboard.press("ControlOrMeta+Alt+Shift+KeyN");
+  await page.getByRole("textbox", { name: "Name" }).fill("Offsites");
+  await page.keyboard.press("Enter");
+  await goTo(page, "Offsites");
+  await page.keyboard.press("ControlOrMeta+KeyP");
+  const pinned = page.getByRole("navigation", { name: "Pinned" });
+  await expect(pinned).toContainText("Offsites");
+
+  // The launcher makes a note in the folder and lists it.
+  await pinned.getByRole("button", { name: /Offsites/ }).click();
+  const launcher = page.getByRole("dialog", { name: "Offsites" });
+  await launcher.getByRole("button", { name: /New note in Offsites/ }).click();
+  await page.keyboard.type("Lisbon");
+  await expect(page.getByTestId("note-title")).toHaveText("Lisbon");
+  await pinned.getByRole("button", { name: /Offsites/ }).click();
+  await expect(launcher).toContainText("Lisbon");
+  await expect(launcher).toContainText("open");
+  await page.keyboard.press("Escape");
+
+  // A pinned note is a tab that doesn't close; Back returns in a tab.
+  await page.keyboard.press("ControlOrMeta+KeyP");
+  await expect(pinned).toContainText("Lisbon");
+  const tabs = page.getByRole("navigation", { name: "Open tabs" });
+  await page.getByRole("button", { name: "New tab" }).click();
+  await expect(page.getByTestId("note-title")).toHaveText("Start");
+  await pinned.getByRole("button", { name: /Lisbon/ }).click();
+  await expect(page.getByTestId("note-title")).toHaveText("Lisbon");
+  await expect(tabs.getByRole("button", { name: "Close Lisbon" })).toHaveCount(1);
+  await a.context.close();
+});
+
+test("history: a named version, and restore adds a version on top", async ({ browser }) => {
+  const a = await profile(browser);
+  const page = a.page;
+  await signUp(page, uniqueName("hist"), PW);
+  await newNote(page);
+  await page.keyboard.type("Plan");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("first draft");
+  await page.waitForTimeout(2500);
+
+  // Name the version, then change the note.
+  await page.keyboard.press("ControlOrMeta+Alt+KeyY");
+  await page.getByRole("button", { name: "Name version" }).click();
+  await page.getByRole("textbox", { name: "Name" }).fill("Before edits");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("region", { name: "Version timeline" })).toContainText(
+    "Before edits",
+  );
+  await page.getByRole("button", { name: "Close history" }).click();
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type(" rewritten");
+  await page.waitForTimeout(2500);
+
+  // Back to the named version and restore it.
+  await page.keyboard.press("ControlOrMeta+Alt+KeyY");
+  await page.getByRole("button", { name: /named Before edits/ }).click();
+  await expect(page.getByText(/^VIEWING/)).toBeVisible();
+  await page.getByRole("button", { name: "Restore…" }).click();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => editorText(page)).toBe("# Plan\nfirst draft");
+  await a.context.close();
+});
+
+test("raw and split views edit the same note", async ({ browser }) => {
+  const a = await profile(browser);
+  const page = a.page;
+  await signUp(page, uniqueName("split"), PW);
+  await newNote(page);
+  await page.keyboard.type("Plan");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("in rendered");
+
+  await page.keyboard.press("ControlOrMeta+Shift+KeyE");
+  const raw = page.getByTestId("raw-pane");
+  await expect(raw).toContainText("# Plan");
+  await raw.locator(".cm-content").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type(", and in raw");
+  await expect.poll(() => editorText(page)).toBe("# Plan\nin rendered, and in raw");
+
+  await page.keyboard.press("ControlOrMeta+Shift+KeyE");
+  await page.keyboard.press("ControlOrMeta+KeyE");
+  await expect(page.locator(".cm-md-source")).toBeVisible();
+  await expect(page.locator(".cm-lineNumbers")).toBeVisible();
+  await a.context.close();
+});

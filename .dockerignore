@@ -1,0 +1,9 @@
+# The image needs only the Cargo workspace and the web build.
+*
+!rust/Cargo.toml
+!rust/Cargo.lock
+!rust/biko-core
+!rust/biko-server
+!rust/biko-wasm
+!rust/biko-swift
+!web/dist

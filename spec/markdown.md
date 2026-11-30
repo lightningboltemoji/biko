@@ -1,0 +1,73 @@
+# Markdown (v1)
+
+A note is a string of markdown. Both editors edit that string; neither converts it to anything else. This page pins the dialect, how titles come from it, how both editors behave, and the fixtures they share.
+
+## 1. Dialect
+
+- [CommonMark 0.31](https://spec.commonmark.org/0.31.2/).
+- GFM extensions: tables, task list items (`- [ ]`, `- [x]`), strikethrough (`~~`), extended autolinks.
+- Nothing else: no subscript, superscript, emoji shortcodes, footnotes, math or wiki links.
+- `attachment:<id>` is a URL scheme for links and images, where `<id>` is a 22-character base64url attachment ID: `![Sketch](attachment:01JD8Q3VZ5…)`. An image link to an image attachment shows the image; any other attachment link shows a file card.
+- Raw HTML is never rendered. `<b>bold</b>` displays as those eleven characters.
+- Only `http:`, `https:`, `mailto:` and `attachment:` links open. Anything else (`javascript:`, `file:`, relative paths) is styled text and does nothing.
+- Images from anywhere but `attachment:` are not loaded; they show their alt text. The page's content security policy would block them anyway.
+
+The web editor parses with Lezer (`@lezer/markdown`, CommonMark plus its `GFM` extension set). The Mac editor parses with pulldown-cmark (tables, task lists and strikethrough enabled) through `biko_core::markdown`.
+
+## 2. Titles
+
+From PLAN §7.5, made exact:
+
+- The title is the text of an **ATX level-1 heading on the first non-blank line**: up to three spaces of indent, one `#`, then a space, a tab or the end of the line. An optional closing sequence of `#`s, preceded by a space, is not part of it. Setext headings (`Title` over `===`) don't count.
+- Inline markdown in the heading is stripped: emphasis, strong and strikethrough delimiters, code-span backticks, link and image syntax (their text is kept), autolink brackets and backslash escapes. Raw HTML stays as typed.
+- Otherwise the node's `name` is the title, and if that's empty too, "Untitled".
+- Renaming from the sidebar replaces the heading's text when the note has one, escaping characters that would otherwise start inline markup, so the new title reads back exactly as typed. Without a heading it sets `name`.
+- When a local edit removes the heading, its last text becomes the `name`.
+
+`biko_core::doc::title` implements this; both editors call it.
+
+## 3. Editing behaviour
+
+`biko_core::doc::md` implements these, and both editors call it, so they behave the same. Positions are UTF-16 code units.
+
+| Input                          | Effect                                                                                                    |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| Enter in a list item           | A new item with the same marker and indent (`1.` → `2.`, a task gets `[ ]`)                               |
+| Enter in a quote               | A new line starting with the same `>` markers                                                             |
+| Enter on an empty item or quote | Ends it: the marker is removed, leaving a blank line so the next text is a new paragraph (inside a quote, one level out instead) |
+| Tab / Shift-Tab on list lines  | Indent / outdent every selected item by the width of the item above's marker (2–4 spaces)                  |
+| Click a checkbox               | `[ ]` ↔ `[x]` in the text                                                                                 |
+| ⌘B / ⌘I                        | Wrap the selection in `**` / `*`, or unwrap it. A `**` run is never taken for `*`; `***` counts as both.   |
+| ⇧⌘K                            | `[selection](url)` with `url` selected; a selected `https://…` becomes `[](https://…)`                     |
+
+## 4. Rendered view
+
+- A construct's **markers** are the characters the rendered view hides: `#`s and the space after them, emphasis delimiters, backticks, `[` and `](url)`, a list marker with its following space, a task's `- [ ] `, a quote's `> `, a code fence line, a rule.
+- **Reveal rule:** a construct's markers show (in a faint colour) while any selection range touches any of them, edges included, and are hidden otherwise; a heading's `#`s show while a selection range touches any of the heading. Hidden markers are atomic: the cursor steps over them. Typing `## ` at the start of a line shows a faint `## ` from then on while the cursor stays on that line.
+- Widgets replace source while untouched: a bullet glyph for `- `, a checkbox for a task's markers, a rule, an image or file card for `attachment:` links, a grid for a table.
+- Switching views (⌘E) changes neither the text, the selection nor the undo history.
+
+## 5. Shared fixtures
+
+[`fixtures/markdown.json`](fixtures/markdown.json) lists inputs and the constructs each editor's parser must find in them. Each span is:
+
+```
+{ kind, from, to, marks: [[from, to], …], level?, url?, checked?, lang? }
+```
+
+Offsets are UTF-16 code units into `text`. Spans are compared as a set, sorted by `(from, kind)`. The kinds and their extents:
+
+| Kind            | `from`–`to`                                         | `marks`                                   | Extra      |
+| --------------- | --------------------------------------------------- | ----------------------------------------- | ---------- |
+| `heading`       | The heading line, without its newline              | Leading `#`s plus spaces; a closing run with the spaces before it | `level`    |
+| `emphasis`, `strong`, `strikethrough` | The whole construct          | The two delimiter runs                     |            |
+| `code`          | The code span with its backticks                   | The two backtick runs                      |            |
+| `link`, `image` | The whole construct                                | `[` (or `![`) and `](…)`                   | `url`      |
+| `autolink`      | `<…>`                                              | `<` and `>`                                | `url`      |
+| `bullet`, `ordered`, `task` | The item's first line                  | The marker and the space after it (for a task, through `] `) | `checked` |
+| `quote`         | The blockquote                                     | Each line's `>` and the space after it     |            |
+| `codeblock`     | Opening fence to closing fence                     | The two fence lines                        | `lang`     |
+| `rule`          | The rule line                                      | The same range                             |            |
+| `table`         | The table                                          | none                                       |            |
+
+The web suite (`web/tests/markdown.test.ts`) checks Lezer's tree against these. biko-core's (`markdown::tests`) checks pulldown-cmark's events, which drive the Mac editor. A case both parsers can't agree on doesn't belong in the fixtures; it belongs in this page as a known difference.

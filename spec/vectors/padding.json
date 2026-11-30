@@ -1,0 +1,96 @@
+{
+  "blob": [
+    {
+      "payload_len": 0,
+      "sealed_len": 1024
+    },
+    {
+      "payload_len": 1,
+      "sealed_len": 1024
+    },
+    {
+      "payload_len": 975,
+      "sealed_len": 1037
+    },
+    {
+      "payload_len": 976,
+      "sealed_len": 1037
+    },
+    {
+      "payload_len": 100000,
+      "sealed_len": 100397
+    },
+    {
+      "payload_len": 1048576,
+      "sealed_len": 1081389
+    }
+  ],
+  "entry": [
+    {
+      "payload_len": 0,
+      "sealed_len": 256
+    },
+    {
+      "payload_len": 207,
+      "sealed_len": 256
+    },
+    {
+      "payload_len": 208,
+      "sealed_len": 1024
+    },
+    {
+      "payload_len": 975,
+      "sealed_len": 1024
+    },
+    {
+      "payload_len": 976,
+      "sealed_len": 4096
+    },
+    {
+      "payload_len": 65487,
+      "sealed_len": 65536
+    }
+  ],
+  "padme": [
+    {
+      "len": 0,
+      "padme": 0
+    },
+    {
+      "len": 1,
+      "padme": 1
+    },
+    {
+      "len": 2,
+      "padme": 2
+    },
+    {
+      "len": 9,
+      "padme": 10
+    },
+    {
+      "len": 100,
+      "padme": 104
+    },
+    {
+      "len": 979,
+      "padme": 992
+    },
+    {
+      "len": 1000,
+      "padme": 1024
+    },
+    {
+      "len": 4096,
+      "padme": 4096
+    },
+    {
+      "len": 65536,
+      "padme": 65536
+    },
+    {
+      "len": 1048580,
+      "padme": 1081344
+    }
+  ]
+}

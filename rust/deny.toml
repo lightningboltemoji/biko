@@ -1,0 +1,32 @@
+# cargo deny check: licenses and advisories (PLAN §14).
+
+[graph]
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "wasm32-unknown-unknown"]
+
+[licenses]
+# Permissive licences, plus MPL-2.0: its copyleft is file by file, so it never
+# constrains how bikō's own code is licensed (PLAN §14). "MIT OR Apache-2.0"
+# counts as MIT.
+allow = [
+  "MIT", "ISC", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "Zlib", "Unicode-3.0",
+  "CC0-1.0", "Unlicense", "0BSD", "BSL-1.0", "MPL-2.0",
+]
+confidence-threshold = 0.9
+unused-allowed-license = "allow"
+
+[advisories]
+ignore = [
+  # crypto-bigint 0.5 (via opaque-ke 4 -> elliptic-curve 0.13): its arithmetic is
+  # reached only through elliptic-curve's NIST-curve types. bikō's OPAQUE suite
+  # is Ristretto255 on curve25519-dalek, so the affected code never runs on our
+  # secrets. Revisit when opaque-ke moves to elliptic-curve 0.14.
+  { id = "RUSTSEC-2026-0387", reason = "not reachable from bikō's Ristretto255 cipher suite" },
+]
+
+[bans]
+multiple-versions = "allow"
+wildcards = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

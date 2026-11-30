@@ -1,0 +1,23 @@
+[package]
+name = "biko-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "biko-core for the browser."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+biko-core = { path = "../biko-core" }
+wasm-bindgen = "=0.2.130"
+js-sys = "0.3"
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde-wasm-bindgen = "0.6"
+serde_bytes = "0.11"
+console_error_panic_hook = "0.1"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom2 = { package = "getrandom", version = "0.2", features = ["js"] }
+getrandom3 = { package = "getrandom", version = "0.3", features = ["wasm_js"] }

@@ -1,0 +1,107 @@
+name: Deploy web app
+
+# Deploys the web app to Cloudflare Pages, apart from the server
+# (docs/deploy.md). The build job runs the build and its dependencies with no
+# secrets. The deploy job never runs any of that code: from the repository it
+# runs only scripts/pages.mjs, which takes the expected files from the build,
+# refuses anything else and writes the CSP and config.json last; then a pinned
+# wrangler uploads the result. No caches are saved or restored, and every action
+# is pinned to a commit.
+#
+# Needs a "pages" environment with the secret CLOUDFLARE_API_TOKEN (Account ->
+# Cloudflare Pages -> Edit, nothing else) and the variables BIKO_API_ORIGIN,
+# CLOUDFLARE_ACCOUNT_ID and PAGES_PROJECT.
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+env:
+  WASM_BINDGEN_VERSION: 0.2.130
+
+jobs:
+  build:
+    name: Build (no secrets)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: "1.98.1"
+          targets: wasm32-unknown-unknown
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: web/package.json
+          no-cache: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26.13.1"
+          package-manager-cache: false
+      - run: cargo install wasm-bindgen-cli --version $WASM_BINDGEN_VERSION --locked
+      - run: bun install --frozen-lockfile
+        working-directory: web
+      - run: bun run build
+        working-directory: web
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-dist
+          path: web/dist
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    name: Deploy to Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pages
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            web/package.json
+            web/scripts/pages.mjs
+            web/scripts/build-hash.mjs
+            web/deploy/package.json
+            web/deploy/bun.lock
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-dist
+          path: dist
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26.13.1"
+          package-manager-cache: false
+      - name: Assemble the upload (files, then _headers and config.json)
+        run: node web/scripts/pages.mjs --dist dist --out upload --api "$BIKO_API_ORIGIN" | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          BIKO_API_ORIGIN: ${{ vars.BIKO_API_ORIGIN }}
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: web/package.json
+          no-cache: true
+      - name: Install the pinned wrangler (no install scripts)
+        run: bun install --frozen-lockfile --ignore-scripts
+        working-directory: web/deploy
+      - name: Deploy
+        run: bunx wrangler pages deploy ../../upload --project-name "$PAGES_PROJECT" --branch main --commit-hash "$GITHUB_SHA"
+        working-directory: web/deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
+          WRANGLER_SEND_METRICS: "false"

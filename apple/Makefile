@@ -1,0 +1,124 @@
+# Builds Biko.app: the Rust core as an xcframework, the Swift app with SwiftPM,
+# then the bundle (with its share extension), signed.
+#
+#   make app                                    # debug: build/Biko.app
+#   make app CONFIG=release                     # release
+#   make universal                              # arm64 + x86_64 core, release
+#   make test                                   # Swift tests
+#   make universal CODESIGN_IDENTITY=<Developer ID hash> && make notarize NOTARY_PROFILE=<profile>
+#
+# Signing: a self-signed certificate named "Biko" in the login keychain is used
+# when present (found by its hash); otherwise the build is ad-hoc. Either way,
+# reading the kept session from the login keychain prompts once per build: only
+# a Team ID (Developer ID) stops that. Release builds take a Developer ID
+# through CODESIGN_IDENTITY, which also enables notarization.
+
+ROOT          := $(abspath ..)
+RUST          := $(ROOT)/rust
+CONFIG        ?= debug
+ARCHS         ?= aarch64
+ifeq ($(origin CODESIGN_IDENTITY),undefined)
+  BIKO_CERT         := $(shell security find-identity -p codesigning 2>/dev/null | awk '/"Biko"/ { print $$2; exit }')
+  CODESIGN_IDENTITY := $(or $(BIKO_CERT),-)
+  TIMESTAMP         := --timestamp=none
+else
+  TIMESTAMP         := --timestamp
+endif
+ifeq ($(CODESIGN_IDENTITY),-)
+  SIGN_FLAGS := --options runtime
+else
+  SIGN_FLAGS := --options runtime $(TIMESTAMP)
+endif
+BUNDLE_ID     ?= app.biko.Biko
+VERSION       ?= 0.1.0
+# CFBundleVersion: bump it for each build you hand out (caches key on it).
+BUILD         ?= 1
+SWIFT_CONFIG  := $(if $(filter release,$(CONFIG)),release,debug)
+FIRST_ARCH    := $(firstword $(ARCHS))
+
+.PHONY: all core bindings xcframework app test universal sign notarize clean run
+
+all: app
+
+# Paths into this checkout and Cargo's registry are remapped, so the library
+# (and the app) carry no home folder and build the same anywhere.
+CARGO_HOME    ?= $(HOME)/.cargo
+CORE_RUSTFLAGS := --remap-path-prefix=$(CARGO_HOME)=/cargo --remap-path-prefix=$(ROOT)=/biko
+
+core:
+	@for a in $(ARCHS); do \
+	  MACOSX_DEPLOYMENT_TARGET=14.0 RUSTFLAGS="$(CORE_RUSTFLAGS)" cargo build --manifest-path $(RUST)/Cargo.toml -p biko-swift --release --target $$a-apple-darwin || exit 1; \
+	done
+
+bindings: core
+	@mkdir -p build/generated
+	@# Run from the workspace: library mode reads `cargo metadata` in the current folder.
+	@cd $(RUST) && cargo run -q -p biko-swift --bin uniffi-bindgen -- \
+	  generate --library target/$(FIRST_ARCH)-apple-darwin/release/libbiko_swift.dylib \
+	  --language swift --out-dir $(CURDIR)/build/generated
+	@mkdir -p Sources/BikoCore
+	@cp build/generated/biko_swift.swift Sources/BikoCore/biko_swift.swift
+
+xcframework: bindings
+	@mkdir -p build/headers build/lib
+	@cp build/generated/biko_swiftFFI.h build/headers/
+	@cp build/generated/biko_swiftFFI.modulemap build/headers/module.modulemap
+	@lipo -create $(foreach a,$(ARCHS),$(RUST)/target/$(a)-apple-darwin/release/libbiko_swift.a) -output build/lib/libbiko_swift.a
+	@rm -rf BikoCore.xcframework
+	@xcodebuild -create-xcframework -library build/lib/libbiko_swift.a -headers build/headers -output BikoCore.xcframework >/dev/null
+	@echo "built BikoCore.xcframework for $(ARCHS)"
+
+universal:
+	$(MAKE) app ARCHS="aarch64 x86_64" CONFIG=release
+
+# Swift embeds #file and debug paths too; remap them the same way.
+SWIFT_FLAGS   := -Xswiftc -file-prefix-map -Xswiftc $(ROOT)=/biko -Xswiftc -debug-prefix-map -Xswiftc $(ROOT)=/biko
+
+app: xcframework
+	swift build -c $(SWIFT_CONFIG) $(SWIFT_FLAGS) --product Biko
+	swift build -c $(SWIFT_CONFIG) $(SWIFT_FLAGS) --product BikoShare
+	@rm -rf build/Biko.app
+	@mkdir -p build/Biko.app/Contents/MacOS build/Biko.app/Contents/Resources
+	@mkdir -p build/Biko.app/Contents/PlugIns/BikoShare.appex/Contents/MacOS build/Biko.app/Contents/PlugIns/BikoShare.appex/Contents/Resources
+	@cp .build/$(SWIFT_CONFIG)/Biko build/Biko.app/Contents/MacOS/Biko
+	@sed -e 's/__BUNDLE_ID__/$(BUNDLE_ID)/g' -e 's/__VERSION__/$(VERSION)/g' -e 's/__BUILD__/$(BUILD)/g' Resources/Info.plist > build/Biko.app/Contents/Info.plist
+	@cp Resources/Acknowledgements.md Resources/AppIcon.icns build/Biko.app/Contents/Resources/
+	@# Console's fonts (PLAN §13.1, §14), registered for the process at launch.
+	@mkdir -p build/Biko.app/Contents/Resources/Fonts
+	@cp Resources/Fonts/*.ttf Resources/Fonts/OFL-*.txt build/Biko.app/Contents/Resources/Fonts/
+	@# The asset-catalog icon (CFBundleIconName), which share menus and newer UI
+	@# use, and the amber accent colour (NSAccentColorName).
+	@xcrun actool Resources/Assets.xcassets --compile build/Biko.app/Contents/Resources --platform macosx \
+	  --minimum-deployment-target 14.0 --app-icon AppIcon --accent-color AccentColor --output-partial-info-plist build/assets-partial.plist >/dev/null
+	@cp .build/$(SWIFT_CONFIG)/BikoShare build/Biko.app/Contents/PlugIns/BikoShare.appex/Contents/MacOS/BikoShare
+	@cp Resources/AppIcon.icns build/Biko.app/Contents/Resources/Assets.car build/Biko.app/Contents/PlugIns/BikoShare.appex/Contents/Resources/
+	@sed -e 's/__BUNDLE_ID__/$(BUNDLE_ID)/g' -e 's/__VERSION__/$(VERSION)/g' -e 's/__BUILD__/$(BUILD)/g' Resources/ShareInfo.plist > build/Biko.app/Contents/PlugIns/BikoShare.appex/Contents/Info.plist
+ifeq ($(SWIFT_CONFIG),release)
+	@# Release builds drop debug symbols, whose object-file paths name this checkout.
+	@strip -S -x build/Biko.app/Contents/MacOS/Biko build/Biko.app/Contents/PlugIns/BikoShare.appex/Contents/MacOS/BikoShare
+endif
+	@$(MAKE) --no-print-directory sign
+	@echo "built build/Biko.app"
+
+# Inside out: the extension first, then the app, which seals Contents.
+sign:
+	codesign --force $(SIGN_FLAGS) --entitlements Resources/BikoShare.entitlements --sign "$(CODESIGN_IDENTITY)" build/Biko.app/Contents/PlugIns/BikoShare.appex
+	codesign --force $(SIGN_FLAGS) --entitlements Resources/Biko.entitlements --sign "$(CODESIGN_IDENTITY)" build/Biko.app
+
+# Developer ID builds: zip, submit, staple. Make the profile once with
+# `xcrun notarytool store-credentials`.
+notarize:
+	@test -n "$(NOTARY_PROFILE)" || (echo "set NOTARY_PROFILE" && exit 1)
+	ditto -c -k --keepParent build/Biko.app build/Biko.zip
+	xcrun notarytool submit build/Biko.zip --keychain-profile "$(NOTARY_PROFILE)" --wait
+	xcrun stapler staple build/Biko.app
+
+test: xcframework
+	swift test
+
+run: app
+	open build/Biko.app
+
+clean:
+	rm -rf build .build BikoCore.xcframework
+	rm -f Sources/BikoCore/biko_swift.swift

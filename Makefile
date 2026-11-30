@@ -1,0 +1,49 @@
+# Entry points for the whole repository. Each part also builds on its own:
+# rust/ is a Cargo workspace, web/ a Bun package, apple/ has its own Makefile.
+
+.PHONY: all web server image app test e2e check
+
+all: server
+
+# The web app, into web/dist (prints its hash).
+web:
+	cd web && bun install && bun run build
+
+# The server, with web/dist embedded: rust/target/release/biko-server.
+server: web
+	cd rust && cargo build -p biko-server --release
+
+# The server as a scratch image for a Linux host, saved as biko-server.tar for
+# `docker load` (Docker 24 or later). Built with Apple's container CLI from a
+# copy of only what the image needs (a few MB; rust/target alone is tens of GB).
+# ARCH=arm64 for an ARM host; DNS=<ip> if build steps can't resolve names.
+ARCH ?= amd64
+DNS ?=
+IMAGE_CTX := rust/target/image-context
+
+image: web
+	rm -rf $(IMAGE_CTX) && mkdir -p $(IMAGE_CTX)/rust $(IMAGE_CTX)/web
+	cp Dockerfile $(IMAGE_CTX)/
+	cp -R rust/Cargo.toml rust/Cargo.lock rust/biko-core rust/biko-server rust/biko-wasm rust/biko-swift $(IMAGE_CTX)/rust/
+	cp -R web/dist $(IMAGE_CTX)/web/
+	container build --arch $(ARCH) --cpus 4 --memory 4g $(if $(DNS),--dns $(DNS)) -t biko-server:latest $(IMAGE_CTX)
+	container image save --arch $(ARCH) -o $(IMAGE_CTX).tar biko-server:latest
+	python3 scripts/oci-to-docker.py $(IMAGE_CTX).tar biko-server.tar biko-server:latest $(ARCH)
+
+# apple/build/Biko.app (see apple/Makefile for release and signing options).
+app:
+	$(MAKE) -C apple app
+
+test:
+	cd rust && cargo test --workspace
+	cd web && bun run test
+	$(MAKE) -C apple test
+
+# Playwright in Chromium and WebKit, against the release server serving the web
+# app, then against a split deployment (docs/deploy.md).
+e2e: server
+	cd web && bun run e2e && bun run e2e:split
+
+check:
+	cd rust && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo deny check
+	cd web && bun run typecheck && bun run lint && bun run licenses

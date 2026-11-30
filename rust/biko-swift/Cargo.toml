@@ -1,0 +1,20 @@
+[package]
+name = "biko-swift"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "biko-core for Swift, through UniFFI."
+
+[lib]
+crate-type = ["staticlib", "cdylib", "lib"]
+name = "biko_swift"
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bindgen.rs"
+
+[dependencies]
+biko-core = { path = "../biko-core" }
+uniffi = { version = "0.32", features = ["cli"] }
+serde = { workspace = true }
+serde_json = { workspace = true }

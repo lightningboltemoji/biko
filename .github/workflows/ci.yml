@@ -1,0 +1,125 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  WASM_BINDGEN_VERSION: 0.2.130
+
+jobs:
+  rust:
+    name: Rust
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+          manifest-path: rust/Cargo.toml
+
+  web:
+    name: Web
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: cargo install wasm-bindgen-cli --version $WASM_BINDGEN_VERSION --locked
+      - run: bun install --frozen-lockfile
+      - run: node scripts/build-wasm.mjs --release
+      - run: bun run typecheck
+      - run: bun run lint
+      - run: bun run test
+      - run: bun run build:web
+      - run: bun run licenses
+      - run: cargo build -p biko-server --release
+        working-directory: rust
+      - run: bunx playwright install --with-deps chromium webkit
+      - run: bun run e2e
+      - run: bun run e2e:split
+
+  mac:
+    name: Mac app
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - run: make -C apple test
+
+  # Reproducible web builds (spec/reproducible-builds.md): two clean builds
+  # from separate checkouts must hash the same. The hash and manifest are
+  # published with each run, and are the release's to quote for tags.
+  reproducible:
+    name: Reproducible web build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: one
+      - uses: actions/checkout@v4
+        with:
+          path: two
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.1"
+          targets: wasm32-unknown-unknown
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: one/web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26.13.1"
+      - run: cargo install wasm-bindgen-cli --version $WASM_BINDGEN_VERSION --locked
+      - name: Build twice
+        run: |
+          set -euo pipefail
+          for d in one two; do
+            (cd $d/web && bun install --frozen-lockfile && bun run build | tee ../../$d.log)
+          done
+          a=$(grep -o '[0-9a-f]\{64\}' one.log | tail -1)
+          b=$(grep -o '[0-9a-f]\{64\}' two.log | tail -1)
+          echo "one: $a"; echo "two: $b"
+          test "$a" = "$b"
+          (cd one/web && node scripts/build-hash.mjs --manifest) > web-build-manifest.txt
+          echo "Web build sha256: \`$a\`" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-build-${{ github.sha }}
+          path: |
+            web-build-manifest.txt
+            one/web/dist
+

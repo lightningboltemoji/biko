@@ -1,0 +1,199 @@
+import AppKit
+import Foundation
+import XCTest
+@testable import BikoKit
+
+final class MarkdownTests: XCTestCase {
+    struct Fixture: Decodable {
+        let name: String
+        let text: String
+        let spans: [Span]
+    }
+
+    /// The Mac editor's spans come from biko-core; they must match the
+    /// fixtures both editors share (spec/markdown.md §5).
+    func testSharedFixtures() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("spec/fixtures/markdown.json")
+        let fixtures = try JSONDecoder().decode([Fixture].self, from: Data(contentsOf: url))
+        XCTAssertGreaterThan(fixtures.count, 20)
+        let order = ["heading", "emphasis", "strong", "strikethrough", "code", "link", "image", "autolink", "bullet", "ordered", "task", "quote", "codeblock", "rule", "table"]
+        for f in fixtures {
+            let want = f.spans.sorted { ($0.from, order.firstIndex(of: $0.kind) ?? 0) < ($1.from, order.firstIndex(of: $1.kind) ?? 0) }
+            XCTAssertEqual(Styler.spans(f.text), want, f.name)
+        }
+    }
+
+    func testRevealRule() {
+        let text = "Some **bold** text" as NSString
+        let spans = Styler.spans(text as String)
+        // Caret far away: both ** runs hidden.
+        let away = Styler.style(text: text, spans: spans, selection: [NSRange(location: 0, length: 0)], mode: .rendered)
+        XCTAssertEqual(away.hidden, [NSRange(location: 5, length: 2), NSRange(location: 11, length: 2)])
+        // Caret touching the closing marker's edge: markers show.
+        let touching = Styler.style(text: text, spans: spans, selection: [NSRange(location: 13, length: 0)], mode: .rendered)
+        XCTAssertTrue(touching.hidden.isEmpty)
+        // Inside the word but not at an edge: hidden.
+        let inside = Styler.style(text: text, spans: spans, selection: [NSRange(location: 9, length: 0)], mode: .rendered)
+        XCTAssertEqual(inside.hidden.count, 2)
+        // The raw view hides nothing.
+        XCTAssertTrue(Styler.style(text: text, spans: spans, selection: [], mode: .raw).hidden.isEmpty)
+    }
+
+    func testHeadingMarkerRevealsWhileCaretIsOnTheHeading() {
+        let text = "## Title\n\nBody" as NSString
+        let spans = Styler.spans(text as String)
+        let at = { (pos: Int) in Styler.style(text: text, spans: spans, selection: [NSRange(location: pos, length: 0)], mode: .rendered) }
+        // Anywhere on the heading, its #s show, at the heading's size.
+        XCTAssertTrue(at(3).hidden.isEmpty)
+        XCTAssertTrue(at(8).hidden.isEmpty)
+        let mark = at(8).runs.last { $0.0 == NSRange(location: 0, length: 3) }
+        XCTAssertEqual((mark?.1[.font] as? NSFont)?.pointSize, Console.headingSizes[2])
+        // Off it, they hide.
+        XCTAssertEqual(at(12).hidden, [NSRange(location: 0, length: 3)])
+    }
+
+    /// Every prefix of a document is a state someone types through, and the
+    /// end of the text is where line walks go wrong (an unclosed fence with
+    /// no final newline once looped forever).
+    func testStylesEveryPrefix() {
+        let doc = "# T\n\n- a\n- [x] b\n\n> q\n\n```swift\nlet x = 1\n```\n\n---\n\n![i](attachment:x) and **b** `c`\n\n| a | b |\n|---|---|\n| 1 | 2 |\n"
+        let ns = doc as NSString
+        for n in 0...ns.length {
+            let text = ns.substring(to: n) as NSString
+            let spans = Styler.spans(text as String)
+            for sel in [0, n] {
+                for mode in [ViewMode.rendered, .raw] {
+                    _ = Styler.style(text: text, spans: spans, selection: [NSRange(location: sel, length: 0)], mode: mode)
+                }
+            }
+        }
+        // An unclosed fence: the box covers the code, and the fence too while it shows.
+        let open = "```\nlet x = 1" as NSString
+        let blocks = { (sel: [NSRange]) in
+            Styler.style(text: open, spans: Styler.spans(open as String), selection: sel, mode: .rendered)
+                .runs.compactMap { $0.1[.bikoBlock] as? BlockInfo }
+        }
+        let hidden = blocks([])
+        XCTAssertEqual(hidden.count, 1)
+        XCTAssertTrue(hidden[0].code! == (true, true))
+        let shown = blocks([NSRange(location: 1, length: 0)])
+        XCTAssertEqual(shown.count, 2)
+        XCTAssertTrue(shown.allSatisfy { $0.code != nil })
+    }
+
+    /// A note that is nothing but a link keeps the body font.
+    func testWholeTextRunAddsToTheBase() {
+        let text = "<https://example.com>"
+        let storage = NSTextStorage(string: text)
+        Styler.style(text: text as NSString, spans: Styler.spans(text), selection: [], mode: .rendered).apply(to: storage)
+        let font = storage.attribute(.font, at: 5, effectiveRange: nil) as? NSFont
+        XCTAssertEqual(font?.pointSize, Console.body)
+        XCTAssertNotNil(storage.attribute(.bikoURL, at: 5, effectiveRange: nil))
+    }
+
+    /// The bundled fonts register: Inter takes a weight and an optical size,
+    /// IBM Plex Mono comes in three weights (decisions/biko.md §2.1).
+    func testConsoleFonts() {
+        let fonts = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Resources/Fonts")
+        Console.registerFonts(in: fonts)
+        XCTAssertTrue(Console.hasInter)
+        let h1 = Console.sans(30, weight: 600)
+        XCTAssertEqual(h1.familyName, "Inter Variable")
+        let axes = CTFontCopyVariation(h1) as? [Int: Double] ?? [:]
+        XCTAssertEqual(axes[0x7767_6874], 600)
+        XCTAssertEqual(axes[0x6F70_737A], 30)
+        XCTAssertTrue(Console.sans(15, italic: true).fontDescriptor.symbolicTraits.contains(.italic))
+        XCTAssertEqual(Console.mono(13).familyName, "IBM Plex Mono")
+        XCTAssertEqual(Console.mono(13, weight: 600).fontName, "IBMPlexMono-SmBld")
+    }
+
+    /// The raw view: one mono size on a fixed line, heading markers in the
+    /// accent and heading text bright, other markers faint.
+    func testRawView() {
+        let text = "# Title\n\nSome **bold**" as NSString
+        let storage = NSTextStorage(string: text as String)
+        Styler.style(text: text, spans: Styler.spans(text as String), selection: [], mode: .raw).apply(to: storage)
+        let mono = { (at: Int) in storage.attribute(.font, at: at, effectiveRange: nil) as? NSFont }
+        for at in [0, 3, 10, 16] {
+            XCTAssertTrue(mono(at)?.fontDescriptor.symbolicTraits.contains(.monoSpace) == true, "at \(at)")
+            XCTAssertEqual(mono(at)?.pointSize, Console.rawSize)
+        }
+        XCTAssertEqual(storage.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor, Palette.accent)
+        XCTAssertEqual(storage.attribute(.foregroundColor, at: 3, effectiveRange: nil) as? NSColor, Palette.head)
+        XCTAssertEqual(storage.attribute(.foregroundColor, at: 14, effectiveRange: nil) as? NSColor, Palette.marker)
+    }
+
+    /// What the interface reads off a note comes from biko-core, the same as
+    /// on the web.
+    func testOutlineAndWords() {
+        let text = "# Plan\n\n## Goals\n\n- one\n\n### Detail\n"
+        let items = decodeJSON([OutlineItem].self, noteOutline(text: text)) ?? []
+        XCTAssertEqual(items.map(\.number), ["1", "1.1"])
+        XCTAssertEqual(items.map(\.slug), ["goals", "detail"])
+        XCTAssertEqual(wordCount(text: text), 4)
+        XCTAssertEqual(headingSlug(title: "Day 2 · Strategy"), "day-2-strategy")
+        XCTAssertEqual((decodeJSON([Template].self, noteTemplates()) ?? []).map(\.name), ["Meeting notes", "Plan", "Checklist"])
+    }
+
+    func testSharedHelpers() {
+        let e = decodeJSON(Edit.self, mdEnter(text: "- milk", from: 6, to: 6) ?? "")
+        XCTAssertEqual(e?.changes, [TextChange(from: 6, to: 6, insert: "\n- ")])
+        XCTAssertEqual(noteTitle(text: "# **Groceries**\nmilk"), "Groceries")
+    }
+}
+
+final class UndoTests: XCTestCase {
+    func testUndoOnlyOwnEditsAcrossRemoteChanges() {
+        var text = "hello" as NSString
+        var u = OwnUndo()
+        let mine = TextChange(from: 5, to: 5, insert: " world")
+        u.record(mine, in: text)
+        text = "hello world"
+        // Someone else inserts at the start.
+        let remote = [TextChange(from: 0, to: 0, insert: ">> ")]
+        u.mapRemote(remote)
+        text = ">> hello world"
+        let steps = u.undo()!
+        XCTAssertEqual(steps, [TextChange(from: 8, to: 14, insert: "")])
+        var s = text as String
+        for c in steps {
+            s = (s as NSString).replacingCharacters(in: NSRange(location: c.from, length: c.to - c.from), with: c.insert)
+        }
+        XCTAssertEqual(s, ">> hello")
+        XCTAssertEqual(u.redo(), [TextChange(from: 8, to: 8, insert: " world")])
+    }
+
+    func testTypingGroups() {
+        var u = OwnUndo()
+        let t0 = Date()
+        u.record(TextChange(from: 0, to: 0, insert: "a"), in: "", now: t0)
+        u.record(TextChange(from: 1, to: 1, insert: "b"), in: "a", now: t0.addingTimeInterval(0.2))
+        u.record(TextChange(from: 2, to: 2, insert: "c"), in: "ab", now: t0.addingTimeInterval(5))
+        XCTAssertEqual(u.undo()?.count, 1)
+        XCTAssertEqual(u.undo()?.count, 2)
+        XCTAssertNil(u.undo())
+    }
+}
+
+final class EventTests: XCTestCase {
+    func testParsesEngineEvents() {
+        guard case .auth(.unlocked(let id, let name)) = EngineEvent.parse(#"{"Auth":{"Unlocked":{"account_id":"abc","username":"alice"}}}"#) else {
+            return XCTFail("auth")
+        }
+        XCTAssertEqual(id, "abc")
+        XCTAssertEqual(name, "alice")
+        guard case .noteChanged(_, _, let batches) = EngineEvent.parse(#"{"NoteChanged":{"space":"s","note":"n","batches":[[{"from":0,"to":1,"insert":"x"}]]}}"#) else {
+            return XCTFail("note")
+        }
+        XCTAssertEqual(batches, [[TextChange(from: 0, to: 1, insert: "x")]])
+        guard case .opDone(7, let r) = EngineEvent.parse(#"{"OpDone":{"op":7,"result":{"Error":{"code":"login_failed","message":"Wrong"}}}}"#) else {
+            return XCTFail("op")
+        }
+        XCTAssertThrowsError(try r.check())
+        if case .spacesChanged = EngineEvent.parse(#""SpacesChanged""#) {} else { XCTFail("spaces") }
+    }
+}

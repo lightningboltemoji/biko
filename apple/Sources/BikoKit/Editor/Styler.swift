@@ -1,0 +1,435 @@
+// Attributes for a note, from the shared markdown spans (spec/markdown.md):
+// the rendered view's sizes, weights and hidden markers, following the reveal
+// rule (PLAN §12.3), or the raw view: one mono size on a fixed line, markers
+// faint and heading markers in the accent. The type and ink are Console's
+// (docs/decisions/biko.md §2.1).
+
+import AppKit
+import BikoCore
+
+/// How the editor sets a note. The window's split view shows one of each.
+public enum ViewMode: String, Sendable {
+    case rendered, raw
+}
+
+extension NSAttributedString.Key {
+    /// A `BlockInfo` on every character of a paragraph that gets an adornment.
+    public static let bikoBlock = NSAttributedString.Key("bikoBlock")
+    /// Marks characters the rendered view hides.
+    public static let bikoHidden = NSAttributedString.Key("bikoHidden")
+    /// A link target bikō will open (http, https, mailto, attachment).
+    public static let bikoURL = NSAttributedString.Key("bikoURL")
+}
+
+/// What a paragraph's layout fragment draws beside or behind its text.
+public final class BlockInfo: NSObject {
+    public var bullet = false
+    public var task: Bool?
+    public var taskPos = 0
+    public var quote = false
+    /// The first line of a quote, which hangs a quotation mark in the margin.
+    public var quoteFirst = false
+    public var code: (first: Bool, last: Bool)?
+    /// A fenced block's language, set in the left margin beside its first line.
+    public var lang: String?
+    public var rule = false
+    public var image: (url: String, alt: String)?
+    public var indent: CGFloat = 0
+    /// Where the paragraph's visible text starts, from the paragraph start (UTF-16).
+    public var textStart = 0
+    /// Where a quote's `>` sits, from the paragraph start.
+    public var quoteAt = 0
+    /// Where a bullet's or task's marker starts, from the paragraph start.
+    public var markStart = 0
+}
+
+public struct Fonts {
+    public var body: CGFloat = Console.body
+    public init() {}
+
+    func text(_ size: CGFloat? = nil, weight: CGFloat = 400, italic: Bool = false) -> NSFont {
+        Console.sans(size ?? body, weight: weight, italic: italic)
+    }
+
+    func monospace(_ size: CGFloat, weight: CGFloat = 400) -> NSFont {
+        Console.mono(size, weight: weight)
+    }
+}
+
+/// The editor's colours (docs/decisions/biko.md §2.1).
+public enum Palette {
+    /// Body text, and headings and strong text above it.
+    public static let text = Console.bodyInk
+    public static let head = Console.head
+    public static let muted = Console.muted
+    public static let marker = Console.faint
+    public static let faint = Console.muted
+    public static let accent = Console.accent
+    public static let rule = Console.rule
+    public static let link = Console.separator
+}
+
+/// A paragraph on a fixed line, its glyphs in the middle of the line as on
+/// the web. TextKit 2 sets a raised line's baseline at its maximum height
+/// less the font's descent and the baseline offset, and drops the descent
+/// from its height: so the maximum is the line plus the descent, and the
+/// offset (`baseline(_:line:)`) lifts the glyphs to the middle.
+func paragraph(line: CGFloat, font: NSFont? = nil, before: CGFloat = 0, after: CGFloat = 0, indent: CGFloat = 0) -> NSMutableParagraphStyle {
+    let p = NSMutableParagraphStyle()
+    let h = line + (font.map { -$0.descender } ?? 0)
+    p.minimumLineHeight = h
+    p.maximumLineHeight = h
+    p.paragraphSpacingBefore = before
+    p.paragraphSpacing = after
+    // The container reaches `Console.hang` past the column on both sides.
+    p.firstLineHeadIndent = Console.hang + indent
+    p.headIndent = Console.hang + indent
+    p.tailIndent = -Console.hang
+    return p
+}
+
+/// How far a font's glyphs rise to sit in the middle of a fixed line.
+func baseline(_ font: NSFont, line: CGFloat) -> CGFloat {
+    max(0, line - (font.ascender - font.descender)) / 2 - font.descender
+}
+
+/// Where the baseline falls in a fixed line, from its top.
+public func centredBaseline(_ font: NSFont, line: CGFloat) -> CGFloat {
+    max(0, line - (font.ascender - font.descender)) / 2 + font.ascender
+}
+
+public struct Styled {
+    public var runs: [(NSRange, [NSAttributedString.Key: Any])] = []
+    public var hidden: [NSRange] = []
+
+    /// The first run is the base and replaces whatever was there; the rest add
+    /// to it, even one that covers the whole text (a note that is one link).
+    public func apply(to storage: NSTextStorage) {
+        storage.beginEditing()
+        for (i, (range, attrs)) in runs.enumerated() where NSMaxRange(range) <= storage.length {
+            if i == 0 {
+                storage.setAttributes(attrs, range: range)
+            } else {
+                storage.addAttributes(attrs, range: range)
+            }
+        }
+        storage.endEditing()
+    }
+}
+
+public enum Styler {
+    static let safeSchemes = ["http:", "https:", "mailto:", "attachment:"]
+
+    public static func safeURL(_ s: String) -> String? {
+        let t = s.trimmingCharacters(in: .whitespaces)
+        return safeSchemes.contains { t.lowercased().hasPrefix($0) } ? t : nil
+    }
+
+    /// Spans from biko-core's parser.
+    public static func spans(_ text: String) -> [Span] {
+        decodeJSON([Span].self, markdownSpans(text: text)) ?? []
+    }
+
+    static func touches(_ sel: [NSRange], _ a: Int, _ b: Int) -> Bool {
+        sel.contains { $0.location <= b && $0.location + $0.length >= a }
+    }
+
+    /// Everything the text storage needs, for the whole note.
+    public static func style(text: NSString, spans: [Span], selection: [NSRange], mode: ViewMode, fonts: Fonts = Fonts()) -> Styled {
+        var out = Styled()
+        let full = NSRange(location: 0, length: text.length)
+        let bodyFont = fonts.text()
+        out.runs.append((full, [
+            .font: bodyFont,
+            .foregroundColor: Palette.text,
+            .paragraphStyle: paragraph(line: Console.line, font: bodyFont),
+            .baselineOffset: baseline(bodyFont, line: Console.line),
+        ]))
+        let r = { (a: Int, b: Int) in NSRange(location: a, length: max(0, b - a)) }
+        let add = { (a: Int, b: Int, attrs: [NSAttributedString.Key: Any]) in
+            if b > a { out.runs.append((r(a, b), attrs)) }
+        }
+
+        // Inline styles take their size from the heading they sit in, and
+        // emphasis inside strong text stays bold.
+        let headings = spans.filter { $0.kind == "heading" }
+        let strongs = spans.filter { $0.kind == "strong" }
+        func level(at pos: Int) -> Int? {
+            headings.first { $0.from <= pos && pos < $0.to }.map { min(max($0.level ?? 1, 1), 6) }
+        }
+        func size(at pos: Int) -> CGFloat { level(at: pos).map { Console.headingSizes[$0] } ?? fonts.body }
+        func weight(at pos: Int, strong: Bool) -> CGFloat {
+            let base = level(at: pos).map { Console.headingWeights[$0] } ?? 400
+            return strong ? max(base, 650) : base
+        }
+        func inStrong(_ pos: Int) -> Bool { strongs.contains { $0.from <= pos && pos < $0.to } }
+        func grey(_ a: Int, _ b: Int) {
+            add(a, b, [.foregroundColor: Palette.marker, .font: fonts.monospace(13)])
+        }
+        /// A heading's size, weight and line. Its markers, while they show,
+        /// hang in the gutter in the heading's own face and size, faint and on
+        /// its baseline, so the title never moves.
+        func headingStyle(_ s: Span, showMarks: Bool) {
+            let level = min(max(s.level ?? 1, 1), 6)
+            let size = Console.headingSizes[level]
+            let font = fonts.text(size, weight: Console.headingWeights[level])
+            let line = Console.headingLines[level]
+            let p = paragraph(line: line, font: font, before: Console.headingBefore[level], after: level == 1 ? 6 : 2)
+            let lead = s.marks.first { $0.count == 2 && $0[0] == s.from }
+            if showMarks, let m = lead {
+                let mark = NSAttributedString(string: text.substring(with: r(m[0], m[1])), attributes: [
+                    .font: fonts.text(size, weight: 500),
+                    .kern: Console.headingTracking[level] * size,
+                ])
+                p.firstLineHeadIndent = max(0, Console.hang - mark.size().width)
+            }
+            // The whole line, its newline too, so it has one font and one offset.
+            let end = max(s.to, NSMaxRange(text.lineRange(for: NSRange(location: min(s.from, max(0, text.length - 1)), length: 0))))
+            add(s.from, min(end, text.length), [
+                .font: font,
+                .kern: Console.headingTracking[level] * size,
+                .paragraphStyle: p,
+                .baselineOffset: baseline(font, line: line),
+                .foregroundColor: level >= 4 ? Console.ink2 : Palette.head,
+            ])
+            if showMarks {
+                for m in s.marks where m.count == 2 {
+                    add(m[0], m[1], [.font: fonts.text(size, weight: 500), .foregroundColor: Palette.marker])
+                }
+            }
+        }
+        func emphasis(_ s: Span) {
+            add(s.from, s.to, [.font: fonts.text(size(at: s.from), weight: weight(at: s.from, strong: inStrong(s.from)), italic: true)])
+        }
+        func strong(_ s: Span) {
+            add(s.from, s.to, [.font: fonts.text(size(at: s.from), weight: weight(at: s.from, strong: true)), .foregroundColor: Palette.head])
+        }
+        func code(_ s: Span) {
+            add(s.from, s.to, [.font: fonts.monospace(Console.codeSize), .foregroundColor: Palette.head])
+        }
+        func linkStyle(_ a: Int, _ b: Int, url: String?) {
+            var attrs: [NSAttributedString.Key: Any] = [
+                .foregroundColor: Console.ink,
+                .underlineStyle: NSUnderlineStyle.single.rawValue,
+                .underlineColor: Palette.link,
+            ]
+            if let u = url.flatMap(safeURL) { attrs[.bikoURL] = u; attrs[.cursor] = NSCursor.pointingHand }
+            add(a, b, attrs)
+        }
+        let codeFont = fonts.monospace(Console.codeSize)
+        let codePara = { (indent: CGFloat) in paragraph(line: Console.codeLine, font: codeFont, indent: indent) }
+
+        if mode == .raw {
+            // One mono size on a fixed line; nothing hides or moves.
+            let mono = fonts.monospace(Console.rawSize)
+            let monoBold = fonts.monospace(Console.rawSize, weight: 600)
+            out.runs[0] = (full, [
+                .font: mono,
+                .foregroundColor: Palette.text,
+                .paragraphStyle: paragraph(line: Console.rawLine, font: mono),
+                .baselineOffset: baseline(mono, line: Console.rawLine),
+            ])
+            for s in spans {
+                switch s.kind {
+                case "heading":
+                    add(s.from, s.to, [.font: monoBold, .foregroundColor: Palette.head])
+                    for m in s.marks where m.count == 2 { add(m[0], m[1], [.font: mono, .foregroundColor: Palette.accent]) }
+                case "strong": add(s.from, s.to, [.font: monoBold, .foregroundColor: Palette.head])
+                case "strikethrough": add(s.from, s.to, [.strikethroughStyle: NSUnderlineStyle.single.rawValue, .foregroundColor: Palette.muted])
+                case "code": add(s.from, s.to, [.foregroundColor: Palette.head])
+                case "quote": add(s.from, s.to, [.foregroundColor: Palette.muted])
+                case "task" where s.checked == true: add(s.from, s.to, [.foregroundColor: Palette.faint])
+                default: break
+                }
+            }
+            for s in spans where s.kind != "heading" {
+                for m in s.marks where m.count == 2 {
+                    add(m[0], m[1], [.font: mono, .foregroundColor: Palette.marker])
+                }
+            }
+            return out
+        }
+
+        var blocks: [Int: BlockInfo] = [:]
+        func block(at pos: Int) -> BlockInfo {
+            let start = text.lineRange(for: NSRange(location: min(pos, max(0, text.length - 1)), length: 0)).location
+            if let b = blocks[start] { return b }
+            let b = BlockInfo()
+            blocks[start] = b
+            return b
+        }
+        func lineStart(_ pos: Int) -> Int {
+            text.lineRange(for: NSRange(location: min(pos, max(0, text.length - 1)), length: 0)).location
+        }
+        func markers(_ s: Span, faintOnly: Bool = false) {
+            let ms = s.marks.filter { $0.count == 2 }
+            if faintOnly || ms.contains(where: { touches(selection, $0[0], $0[1]) }) {
+                for m in ms { add(m[0], m[1], [.foregroundColor: faintOnly ? Palette.muted : Palette.marker]) }
+            } else {
+                for m in ms { hide(m[0], m[1]) }
+            }
+        }
+        /// Keeps markers' width but draws nothing, so an adornment can sit on top.
+        func clear(_ a: Int, _ b: Int, size: CGFloat? = nil) {
+            guard b > a else { return }
+            out.hidden.append(r(a, b))
+            var attrs: [NSAttributedString.Key: Any] = [.foregroundColor: NSColor.clear, .bikoHidden: true]
+            if let size { attrs[.font] = fonts.text(size) }
+            out.runs.append((r(a, b), attrs))
+        }
+        func hide(_ a: Int, _ b: Int) {
+            guard b > a else { return }
+            out.hidden.append(r(a, b))
+            out.runs.append((r(a, b), [.font: NSFont.systemFont(ofSize: 0.01), .foregroundColor: NSColor.clear, .bikoHidden: true, .kern: 0]))
+        }
+
+        for s in spans {
+            switch s.kind {
+            case "heading":
+                // Shown while the caret is anywhere on the heading, not only on its #s.
+                let shown = touches(selection, s.from, s.to)
+                headingStyle(s, showMarks: shown)
+                if !shown { markers(s) }
+            case "strong":
+                strong(s)
+                markers(s)
+            case "emphasis":
+                emphasis(s)
+                markers(s)
+            case "strikethrough":
+                add(s.from, s.to, [.strikethroughStyle: NSUnderlineStyle.single.rawValue, .foregroundColor: Palette.muted])
+                markers(s)
+            case "code":
+                code(s)
+                markers(s)
+            case "link", "autolink":
+                if let m = s.marks.first, m.count == 2 {
+                    let textFrom = s.kind == "link" ? m[1] : s.from
+                    let textTo = s.kind == "link" ? (s.marks.last?.first ?? s.to) : s.to
+                    linkStyle(textFrom, textTo, url: s.url)
+                }
+                markers(s)
+            case "image":
+                if touches(selection, s.from, s.to) {
+                    add(s.from, s.to, [.foregroundColor: Palette.muted])
+                } else {
+                    let alt = s.marks.count == 2 ? text.substring(with: r(s.marks[0][1], s.marks[1][0])) : ""
+                    let b = block(at: s.from)
+                    b.image = (s.url ?? "", alt)
+                    hide(s.from, s.to)
+                }
+            case "bullet":
+                let b = block(at: s.from)
+                if let m = s.marks.first, m.count == 2, !touches(selection, m[0], m[1]) {
+                    clear(m[0], m[1])
+                    // Room for the bullet: the text starts 26 points in, as on the web.
+                    add(m[1] - 1, m[1], [.kern: 14])
+                    b.bullet = true
+                    b.textStart = m[1] - lineStart(m[0])
+                    b.markStart = m[0] - lineStart(m[0])
+                } else {
+                    markers(s, faintOnly: true)
+                }
+            case "ordered":
+                markers(s, faintOnly: true)
+            case "task":
+                let b = block(at: s.from)
+                if s.checked == true { add(s.to > s.from ? (s.marks.first?.last ?? s.from) : s.from, s.to, [.foregroundColor: Palette.faint]) }
+                if let m = s.marks.first, m.count == 2, !touches(selection, m[0], m[1]) {
+                    // `- [ ] ` at 13 points is about a checkbox and a gap wide.
+                    clear(m[0], m[1], size: 13)
+                    b.task = s.checked ?? false
+                    b.taskPos = m[0]
+                    b.textStart = m[1] - lineStart(m[0])
+                    b.markStart = m[0] - lineStart(m[0])
+                } else {
+                    markers(s, faintOnly: true)
+                }
+            case "quote":
+                add(s.from, s.to, [.font: fonts.text(italic: true)])
+                for (i, m) in s.marks.enumerated() where m.count == 2 {
+                    let b = block(at: m[0])
+                    b.quote = true
+                    b.quoteFirst = i == 0
+                    b.indent = max(b.indent, 26)
+                    b.quoteAt = m[0] - lineStart(m[0])
+                    if touches(selection, m[0], m[1]) {
+                        add(m[0], m[1], [.foregroundColor: Palette.marker])
+                    } else {
+                        hide(m[0], m[1])
+                    }
+                }
+            case "codeblock":
+                add(s.from, s.to, [.font: codeFont, .baselineOffset: baseline(codeFont, line: 24)])
+                let fences = s.marks.filter { $0.count == 2 }
+                let revealed = fences.contains { touches(selection, $0[0], $0[1]) }
+                let fenceLines = Set(fences.map { lineStart($0[0]) })
+                var lines: [Int] = []
+                // Walk by position: at the very end of a string with no final
+                // newline, lineRange returns the last line again, not an empty one.
+                var pos = s.from
+                while pos < min(s.to, text.length) {
+                    let line = text.lineRange(for: NSRange(location: pos, length: 0))
+                    let end = line.location + line.length
+                    guard end > pos else { break }
+                    if revealed || !fenceLines.contains(line.location) { lines.append(line.location) }
+                    pos = end
+                }
+                for (i, start) in lines.enumerated() {
+                    let b = block(at: start)
+                    b.code = (i == 0, i == lines.count - 1)
+                    if i == 0, let lang = s.lang, !lang.isEmpty { b.lang = lang }
+                }
+                // A hidden fence takes no line of its own.
+                if !revealed {
+                    for start in fenceLines {
+                        out.runs.append((text.lineRange(for: NSRange(location: start, length: 0)), [.paragraphStyle: paragraph(line: 0.5), .baselineOffset: 0]))
+                    }
+                }
+                markers(s)
+            case "rule":
+                if !touches(selection, s.from, s.to) {
+                    clear(s.from, s.to)
+                    block(at: s.from).rule = true
+                } else {
+                    markers(s, faintOnly: true)
+                }
+            case "table":
+                add(s.from, s.to, [.font: codeFont, .paragraphStyle: codePara(0), .baselineOffset: baseline(codeFont, line: 24)])
+            default:
+                break
+            }
+        }
+
+        // A blank line between blocks is half a line (not inside code).
+        let code = spans.filter { $0.kind == "codeblock" || $0.kind == "table" }
+        var pos = 0
+        while pos < text.length {
+            let line = text.lineRange(for: NSRange(location: pos, length: 0))
+            guard NSMaxRange(line) > pos else { break }
+            let blank = text.substring(with: line).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            if blank, NSMaxRange(line) < text.length, !code.contains(where: { $0.from <= line.location && line.location < $0.to }) {
+                out.runs.append((line, [.paragraphStyle: paragraph(line: Console.blankLine, font: bodyFont)]))
+            }
+            pos = NSMaxRange(line)
+        }
+
+        // Paragraph adornments and indents.
+        for (start, b) in blocks {
+            let line = text.lineRange(for: NSRange(location: start, length: 0))
+            let p: NSMutableParagraphStyle
+            if let code = b.code {
+                p = paragraph(line: 24, font: codeFont, before: code.first ? 6 : 0, after: code.last ? 8 : 0, indent: b.indent)
+            } else {
+                p = paragraph(line: Console.line, font: bodyFont, indent: b.indent)
+            }
+            if b.image != nil {
+                // Room for the image below the (hidden) source line.
+                p.paragraphSpacing = 220
+            }
+            if b.rule { p.paragraphSpacing = 6 }
+            out.runs.append((line, [.bikoBlock: b, .paragraphStyle: p]))
+        }
+        return out
+    }
+}

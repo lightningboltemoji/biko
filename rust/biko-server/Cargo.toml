@@ -1,0 +1,39 @@
+[package]
+name = "biko-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "bikō's server: sealed logs and blobs, a WebSocket relay, and the embedded web app."
+
+[dependencies]
+biko-core = { path = "../biko-core" }
+axum = { version = "0.8", features = ["ws", "macros"] }
+tokio = { version = "1", features = ["full"] }
+tower = "0.5"
+tower-http = { version = "0.6", features = ["trace", "compression-gzip", "compression-br", "limit", "cors"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "runtime-tokio"] }
+# 0.39+ bundles SQLite 3.54, which fixes CVE-2026-119375.
+libsqlite3-sys = "0.39"
+governor = "0.10"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+mime_guess = "2"
+clap = { version = "4", features = ["derive"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+base64 = { workspace = true }
+rand = { workspace = true }
+sha2 = { workspace = true }
+blake3 = { workspace = true }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+anyhow = "1"
+thiserror = { workspace = true }
+
+[build-dependencies]
+sha2.workspace = true
+
+[dev-dependencies]
+rand_core.workspace = true
+reqwest = { version = "0.12", default-features = false, features = ["json"] }
+tokio-tungstenite = "0.26"
+tempfile = "3"

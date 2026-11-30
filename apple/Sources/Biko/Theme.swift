@@ -1,0 +1,370 @@
+// Console in SwiftUI (docs/decisions/biko.md §2.1): the tokens as Colors and
+// Fonts, the controls the design repeats (bordered and primary buttons, quiet
+// icon buttons, mono labels, fields, popover cards), and window plumbing.
+
+import AppKit
+import BikoKit
+import SwiftUI
+
+extension Color {
+    static let page = Color(nsColor: Console.page)
+    static let pop = Color(nsColor: Console.pop)
+    static let raise = Color(nsColor: Console.raise)
+    static let press = Color(nsColor: Console.press)
+    static let menuGround = Color(nsColor: Console.menu)
+    static let selectedRow = Color(nsColor: Console.selected)
+    static let chrome = Color(nsColor: Console.chrome)
+    static let rule = Color(nsColor: Console.rule)
+    static let control = Color(nsColor: Console.control)
+    static let head = Color(nsColor: Console.head)
+    static let ink = Color(nsColor: Console.ink)
+    static let bodyInk = Color(nsColor: Console.bodyInk)
+    static let ink2 = Color(nsColor: Console.ink2)
+    static let muted = Color(nsColor: Console.muted)
+    static let faint = Color(nsColor: Console.faint)
+    static let separatorInk = Color(nsColor: Console.separator)
+    static let accent = Color(nsColor: Console.accent)
+    static let accentTint = Color(nsColor: Console.accentTint)
+    static let ok = Color(nsColor: Console.ok)
+    static let danger = Color(nsColor: Console.danger)
+
+    /// The colour an account wears; you are the accent.
+    static func person(_ account: String?, me: String?) -> Color {
+        guard let account else { return .muted }
+        return Color(nsColor: Console.color(for: account, me: me))
+    }
+}
+
+extension Font {
+    static func sans(_ size: CGFloat, weight: CGFloat = 400) -> Font { Font(Console.sans(size, weight: weight)) }
+    static func mono(_ size: CGFloat, weight: CGFloat = 400) -> Font { Font(Console.mono(size, weight: weight)) }
+}
+
+/// An 11-point mono label in capitals, spaced, as the design heads things.
+struct MonoLabel: View {
+    let text: String
+    var body: some View {
+        Text(text.uppercased())
+            .font(.mono(11))
+            .tracking(0.9)
+            .foregroundStyle(Color.muted)
+    }
+}
+
+/// A shortcut, faint beside its control.
+struct Kbd: View {
+    let keys: String
+    var chip = false
+    var body: some View {
+        Text(keys)
+            .font(.mono(11))
+            .foregroundStyle(chip ? Color.ink2 : Color.muted)
+            .padding(.horizontal, chip ? 5 : 0)
+            .padding(.vertical, chip ? 1 : 0)
+            .background(chip ? Color.press : .clear, in: RoundedRectangle(cornerRadius: 4))
+    }
+}
+
+/// The design's buttons: bordered, primary (amber), danger, or quiet.
+struct ConsoleButtonStyle: ButtonStyle {
+    enum Kind { case bordered, primary, danger, quiet }
+    var kind: Kind = .bordered
+    var height: CGFloat = 28
+
+    func makeBody(configuration: Configuration) -> some View {
+        Styled(configuration: configuration, kind: kind, height: height)
+    }
+
+    struct Styled: View {
+        let configuration: Configuration
+        let kind: Kind
+        let height: CGFloat
+        @Environment(\.isEnabled) private var enabled
+        @State private var hover = false
+
+        var body: some View {
+            let pressed = configuration.isPressed
+            configuration.label
+                .font(.sans(12.5, weight: kind == .primary ? 600 : 400))
+                .lineLimit(1)
+                .padding(.horizontal, kind == .quiet ? 7 : 10)
+                .frame(height: height)
+                .foregroundStyle(foreground)
+                .background(background(pressed), in: RoundedRectangle(cornerRadius: 6))
+                .overlay {
+                    if kind == .bordered || kind == .danger {
+                        RoundedRectangle(cornerRadius: 6).strokeBorder(hover ? Color(nsColor: Console.hex(0x3A3C41)) : .control, lineWidth: 1)
+                    }
+                }
+                .opacity(enabled ? 1 : 0.4)
+                .contentShape(Rectangle())
+                .onHover { hover = $0 }
+        }
+
+        private var foreground: Color {
+            switch kind {
+            case .primary: .page
+            case .danger: .danger
+            case .quiet: hover ? .ink : .muted
+            case .bordered: .ink
+            }
+        }
+
+        private func background(_ pressed: Bool) -> Color {
+            switch kind {
+            case .primary: Color.accent.opacity(pressed ? 0.85 : hover ? 0.92 : 1)
+            case .quiet, .bordered, .danger: (hover || pressed) ? .press : .clear
+            }
+        }
+    }
+}
+
+/// A square icon button that lights on hover.
+struct IconButton: View {
+    let symbol: String
+    let label: String
+    var size: CGFloat = 24
+    var on = false
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: size * 0.5, weight: .medium))
+                .frame(width: size, height: size)
+                .foregroundStyle(on || hover ? Color.ink : Color.muted)
+                .background(on || hover ? Color.press : .clear, in: RoundedRectangle(cornerRadius: 5))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .help(label)
+        .accessibilityLabel(label)
+    }
+}
+
+/// A row in a popover or list that lights on hover.
+struct HoverRow<Content: View>: View {
+    var selected = false
+    var active = false
+    var height: CGFloat = 34
+    let action: () -> Void
+    @ViewBuilder let content: () -> Content
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) { content() }
+                .padding(.horizontal, 8)
+                .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
+                .background(
+                    selected ? Color.selectedRow : (hover || active) ? Color(nsColor: Console.hex(0x1E2023)) : .clear,
+                    in: RoundedRectangle(cornerRadius: 6)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+    }
+}
+
+/// The dark card popovers and palettes sit on.
+struct PopoverCard: ViewModifier {
+    var radius: CGFloat = 10
+    func body(content: Content) -> some View {
+        content
+            .background(Color.pop, in: RoundedRectangle(cornerRadius: radius))
+            .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(Color.control, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: radius))
+            .shadow(color: .black.opacity(0.5), radius: 24, y: 16)
+    }
+}
+
+extension View {
+    func popoverCard(radius: CGFloat = 10) -> some View { modifier(PopoverCard(radius: radius)) }
+
+    /// A 1-point hairline along an edge.
+    func hairline(_ edge: Edge, _ color: Color = .chrome) -> some View {
+        overlay(alignment: edge == .top ? .top : edge == .bottom ? .bottom : edge == .leading ? .leading : .trailing) {
+            if edge == .top || edge == .bottom {
+                Rectangle().fill(color).frame(height: 1)
+            } else {
+                Rectangle().fill(color).frame(width: 1)
+            }
+        }
+    }
+}
+
+/// A labelled text field in a bordered box.
+struct ConsoleField: View {
+    let label: String
+    @Binding var text: String
+    var placeholder = ""
+    var secure = false
+    var hint: String?
+    var mono = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            MonoLabel(text: label)
+            Group {
+                if secure {
+                    SecureField(placeholder, text: $text)
+                } else {
+                    TextField(placeholder, text: $text)
+                }
+            }
+            .textFieldStyle(.plain)
+            .font(mono ? .mono(13) : .sans(13))
+            .foregroundStyle(Color.ink)
+            .padding(.horizontal, 10)
+            .frame(height: 32)
+            .background(Color.page, in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.control, lineWidth: 1))
+            .accessibilityLabel(label)
+            if let hint {
+                Text(hint).font(.sans(12)).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+/// A person: their initial on their colour.
+struct Avatar: View {
+    let name: String
+    let color: Color
+    var size: CGFloat = 22
+    var ring: Color? = nil
+
+    var body: some View {
+        Text(String(name.prefix(1)).uppercased())
+            .font(.sans(size * 0.48, weight: 600))
+            .foregroundStyle(Color.page)
+            .frame(width: size, height: size)
+            .background(color, in: Circle())
+            .overlay(Circle().strokeBorder(Color.page, lineWidth: 2).padding(-2))
+            .overlay {
+                if let ring { Circle().strokeBorder(ring, lineWidth: 2).padding(-4) }
+            }
+    }
+}
+
+/// "now", "2m ago", "1h ago", "yesterday", "Nov 18".
+func ago(_ ms: Int64) -> String {
+    guard ms > 0 else { return "" }
+    let date = Date(timeIntervalSince1970: Double(ms) / 1000)
+    let d = Date().timeIntervalSince(date)
+    if d < 45 { return "now" }
+    if d < 3600 { return "\(max(1, Int((d / 60).rounded())))m ago" }
+    if Calendar.current.isDateInToday(date) { return "\(Int((d / 3600).rounded()))h ago" }
+    if Calendar.current.isDateInYesterday(date) { return "yesterday" }
+    return date.formatted(.dateTime.month(.abbreviated).day())
+}
+
+/// "Today 16:02", "Yesterday 18:30", "Nov 21 09:02".
+func when(_ ms: Int64) -> String {
+    let date = Date(timeIntervalSince1970: Double(ms) / 1000)
+    let hm = date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+    if Calendar.current.isDateInToday(date) { return "Today \(hm)" }
+    if Calendar.current.isDateInYesterday(date) { return "Yesterday \(hm)" }
+    return "\(date.formatted(.dateTime.month(.abbreviated).day())) \(hm)"
+}
+
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 14
+    var lineSpacing: CGFloat = 4
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
+        for v in subviews {
+            let s = v.sizeThatFits(.unspecified)
+            if x > 0 && x + s.width > width {
+                y += line + lineSpacing
+                x = 0
+                line = 0
+            }
+            x += s.width + spacing
+            line = max(line, s.height)
+            widest = max(widest, x - spacing)
+        }
+        return CGSize(width: min(widest, width), height: y + line)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, line: CGFloat = 0
+        for v in subviews {
+            let s = v.sizeThatFits(.unspecified)
+            if x > bounds.minX && x + s.width > bounds.maxX {
+                y += line + lineSpacing
+                x = bounds.minX
+                line = 0
+            }
+            v.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(s))
+            x += s.width + spacing
+            line = max(line, s.height)
+        }
+    }
+}
+
+/// The tab strip drags the window, and a double click zooms it, as a title
+/// bar would.
+struct WindowDragArea: NSViewRepresentable {
+    final class DragView: NSView {
+        override var mouseDownCanMoveWindow: Bool { true }
+        override func mouseDown(with event: NSEvent) {
+            if event.clickCount == 2 {
+                window?.performZoom(nil)
+            } else {
+                window?.performDrag(with: event)
+            }
+        }
+    }
+
+    func makeNSView(context: Context) -> NSView { DragView() }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+}
+
+/// Sets up the window once it exists: dark, and told about mouse moves, so
+/// Focus can bring the bars back at an edge.
+struct WindowHook: NSViewRepresentable {
+    let moved: (NSPoint, CGFloat) -> Void
+
+    final class HookView: NSView {
+        var moved: ((NSPoint, CGFloat) -> Void)?
+        private var monitor: Any?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard let window else { return }
+            window.backgroundColor = Console.page
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.acceptsMouseMovedEvents = true
+            window.isMovableByWindowBackground = false
+            if monitor == nil {
+                monitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved]) { [weak self] e in
+                    if let w = self?.window, e.window === w {
+                        let h = w.contentView?.bounds.height ?? 0
+                        self?.moved?(NSPoint(x: e.locationInWindow.x, y: h - e.locationInWindow.y), h)
+                    }
+                    return e
+                }
+            }
+        }
+
+        deinit {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+        }
+    }
+
+    func makeNSView(context: Context) -> NSView {
+        let v = HookView()
+        v.moved = moved
+        return v
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        (nsView as? HookView)?.moved = moved
+    }
+}

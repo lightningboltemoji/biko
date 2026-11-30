@@ -1,0 +1,34 @@
+[
+  { "name": "h1", "text": "# Title", "spans": [{ "kind": "heading", "level": 1, "from": 0, "to": 7, "marks": [[0, 2]] }] },
+  { "name": "h3 with closing hashes", "text": "### Notes ###", "spans": [{ "kind": "heading", "level": 3, "from": 0, "to": 13, "marks": [[0, 4], [9, 13]] }] },
+  { "name": "not a heading", "text": "#hashtag", "spans": [] },
+  { "name": "emphasis", "text": "an *em* word", "spans": [{ "kind": "emphasis", "from": 3, "to": 7, "marks": [[3, 4], [6, 7]] }] },
+  { "name": "strong underscores", "text": "__bold__", "spans": [{ "kind": "strong", "from": 0, "to": 8, "marks": [[0, 2], [6, 8]] }] },
+  { "name": "strikethrough", "text": "~~gone~~", "spans": [{ "kind": "strikethrough", "from": 0, "to": 8, "marks": [[0, 2], [6, 8]] }] },
+  { "name": "inline code", "text": "use `x` here", "spans": [{ "kind": "code", "from": 4, "to": 7, "marks": [[4, 5], [6, 7]] }] },
+  { "name": "intraword underscore", "text": "snake_case_name", "spans": [] },
+  { "name": "link", "text": "see [docs](https://a.b)", "spans": [{ "kind": "link", "from": 4, "to": 23, "url": "https://a.b", "marks": [[4, 5], [9, 23]] }] },
+  { "name": "attachment image", "text": "![Sketch](attachment:AAAAAAAAAAAAAAAAAAAAAA)", "spans": [{ "kind": "image", "from": 0, "to": 44, "url": "attachment:AAAAAAAAAAAAAAAAAAAAAA", "marks": [[0, 2], [8, 44]] }] },
+  { "name": "autolink", "text": "<https://biko.example>", "spans": [{ "kind": "autolink", "from": 0, "to": 22, "url": "https://biko.example", "marks": [[0, 1], [21, 22]] }] },
+  { "name": "bullet", "text": "- milk", "spans": [{ "kind": "bullet", "from": 0, "to": 6, "marks": [[0, 2]] }] },
+  { "name": "star bullet", "text": "* eggs", "spans": [{ "kind": "bullet", "from": 0, "to": 6, "marks": [[0, 2]] }] },
+  { "name": "ordered", "text": "3. third", "spans": [{ "kind": "ordered", "from": 0, "to": 8, "marks": [[0, 3]] }] },
+  { "name": "task open", "text": "- [ ] buy milk", "spans": [{ "kind": "task", "checked": false, "from": 0, "to": 14, "marks": [[0, 6]] }] },
+  { "name": "task done", "text": "- [x] paid", "spans": [{ "kind": "task", "checked": true, "from": 0, "to": 10, "marks": [[0, 6]] }] },
+  { "name": "quote", "text": "> one\n> two", "spans": [{ "kind": "quote", "from": 0, "to": 11, "marks": [[0, 2], [6, 8]] }] },
+  { "name": "fenced code", "text": "```rust\nfn x() {}\n```", "spans": [{ "kind": "codeblock", "lang": "rust", "from": 0, "to": 21, "marks": [[0, 7], [18, 21]] }] },
+  { "name": "rule", "text": "a\n\n---\n\nb", "spans": [{ "kind": "rule", "from": 3, "to": 6, "marks": [[3, 6]] }] },
+  { "name": "table", "text": "| a | b |\n| - | - |\n| 1 | 2 |", "spans": [{ "kind": "table", "from": 0, "to": 29, "marks": [] }] },
+  { "name": "raw html stays text", "text": "<b>bold</b>", "spans": [] },
+  { "name": "utf-16 offsets", "text": "🙂 **é**", "spans": [{ "kind": "strong", "from": 3, "to": 8, "marks": [[3, 5], [6, 8]] }] },
+  {
+    "name": "mixed",
+    "text": "# Plan\n\n- [ ] ship **it**\n\nSee `code`.",
+    "spans": [
+      { "kind": "heading", "level": 1, "from": 0, "to": 6, "marks": [[0, 2]] },
+      { "kind": "task", "checked": false, "from": 8, "to": 25, "marks": [[8, 14]] },
+      { "kind": "strong", "from": 19, "to": 25, "marks": [[19, 21], [23, 25]] },
+      { "kind": "code", "from": 31, "to": 37, "marks": [[31, 32], [36, 37]] }
+    ]
+  }
+]

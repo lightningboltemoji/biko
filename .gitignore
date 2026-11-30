@@ -1,0 +1,14 @@
+/rust/target
+node_modules/
+/web/dist
+/web/src/wasm/pkg
+/web/test-results
+/web/playwright-report
+/apple/build
+/apple/.build
+/apple/BikoCore.xcframework
+/apple/Sources/BikoCore/biko_swift.swift
+*.DS_Store
+/data
+/web/pages
+/biko-server.tar
