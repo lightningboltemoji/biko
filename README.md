@@ -23,6 +23,7 @@ You need Rust 1.98 with the `wasm32-unknown-unknown` target, `wasm-bindgen-cli` 
 ```sh
 make web       # the web app, into web/dist (prints its hash)
 make server    # the web app, then rust/target/release/biko-server with web/dist embedded
+make serve     # for development: Vite with hot reload on :5173, against a local server
 make app       # apple/build/Biko.app
 ```
 

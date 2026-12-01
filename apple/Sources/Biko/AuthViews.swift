@@ -331,11 +331,18 @@ struct SignUpView: View {
                 SecretKeyBox(key: secretKey)
                 Toggle("I've saved it", isOn: $keySaved).toggleStyle(ConsoleCheckbox())
             }
-            Text("There's no password reset. Forget it\(withKey ? " or lose your Secret Key" : "") and your notes are gone.")
-                .font(.sans(12.5))
-                .lineSpacing(2)
-                .fixedSize(horizontal: false, vertical: true)
-            Toggle("I understand", isOn: $understood).toggleStyle(ConsoleCheckbox())
+            VStack(alignment: .leading, spacing: 10) {
+                Text("There's no password reset. Forget it\(withKey ? " or lose your Secret Key" : "") and your notes are gone.")
+                    .font(.sans(12.5))
+                    .foregroundStyle(Color.ink2)
+                    .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Toggle("I understand", isOn: $understood).toggleStyle(ConsoleCheckbox())
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.accent.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.accent.opacity(0.35), lineWidth: 1))
             if !repeatPassword.isEmpty && repeatPassword != password {
                 Text("The passwords don't match.").font(.sans(13)).foregroundStyle(Color.danger)
             }

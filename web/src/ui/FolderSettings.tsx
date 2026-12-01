@@ -47,7 +47,7 @@ function Choice({
         className="sr-only"
       />
       <span aria-hidden="true" className="c-radio" />
-      <span className="min-w-0">{children}</span>
+      <span className="min-w-0 flex-1">{children}</span>
     </label>
   );
 }
@@ -166,7 +166,7 @@ export function FolderSettingsDialog({
       >
         <fieldset className="min-w-0 border-0 p-0">
           <legend className="c-label mb-2">Sort</legend>
-          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+          <div className="c-choice-list">
             {folder && (
               <Choice
                 name="sort"
@@ -174,8 +174,10 @@ export function FolderSettingsDialog({
                 onChange={() => setSort(null)}
                 disabled={!canWrite}
               >
-                As {aboveName}
-                <span className="block font-mono text-[10.5px] text-muted">{aboveSort}</span>
+                <span className="flex items-baseline justify-between gap-3">
+                  <span className="truncate">As {aboveName}</span>
+                  <span className="flex-none font-mono text-[10.5px] text-muted">{aboveSort}</span>
+                </span>
               </Choice>
             )}
             {SORTS.map((s) => (

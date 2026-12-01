@@ -294,18 +294,20 @@ export function SignUp() {
           </>
         )}
         <div className="rounded-lg border border-[rgba(245,181,68,0.35)] bg-[rgba(245,181,68,0.07)] p-3 text-[13px] leading-[1.55] text-ink2">
-          There's no password reset. Forget it{withKey ? " or lose your Secret Key" : ""} and your
-          notes are gone.
+          <p>
+            There's no password reset. Forget it{withKey ? " or lose your Secret Key" : ""} and your
+            notes are gone.
+          </p>
+          <label className="mt-2.5 flex items-center gap-2 text-ink">
+            <input
+              type="checkbox"
+              checked={understood}
+              onChange={(e) => setUnderstood(e.target.checked)}
+              className="c-check"
+            />
+            I understand
+          </label>
         </div>
-        <label className="flex items-center gap-2 text-[13px]">
-          <input
-            type="checkbox"
-            checked={understood}
-            onChange={(e) => setUnderstood(e.target.checked)}
-            className="c-check"
-          />
-          I understand
-        </label>
         {error && (
           <p role="alert" className="text-[13px] text-danger">
             {error}

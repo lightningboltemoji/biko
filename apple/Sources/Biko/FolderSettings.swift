@@ -95,15 +95,37 @@ struct FolderSettingsSheet: View {
     private var sortSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             MonoLabel(text: "Sort")
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), alignment: .leading, spacing: 6) {
+            VStack(spacing: 0) {
                 if folder != nil {
-                    choice(sort == nil, "As \(aboveName)", above.map { $0.sort.short } ?? "Manual") { sort = nil }
+                    sortRow(sort == nil, "As \(aboveName)", above.map { $0.sort.short } ?? "Manual") { sort = nil }
                 }
                 ForEach(FolderSort.allCases) { s in
-                    choice(sort == s, s.label, nil) { sort = s }
+                    sortRow(sort == s, s.label, nil) { sort = s }
                 }
             }
+            .clipShape(RoundedRectangle(cornerRadius: 7))
+            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Color.control))
         }
+    }
+
+    /// One row of the sort list; what "as above" inherits sits at the right.
+    /// Every row draws a hairline on top, the first one's hidden under the border.
+    private func sortRow(_ on: Bool, _ label: String, _ sub: String?, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 9) {
+                radio(on)
+                Text(label).font(.sans(13)).foregroundStyle(on ? Color.head : Color.ink2).lineLimit(1)
+                Spacer(minLength: 12)
+                if let sub { Text(sub).font(.mono(10.5)).foregroundStyle(Color.muted).lineLimit(1) }
+            }
+            .padding(.horizontal, 10).padding(.vertical, 8)
+            .background(on ? Color.accentTint : .clear)
+            .hairline(.top, .control)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!model.canWrite)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     // ------------------------------------------------------------ template
@@ -199,9 +221,7 @@ struct FolderSettingsSheet: View {
     private func choice(_ on: Bool, _ label: String, _ sub: String?, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(alignment: .top, spacing: 9) {
-                Circle()
-                    .strokeBorder(on ? Color.accent : Color.separatorInk, lineWidth: on ? 4 : 1.5)
-                    .frame(width: 13, height: 13).padding(.top, 2)
+                radio(on).padding(.top, 2)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(label).font(.sans(13)).foregroundStyle(on ? Color.head : Color.ink2).lineLimit(2)
                     if let sub { Text(sub).font(.mono(10.5)).foregroundStyle(Color.muted).lineLimit(1) }
@@ -217,6 +237,12 @@ struct FolderSettingsSheet: View {
         .buttonStyle(.plain)
         .disabled(!model.canWrite)
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func radio(_ on: Bool) -> some View {
+        Circle()
+            .strokeBorder(on ? Color.accent : Color.separatorInk, lineWidth: on ? 4 : 1.5)
+            .frame(width: 13, height: 13)
     }
 
     private func save() {

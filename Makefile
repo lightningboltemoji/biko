@@ -1,7 +1,7 @@
 # Entry points for the whole repository. Each part also builds on its own:
 # rust/ is a Cargo workspace, web/ a Bun package, apple/ has its own Makefile.
 
-.PHONY: all web server image app test e2e check
+.PHONY: all web server serve image app test e2e check
 
 all: server
 
@@ -12,6 +12,24 @@ web:
 # The server, with web/dist embedded: rust/target/release/biko-server.
 server: web
 	cd rust && cargo build -p biko-server --release
+
+# For development: Vite at http://localhost:5173 with hot reload, proxying /v1
+# (and the WebSocket) to a debug server on $(BIND) that answers only the API.
+# Data in tmp/server (gitignored), and signup needs no invite. The wasm and the
+# server are built once at start: after Rust changes, run `bun run wasm` in web/
+# (Vite reloads) or restart. DATA=<dir> for another folder; ARGS for more server
+# flags. Ctrl-C stops both.
+DATA ?= tmp/server
+BIND ?= 127.0.0.1:8080
+ARGS ?=
+
+serve:
+	cd web && bun install && bun run wasm
+	cd rust && cargo build -p biko-server --no-default-features
+	rust/target/debug/biko-server serve --data $(DATA) --bind $(BIND) --open-signup $(ARGS) & pid=$$!; \
+	trap 'kill $$pid 2>/dev/null' EXIT; \
+	sleep 1; kill -0 $$pid 2>/dev/null || { echo "biko-server didn't start (is $(BIND) in use?)"; exit 1; }; \
+	cd web && BIKO_SERVER=http://$(BIND) bun run dev
 
 # The server as a scratch image for a Linux host, saved as biko-server.tar for
 # `docker load` (Docker 24 or later). Built with Apple's container CLI from a
