@@ -1,5 +1,7 @@
 # Acknowledgements
 
+bikō is free software: you can redistribute it and modify it under the terms of the GNU Affero General Public License, version 3, as published by the Free Software Foundation. It comes with no warranty. The licence text is in `Contents/Resources/LICENSE`.
+
 bikō is built on open-source software. Most of it is under the MIT, Apache-2.0, BSD or ISC licences.
 
 These components are under the Mozilla Public License 2.0. bikō uses them unmodified; their source is available from:

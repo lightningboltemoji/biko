@@ -797,13 +797,15 @@ A browser keeps some chords for itself and never lets a page see them (⌘N, ⌘
 
 ## 14. Licenses
 
-**Policy:** nothing that constrains how bikō's own code is licensed. Permissive licences plus MPL-2.0, whose copyleft applies file by file: changes to an MPL-licensed file would be shared under MPL, and bikō's code keeps whatever licence it has. CI fails on anything outside this allowlist unless it's listed below as an exception:
+**bikō** is AGPL-3.0-only ([LICENSE](../LICENSE)). Anyone who runs a modified copy for others, including a server or web app reached over the network, must offer those users its source.
+
+**Dependency policy:** every licence must be compatible with AGPL-3.0, and none may constrain how bikō's own code is licensed. That means permissive licences plus MPL-2.0. MPL's copyleft applies file by file: changes to an MPL-licensed file would be shared under MPL, and bikō's code keeps its own licence. MPL-2.0 code may be combined with AGPL-3.0 code (MPL §3.3) unless a file carries MPL's "Incompatible With Secondary Licenses" notice. None of the current MPL dependencies do, and `cargo deny` can't detect the notice, so check each new MPL dependency by hand. CI fails on anything outside this allowlist unless it's listed below as an exception:
 
 > MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, Zlib, Unicode-3.0, CC0-1.0, Unlicense, 0BSD, BSL-1.0, BlueOak-1.0.0, MPL-2.0
 
-Shipping MPL code in a binary (the Mac app, the WASM bundle) means saying where its source is; the app's acknowledgements do that.
+Shipping MPL code in a binary (the Mac app, the WASM bundle) means saying where its source is; the app's acknowledgements do that. The Mac app also carries bikō's own licence text, as the AGPL requires of every copy.
 
-- Rust: `cargo deny check licenses` with the allowlist in `deny.toml`.
+- Rust: `cargo deny check licenses` with the allowlist in `deny.toml`. bikō's own crates are exceptions there, since they're AGPL-3.0-only.
 - JS: a CI script (`web/scripts/licenses.mjs`) reads the licence of every installed package and fails on anything outside the allowlist.
 - Crates offered as "MIT OR Apache-2.0" count as MIT.
 
@@ -821,7 +823,7 @@ Shipping MPL code in a binary (the Mac app, the WASM bundle) means saying where 
 | SQLite                                                | Public domain         | Bundled via libsqlite3-sys (MIT)                                                                                                                                                                                                            |
 | wouter                                                | Unlicense             | Public-domain dedication                                                                                                                                                                                                                    |
 | TypeScript, Playwright                                | Apache-2.0            | Build and test tools only                                                                                                                                                                                                                   |
-| Inter, IBM Plex Mono (fonts)                          | OFL-1.1               | An exception for fonts only. The OFL governs the font files, never the software that uses them, so it fits the policy. Vendored with their licences in `web/src/fonts` and `apple/Resources/Fonts`, not installed from npm. |
+| Inter, IBM Plex Mono (fonts)                          | OFL-1.1               | An exception for fonts only. The OFL governs the font files, never the software that uses them, and the fonts ship beside bikō's code as separate files, not combined with it, so the AGPL doesn't reach them. Vendored with their licences in `web/src/fonts` and `apple/Resources/Fonts`, not installed from npm. |
 
 Everything else named in this plan is MIT, or dual MIT/Apache-2.0. TLS lives in the reverse proxy, so it adds no dependency.
 
@@ -874,6 +876,7 @@ Everything else named in this plan is MIT, or dual MIT/Apache-2.0. TLS lives in 
 | 2026-11-26 | Console cleanup: a heading's `#`s show anywhere on the heading, at its size; Browse and the Start page show two levels at a time; each folder (and the workspace) sets its sort order and a new-note template with date placeholders, kept in the index and inherited down the tree (§7.3, [decisions/biko.md](decisions/biko.md) §2.4). |
 | 2026-11-29 | Planned: an embedded server for the Mac app, so it runs without a separate server. biko-server runs in the app's process, reached without a socket: HTTP effects go straight to its router, the WebSocket becomes in-memory channels into its hub. The engine and protocol don't change, and the data folder stays a normal server folder, so moving to a hosted server is a copy ([decisions/embedded.md](decisions/embedded.md)). |
 | 2026-11-29 | Built: the Mac app keeps notes on *This Mac* or on *A server*, chosen at sign-in. biko-server gained an `embedded` module and a `web` feature, and its WebSocket loop runs over any frame stream. Sessions on the app's server never expire. Moving to a server (Phase 5) is still to come ([decisions/embedded.md](decisions/embedded.md) §5). |
+| 2026-11-30 | bikō is AGPL-3.0-only, so modified servers and web apps offered to others stay open (§14). |
 
 **Defaults chosen without discussion** (change freely): Bun and Biome; no Secret Key unless chosen at signup or in Settings; "Stay unlocked" off by default; sessions expire after 30 days unused; trash kept 30 days; blob cleanup after a 7-day grace period; snapshot after 500 entries or 256 KiB; 5 GiB default quota; username rules in §10.5; changing the password signs out other devices.
 

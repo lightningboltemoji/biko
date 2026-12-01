@@ -61,4 +61,4 @@ The web app is code the server serves, so releases are reproducible: build a tag
 
 ## Licence
 
-MIT (declared in `rust/Cargo.toml` and `web/package.json`). Dependencies are permissively licensed (PLAN §14), checked by `cargo deny` and `bun run licenses`.
+[AGPL-3.0-only](LICENSE).

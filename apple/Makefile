@@ -87,7 +87,7 @@ app: xcframework
 	@mkdir -p build/Biko.app/Contents/PlugIns/BikoShare.appex/Contents/MacOS build/Biko.app/Contents/PlugIns/BikoShare.appex/Contents/Resources
 	@cp .build/$(SWIFT_CONFIG)/Biko build/Biko.app/Contents/MacOS/Biko
 	@sed -e 's/__BUNDLE_ID__/$(BUNDLE_ID)/g' -e 's/__VERSION__/$(VERSION)/g' -e 's/__BUILD__/$(BUILD)/g' Resources/Info.plist > build/Biko.app/Contents/Info.plist
-	@cp Resources/Acknowledgements.md Resources/AppIcon.icns build/Biko.app/Contents/Resources/
+	@cp Resources/Acknowledgements.md Resources/AppIcon.icns ../LICENSE build/Biko.app/Contents/Resources/
 	@# Console's fonts (PLAN §13.1, §14), registered for the process at launch.
 	@mkdir -p build/Biko.app/Contents/Resources/Fonts
 	@cp Resources/Fonts/*.ttf Resources/Fonts/OFL-*.txt build/Biko.app/Contents/Resources/Fonts/
