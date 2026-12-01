@@ -151,7 +151,7 @@ function Path({
           ? "Trash"
           : place.kind === "settings"
             ? "Settings"
-            : "Start";
+            : "Home";
   const segs: { folder: string | null; title: string }[] =
     folders.length > 0
       ? folders.map((f) => ({ folder: f.id, title: f.title }))

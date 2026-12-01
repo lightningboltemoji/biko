@@ -153,8 +153,8 @@ final class AppModel: ObservableObject {
     var me: String? { host.accountId }
 
     var place: Place {
-        guard let space else { return .start }
-        return tabs.activePlace(space) ?? .start
+        guard let space else { return .home }
+        return tabs.activePlace(space) ?? .home
     }
 
     var items: [TreeItem] {
@@ -184,19 +184,19 @@ final class AppModel: ObservableObject {
         switch place {
         case .folder(let f): return f
         case .note: return currentNode?.parent
-        case .start:
-            // The folder the Start page is browsing, if it's still there.
-            guard let space, let f = startFolder[space] ?? lastFolder(space) else { return nil }
+        case .home:
+            // The folder Home is browsing, if it's still there.
+            guard let space, let f = homeFolder[space] ?? lastFolder(space) else { return nil }
             return items.contains { $0.id == f && $0.isFolder } ? f : nil
         default: return nil
         }
     }
 
-    /// Where each workspace's Start page is browsing.
-    var startAt: [String: ColumnsAt] = [:]
-    /// The folder the Start page is in: the right column's, else the left's.
-    var startFolder: [String: String] {
-        startAt.compactMapValues { $0.sel ?? $0.base.last }
+    /// Where each workspace's Home is browsing.
+    var homeAt: [String: ColumnsAt] = [:]
+    /// The folder Home is in: the right column's, else the left's.
+    var homeFolder: [String: String] {
+        homeAt.compactMapValues { $0.sel ?? $0.base.last }
     }
 
     /// The folder last written or browsed in on this Mac, per workspace.
@@ -254,7 +254,7 @@ final class AppModel: ObservableObject {
             if let last = try? host.engine.lastOpen(spaceId: id) {
                 tabs.open(id, .note(note: last))
             } else {
-                tabs.open(id, .start)
+                tabs.open(id, .home)
             }
         }
         placeChanged()
@@ -607,7 +607,7 @@ struct BikoCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button("New Note") { model.newNote(in: model.hereFolder) }.keyboardShortcut("n").disabled(!unlocked)
             Button("New Folder") { model.newFolder(in: model.hereFolder) }.keyboardShortcut("n", modifiers: [.command, .shift]).disabled(!unlocked)
-            Button("New Tab") { model.open(.start, newTab: true) }.keyboardShortcut("t").disabled(!unlocked)
+            Button("New Tab") { model.open(.home, newTab: true) }.keyboardShortcut("t").disabled(!unlocked)
             Button("New Workspace…") { model.overlay = .newSpace }.disabled(!unlocked)
             Divider()
             Button("Close Tab") {
@@ -665,6 +665,7 @@ struct BikoCommands: Commands {
             Button("Previous Tab") { if let s = model.space { model.tabs.cycle(s, pins: model.pins.compactMap(\.note), by: -1); model.placeChanged() } }
                 .keyboardShortcut(.tab, modifiers: [.control, .shift])
             Divider()
+            Button("Home") { model.open(.home) }.disabled(!unlocked)
             Button("Trash") { model.open(.trash, newTab: true) }.disabled(!unlocked)
             Divider()
             ForEach(Array(model.host.spaces.prefix(9).enumerated()), id: \.element.id) { i, s in

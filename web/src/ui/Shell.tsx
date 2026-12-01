@@ -21,10 +21,11 @@ import { biko } from "../state/biko";
 import { freshNotes, isBlank } from "../state/editor";
 import {
   activePlace,
-  back,
   close as closeTab,
   cycle,
-  forward,
+  goBack,
+  goForward,
+  isOwnPath,
   open,
   type Place,
   parsePath,
@@ -32,6 +33,7 @@ import {
   showSpace,
   spaceTabs,
   tabsAtom,
+  writeUrl,
 } from "../state/tabs";
 import { useActions } from "./actions";
 import { usePins, useTree } from "./data";
@@ -39,6 +41,7 @@ import { FolderPage } from "./FolderPage";
 import { FolderSettingsDialog } from "./FolderSettings";
 import { GoTo, hereFolder } from "./GoTo";
 import { HistoryPage } from "./HistoryPage";
+import { HomePage, rememberFolder } from "./HomePage";
 import { keys, matches, spaceKey } from "./keys";
 import { NotePage } from "./NotePage";
 import {
@@ -53,7 +56,6 @@ import {
 } from "./Overlays";
 import { Settings } from "./Settings";
 import { currentSlug, Share } from "./Share";
-import { rememberFolder, StartPage } from "./StartPage";
 import { StatusBar, setViewMode } from "./StatusBar";
 import { TabStrip } from "./TabStrip";
 import { TrashPage } from "./TrashPage";
@@ -135,19 +137,19 @@ export function Shell() {
   const pins = usePins(space?.id, items);
   const act = useActions(space, items);
 
-  // A path from outside (a reload, a link, Back) opens its place in a tab.
-  const ours = useRef<string | null>(null);
+  // A path from outside (a reload, a link) opens its place in a tab. Back and
+  // Forward step the tab instead (tabs.ts), so their paths are the app's own.
   useEffect(() => {
-    if (!spaces.length || location === ours.current) return;
+    if (!spaces.length || isOwnPath(location)) return;
     const p = parsePath(location);
     if (!p || !spaces.some((s) => s.id === p.space)) return;
     const slug = decodeURIComponent(window.location.hash.slice(1));
     if (slug && p.kind === "note") pendingSlug.current = slug;
     showSpace(p.space);
-    if (p.kind !== "start" || !spaceTabs(p.space).tabs.length) open(p);
+    if (p.kind !== "home" || !spaceTabs(p.space).tabs.length) open(p);
   }, [location, spaces]);
 
-  // A workspace with nothing open opens its last note, or the Start page.
+  // A workspace never opened on this device opens its last note, or Home.
   useEffect(() => {
     if (!space?.ready) return;
     if (all.space !== space.id) {
@@ -162,11 +164,11 @@ export function Shell() {
     } catch {
       last = null;
     }
-    open(last ? { kind: "note", space: space.id, note: last } : { kind: "start", space: space.id });
+    open(last ? { kind: "note", space: space.id, note: last } : { kind: "home", space: space.id });
   }, [space, all]);
 
   const live: Place | null = space
-    ? (activePlace(space.id, all) ?? { kind: "start", space: space.id })
+    ? (activePlace(space.id, all) ?? { kind: "home", space: space.id })
     : null;
   const placeKey = live ? placePath(live) : "";
   // One object per place, so what depends on it runs when the place changes.
@@ -175,15 +177,10 @@ export function Shell() {
 
   // The URL follows the active tab.
   useEffect(() => {
-    if (!place) return;
-    const path = placePath(place);
-    if (path !== location) {
-      ours.current = path;
-      navigate(path, { replace: true });
-    }
+    if (place) writeUrl(place, location, navigate);
   }, [place, location, navigate]);
 
-  // The folder you're in, for New note on the Start page next time.
+  // The folder you're in, for New note on Home next time.
   useEffect(() => {
     if (place?.kind === "note" || place?.kind === "folder")
       rememberFolder(place.space, hereFolder(items, place));
@@ -256,14 +253,14 @@ export function Shell() {
       else if (matches(e, keys.newNote) && act.canWrite) run(() => act.newNote(here));
       else if (matches(e, keys.newFolder) && act.canWrite) run(() => act.newFolder(here));
       else if (matches(e, keys.newTab))
-        run(() => open({ kind: "start", space: s }, { newTab: true }));
+        run(() => open({ kind: "home", space: s }, { newTab: true }));
       else if (matches(e, keys.closeTab))
         run(() => {
           const t = spaceTabs(s);
           if (t.active && !t.active.startsWith("pin:")) closeTab(s, t.active);
         });
-      else if (matches(e, keys.back)) run(() => back(s));
-      else if (matches(e, keys.forward)) run(() => forward(s));
+      else if (matches(e, keys.back)) run(() => goBack(s));
+      else if (matches(e, keys.forward)) run(() => goForward(s));
       else if (matches(e, keys.nextTab))
         run(() =>
           cycle(
@@ -373,7 +370,7 @@ export function Shell() {
   } else if (place.kind === "settings") {
     page = <Settings space={space.id} />;
   } else {
-    page = <StartPage space={space} items={items} pins={pins} act={act} />;
+    page = <HomePage space={space} items={items} pins={pins} act={act} />;
   }
   const currentNode =
     place.kind === "note"

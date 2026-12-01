@@ -1,10 +1,11 @@
 // Two levels of the workspace at a time (decisions/biko.md §2.4): a folder on
 // the left and the one picked in it on the right, like Finder's columns but
 // never more than two, so names have room. ← and the path go back up; a
-// folder on the right goes one level down. Each column makes notes and
-// folders in its own folder, sorts it, and takes drops: onto a folder to move
-// into it, between rows to arrange a folder sorted by hand. Browse (from the
-// path in the status bar) and the Start page both show it.
+// folder on the right goes one level down. The path ends with the folder it's
+// on, and beside it, that folder's count and sort (and in Browse, New note
+// and New folder in it). Each column takes drops: onto a folder to move into
+// it, between rows to arrange a folder sorted by hand. Browse (from the path
+// in the status bar) and Home both show it.
 
 import { useAtomValue } from "jotai";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -74,6 +75,7 @@ export function Columns({
   onAt,
   current = null,
   compact = false,
+  makes = true,
   onOpened,
   autoFocus = false,
 }: {
@@ -87,6 +89,8 @@ export function Columns({
   current?: string | null;
   /** Browse's popover: notes' last change only on the right. */
   compact?: boolean;
+  /** New note and New folder beside the path (Home has its own, above). */
+  makes?: boolean;
   /** After a note or folder opens, as Browse closes then. */
   onOpened?: () => void;
   autoFocus?: boolean;
@@ -123,10 +127,15 @@ export function Columns({
     onOpened?.();
     act.openItem(it, newTab);
   };
+  /** Up a level: the folder on the left is picked in its own folder, or at the top, nothing is. */
   const up = () => {
-    if (!at.base.length) return;
-    setAt({ base: at.base.slice(0, -1), sel: left });
-    if (left) setActive({ col: 0, id: left });
+    if (at.base.length) {
+      setAt({ base: at.base.slice(0, -1), sel: left });
+      if (left) setActive({ col: 0, id: left });
+    } else if (right) {
+      setAt({ base: [], sel: null });
+      setActive({ col: 0, id: right });
+    }
   };
   /** Picks a row in the left column; a folder shows on the right. */
   const pickLeft = (it: TreeItem) => {
@@ -231,6 +240,7 @@ export function Columns({
       items={items}
       act={act}
       compact={compact}
+      makes={makes}
       picked={col === 0 ? right : null}
       active={active?.col === col ? active.id : null}
       current={current}
@@ -264,6 +274,7 @@ export function Columns({
   );
 
   const crumbs = [...at.base, ...(right ? [right] : [])];
+  const here = right ?? left;
   const activeNote = active?.col === 0 && !right ? byId.get(active.id) : undefined;
   return (
     <div
@@ -282,7 +293,7 @@ export function Columns({
           className="c-ib h-6 w-6 flex-none"
           aria-label="Up a level"
           title="Up a level  ←"
-          disabled={!at.base.length}
+          disabled={!crumbs.length}
           onClick={up}
         >
           <Icon name="chevronLeft" size={12} />
@@ -291,7 +302,7 @@ export function Columns({
           <button
             type="button"
             className={`c-crumb ${crumbs.length ? "" : "is-here"}`}
-            onClick={() => setAt({ base: [], sel: crumbs[0] ?? null })}
+            onClick={() => setAt({ base: [], sel: null })}
           >
             {space.name}
           </button>
@@ -310,6 +321,16 @@ export function Columns({
             </span>
           ))}
         </nav>
+        <Here
+          space={space}
+          items={items}
+          act={act}
+          folder={here}
+          title={titleOf(here)}
+          count={(right ? rightKids : leftKids).length}
+          compact={compact}
+          makes={makes}
+        />
       </div>
       <div className="c-cols-body">
         {column(0, left, leftKids)}
@@ -320,7 +341,13 @@ export function Columns({
             {activeNote?.note ? (
               <NotePreview space={space.id} it={activeNote} />
             ) : (
-              <p className="m-auto text-center text-[12.5px] text-muted">Pick a folder</p>
+              // Nothing has to be picked: the wordmark's ō, greyed, holds the space.
+              <span
+                aria-hidden="true"
+                className="m-auto select-none text-[44px] leading-none font-semibold text-ctl"
+              >
+                ō
+              </span>
             )}
           </div>
         )}
@@ -349,6 +376,7 @@ function Column({
   items,
   act,
   compact,
+  makes,
   picked,
   active,
   current,
@@ -368,6 +396,7 @@ function Column({
   items: TreeItem[];
   act: Actions;
   compact: boolean;
+  makes: boolean;
   picked: string | null;
   active: string | null;
   current: string | null;
@@ -382,47 +411,9 @@ function Column({
   const me = useAtomValue(authAtom).accountId;
   const presence = useAtomValue(presenceAtom);
   const settings = useFolderSettings(space.id, folder);
-  const sort = settings?.sort ?? "manual";
-  const manual = sort === "manual";
-  const sortMenu = useMenu();
+  const manual = (settings?.sort ?? "manual") === "manual";
   const rowMenu = useMenu();
   const meta = !compact || col === 1;
-  const from = settings?.sort_from ? items.find((i) => i.id === settings.sort_from)?.title : null;
-  const inherited =
-    settings?.sort_source === "folder"
-      ? `as ${from ?? "the folder above"}`
-      : settings?.sort_source === "workspace" && folder
-        ? `as ${space.name}`
-        : null;
-
-  const sortEntries = (): MenuEntry[] => {
-    const own = settings?.own.sort ?? null;
-    const entries: MenuEntry[] = [];
-    if (folder) {
-      entries.push(
-        {
-          label: `As the folder above`,
-          checked: own === null,
-          disabled: !act.canWrite,
-          onSelect: () => act.setSort(folder, null),
-        },
-        "separator",
-      );
-    }
-    for (const s of SORTS) {
-      entries.push({
-        label: s.label,
-        checked: folder ? own === s.id : sort === s.id,
-        disabled: !act.canWrite,
-        onSelect: () => act.setSort(folder, s.id),
-      });
-    }
-    entries.push("separator", {
-      label: folder ? "Folder settings…" : "Workspace settings…",
-      onSelect: () => act.folderSettings(folder),
-    });
-    return entries;
-  };
 
   return (
     <div
@@ -431,49 +422,6 @@ function Column({
       onDrop={onDrop}
       onDragLeave={onDragLeave}
     >
-      <div className="c-col-head">
-        <span className="min-w-0 truncate">{title}</span>
-        <span className="flex-none text-faint tabular-nums">{list.length}</span>
-        <span className="ml-auto flex flex-none items-center gap-0.5">
-          <button
-            type="button"
-            className="c-ib h-6 gap-1 px-1.5 normal-case tracking-normal"
-            aria-haspopup="menu"
-            aria-expanded={sortMenu.isOpen}
-            aria-label={`Sort ${title}: ${sortLabel(sort)}`}
-            title={`Sort: ${sortLabel(sort)}${inherited ? `, ${inherited}` : ""}`}
-            onClick={(e) => sortMenu.open(menuAtButton(e.currentTarget, true, 230), sortEntries())}
-          >
-            <Icon name="sort" size={12} />
-            {!compact && <span>{sortLabel(sort)}</span>}
-          </button>
-          {act.canWrite && (
-            <>
-              <button
-                type="button"
-                className="c-ib h-6 w-6"
-                aria-label={`New note in ${title}`}
-                title={`New note in ${title}`}
-                onClick={() => {
-                  act.newNote(folder);
-                }}
-              >
-                <Icon name="newNote" size={13} />
-              </button>
-              <button
-                type="button"
-                className="c-ib h-6 w-6"
-                aria-label={`New folder in ${title}`}
-                title={`New folder in ${title}`}
-                onClick={() => act.newFolder(folder)}
-              >
-                <Icon name="newFolder" size={13} />
-              </button>
-            </>
-          )}
-        </span>
-      </div>
-      {sortMenu.render(230)}
       <div role="listbox" aria-label={title} className="c-col-list">
         {list.map((k) => {
           const isFolder = k.kind === "folder";
@@ -554,7 +502,7 @@ function Column({
         {list.length === 0 && (
           <div className="px-3 py-3 text-[12.5px] leading-[1.6] text-muted">
             {folder ? "Nothing in here yet." : "Nothing here yet."}
-            {act.canWrite && (
+            {act.canWrite && makes && (
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 <button type="button" className="c-btn h-7" onClick={() => act.newNote(folder)}>
                   <Icon name="newNote" size={13} className="text-accent" />
@@ -570,6 +518,114 @@ function Column({
         )}
       </div>
       {rowMenu.render(250)}
+    </div>
+  );
+}
+
+/**
+ * The folder the columns are on, after the path: how many things are in it,
+ * its sort (whose menu ends with its settings), and, where nothing else does,
+ * New note and New folder in it.
+ */
+function Here({
+  space,
+  items,
+  act,
+  folder,
+  title,
+  count,
+  compact,
+  makes,
+}: {
+  space: SpaceSummary;
+  items: TreeItem[];
+  act: Actions;
+  folder: string | null;
+  title: string;
+  count: number;
+  compact: boolean;
+  makes: boolean;
+}) {
+  const settings = useFolderSettings(space.id, folder);
+  const sort = settings?.sort ?? "manual";
+  const menu = useMenu();
+  const from = settings?.sort_from ? items.find((i) => i.id === settings.sort_from)?.title : null;
+  const inherited =
+    settings?.sort_source === "folder"
+      ? `as ${from ?? "the folder above"}`
+      : settings?.sort_source === "workspace" && folder
+        ? `as ${space.name}`
+        : null;
+
+  const entries = (): MenuEntry[] => {
+    const own = settings?.own.sort ?? null;
+    const out: MenuEntry[] = [];
+    if (folder) {
+      out.push(
+        {
+          label: `As the folder above`,
+          checked: own === null,
+          disabled: !act.canWrite,
+          onSelect: () => act.setSort(folder, null),
+        },
+        "separator",
+      );
+    }
+    for (const s of SORTS) {
+      out.push({
+        label: s.label,
+        checked: folder ? own === s.id : sort === s.id,
+        disabled: !act.canWrite,
+        onSelect: () => act.setSort(folder, s.id),
+      });
+    }
+    out.push("separator", {
+      label: folder ? "Folder settings…" : "Workspace settings…",
+      onSelect: () => act.folderSettings(folder),
+    });
+    return out;
+  };
+
+  return (
+    <div className="ml-auto flex flex-none items-center gap-1 pl-3 font-mono text-[11px] text-muted">
+      <span className="mr-1 whitespace-nowrap text-faint tabular-nums">
+        {count} {count === 1 ? "item" : "items"}
+      </span>
+      <button
+        type="button"
+        className="c-ib h-6 gap-1 px-1.5"
+        aria-haspopup="menu"
+        aria-expanded={menu.isOpen}
+        aria-label={`Sort ${title}: ${sortLabel(sort)}`}
+        title={`Sort: ${sortLabel(sort)}${inherited ? `, ${inherited}` : ""}`}
+        onClick={(e) => menu.open(menuAtButton(e.currentTarget, true, 230), entries())}
+      >
+        <Icon name="sort" size={12} />
+        {!compact && <span>{sortLabel(sort)}</span>}
+      </button>
+      {act.canWrite && makes && (
+        <>
+          <button
+            type="button"
+            className="c-ib h-6 w-6"
+            aria-label={`New note in ${title}`}
+            title={`New note in ${title}`}
+            onClick={() => act.newNote(folder)}
+          >
+            <Icon name="newNote" size={13} />
+          </button>
+          <button
+            type="button"
+            className="c-ib h-6 w-6"
+            aria-label={`New folder in ${title}`}
+            title={`New folder in ${title}`}
+            onClick={() => act.newFolder(folder)}
+          >
+            <Icon name="newFolder" size={13} />
+          </button>
+        </>
+      )}
+      {menu.render(230)}
     </div>
   );
 }

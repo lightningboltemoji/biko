@@ -58,7 +58,7 @@ struct MainView: View {
                 case let .folder(f): FolderPage(folder: f).id(f)
                 case .trash: TrashPage()
                 case .settings: SettingsPage()
-                case .start: StartPage()
+                case .home: HomePage()
                 }
             }
         }
@@ -88,7 +88,7 @@ struct TabStrip: View {
             ForEach(t.tabs) { tab in
                 TabButton(tab: tab, active: tab.id == t.active, items: items)
             }
-            IconButton(symbol: "plus", label: "New tab (⌘T)", size: 28) { model.open(.start, newTab: true) }
+            IconButton(symbol: "plus", label: "New tab (⌘T)", size: 28) { model.open(.home, newTab: true) }
             Spacer(minLength: 12)
             People()
             Button("Share") { model.overlay = model.overlay == .share ? nil : .share }
@@ -274,7 +274,7 @@ struct TabButton: View {
         case .folder: node?.title ?? "Folder"
         case .trash: "Trash"
         case .settings: "Settings"
-        case .start: "Start"
+        case .home: "Home"
         }
     }
 
@@ -284,6 +284,7 @@ struct TabButton: View {
         case .folder: "folder"
         case .trash: "trash"
         case .settings: "gearshape"
+        case .home: "house"
         default: nil
         }
     }
@@ -449,7 +450,7 @@ struct PathBar: View {
             case .folder: return node?.title ?? ""
             case .trash: return "Trash"
             case .settings: return "Settings"
-            case .start: return "Start"
+            case .home: return "Home"
             }
         }()
         HStack(spacing: 2) {

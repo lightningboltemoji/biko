@@ -1,7 +1,7 @@
-// The Start page (⌘T, decisions/biko.md §2.4): Go to as a page, then the
-// workspace to work in. Recent notes are a quiet strip of cards; most of the
-// page is the workspace two levels at a time, where notes and folders are
-// made, sorted, arranged and moved.
+// Home (⌘T, decisions/biko.md §2.4): Go to as a page, then the workspace to
+// work in. Recent notes are a quiet strip of cards; most of the page is the
+// workspace two levels at a time, where notes and folders are made, sorted,
+// arranged and moved.
 
 import { useAtomValue } from "jotai";
 import { useMemo, useState } from "react";
@@ -26,11 +26,11 @@ export function rememberFolder(space: string, folder: string | null) {
   else localStorage.removeItem(`biko.lastFolder.${space}`);
 }
 
-/** Where each workspace's Start page was browsing, for coming back to it. */
+/** Where each workspace's Home was browsing, for coming back to it. */
 const browsing = new Map<string, ColumnsAt>();
 
-/** The folder the Start page is in: the right column's, else the left's. */
-export function startFolder(space: string): string | null {
+/** The folder Home is in: the right column's, else the left's. */
+export function homeFolder(space: string): string | null {
   const at = browsing.get(space);
   return at ? (at.sel ?? at.base[at.base.length - 1] ?? null) : lastFolder(space);
 }
@@ -79,7 +79,7 @@ function RecentCard({ space, it, items }: { space: string; it: TreeItem; items: 
   );
 }
 
-export function StartPage({
+export function HomePage({
   space,
   items,
   pins,
@@ -107,10 +107,9 @@ export function StartPage({
     () => browsing.get(space.id) ?? columnsAt(items, lastFolder(space.id)),
   );
   const here = at.sel ?? at.base[at.base.length - 1] ?? null;
-  const hereTitle = here ? (items.find((i) => i.id === here)?.title ?? space.name) : space.name;
   return (
     <div className="c-body">
-      <div className="c-start">
+      <div className="c-home">
         <label className="flex h-[46px] flex-none items-center gap-2.5 rounded-xl border border-rule bg-raise px-3 text-muted">
           <Icon name="search" size={17} strokeWidth={1.9} />
           <span className="sr-only">Go to</span>
@@ -207,19 +206,6 @@ export function StartPage({
                 )}
                 <button
                   type="button"
-                  className="c-btn h-[30px] w-[30px] justify-center px-0 text-muted"
-                  onClick={() => act.folderSettings(here)}
-                  aria-label={here ? "Folder settings" : "Workspace settings"}
-                  title={
-                    here
-                      ? `How ${hereTitle} sorts and starts new notes`
-                      : "How the workspace sorts and starts new notes"
-                  }
-                >
-                  <Icon name="settings" size={14} />
-                </button>
-                <button
-                  type="button"
                   className="c-btn h-[30px] text-body"
                   onClick={(e) =>
                     open({ kind: "trash", space: space.id }, { newTab: e.metaKey || e.ctrlKey })
@@ -232,11 +218,13 @@ export function StartPage({
                   </span>
                 </button>
               </div>
-              <div className="c-start-cols">
+              <div className="c-home-cols">
+                {/* New note and New folder above make them where the columns are. */}
                 <Columns
                   space={space}
                   items={items}
                   act={act}
+                  makes={false}
                   at={at}
                   onAt={(next) => {
                     browsing.set(space.id, next);

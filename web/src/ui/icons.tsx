@@ -36,6 +36,7 @@ export type IconName =
   | "download"
   | "upload"
   | "settings"
+  | "home"
   | "workspace"
   | "newNote"
   | "newFolder"
@@ -163,6 +164,13 @@ const PATHS: Record<IconName, React.ReactNode> = {
     </>
   ),
   sort: <path d="M7 5v14M4 16l3 3 3-3M14 6h6M14 11h4.5M14 16h3" />,
+  home: (
+    <>
+      <path d="M4 10.5L12 4l8 6.5" />
+      <path d="M6 9v9.5A1.5 1.5 0 0 0 7.5 20h9a1.5 1.5 0 0 0 1.5-1.5V9" />
+      <path d="M10 20v-5.5h4V20" />
+    </>
+  ),
   workspace: (
     <>
       <rect x="4" y="4" width="7" height="7" rx="1.5" />

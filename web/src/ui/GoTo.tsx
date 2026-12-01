@@ -13,10 +13,10 @@ import { editorView, outlineAtom } from "../state/editor";
 import { open, type Place, showSpace } from "../state/tabs";
 import type { Actions } from "./actions";
 import { ancestors } from "./data";
+import { homeFolder } from "./HomePage";
 import { Icon, type IconName } from "./icons";
 import { ago } from "./people";
 import { useDismiss } from "./primitives";
-import { startFolder } from "./StartPage";
 import { plainSnippet } from "./snippet";
 
 export interface Result {
@@ -61,9 +61,9 @@ export function hereFolder(items: TreeItem[], place: Place | null): string | nul
   if (!place) return null;
   if (place.kind === "folder") return place.folder;
   if (place.kind === "note") return items.find((i) => i.note === place.note)?.parent ?? null;
-  // The Start page: the folder it's browsing, if it's still there.
-  if (place.kind === "start") {
-    const f = startFolder(place.space);
+  // Home: the folder it's browsing, if it's still there.
+  if (place.kind === "home") {
+    const f = homeFolder(place.space);
     return f && items.some((i) => i.id === f && i.kind === "folder") ? f : null;
   }
   return null;
@@ -168,17 +168,21 @@ export function useResults(
         });
       }
     }
-    // Commands and workspaces.
-    const commands: [string, IconName, () => void, boolean?][] = [
+    // Commands and workspaces. Places open as anything else here does: ↵ in
+    // this tab, ⌘↵ in a new one.
+    const go = (kind: "home" | "trash" | "settings") => (newTab: boolean) =>
+      open({ kind, space: space.id }, { newTab });
+    const commands: [string, IconName, (newTab: boolean) => void, boolean?][] = [
+      ["Home", "home", go("home")],
       ["New folder", "folder", () => act.newFolder(hereFolder(items, place)), !act.canWrite],
-      ["Trash", "trash", () => open({ kind: "trash", space: space.id }, { newTab: true })],
-      ["Settings", "settings", () => open({ kind: "settings", space: space.id }, { newTab: true })],
+      ["Trash", "trash", go("trash")],
+      ["Settings", "settings", go("settings")],
       ["Share workspace", "share", () => setOverlay({ kind: "share" })],
       ["New workspace", "workspace", () => setOverlay({ kind: "newSpace" })],
     ];
     for (const [name, icon, run, disabled] of commands) {
       if (disabled || fuzzy(q, name) === null) continue;
-      out.push({ id: `c:${name}`, group: "Commands", icon, title: name, run: () => run() });
+      out.push({ id: `c:${name}`, group: "Commands", icon, title: name, run });
     }
     for (const s of spaces.filter((s) => s.id !== space.id && fuzzy(q, s.name) !== null)) {
       out.push({

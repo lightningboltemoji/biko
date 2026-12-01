@@ -742,7 +742,7 @@ The interface is called **Console**: dark, dense and keyboard-first. One window:
 
 ### 13.2 The window
 
-- **Tab strip:** the workspace switcher (a workspace is what the code calls a space), pins, this device's tabs, the people in the note, Share, Go to (⌘K) and the account. Pins are synced across devices, per workspace, and don't close: a pinned note opens like a tab, with a dot when someone else changed it since you looked; a pinned folder is a launcher with its notes by last change and New note. Tabs are this device's working set, each with its own back and forward; one holds a note, a folder, a note's history, Trash, Settings or the Start page.
+- **Tab strip:** the workspace switcher (a workspace is what the code calls a space), pins, this device's tabs, the people in the note, Share, Go to (⌘K) and the account. Pins are synced across devices, per workspace, and don't close: a pinned note opens like a tab, with a dot when someone else changed it since you looked; a pinned folder is a launcher with its notes by last change and New note. Tabs are this device's working set, each with its own back and forward (on the web, the browser's Back and Forward); one holds a note, a folder, a note's history, Trash, Settings or Home, and closing the last leaves a fresh Home.
 - **Status bar:** the outline toggle; the path, each folder a button that opens Browse (Miller columns from the workspace down); the last change ("jonas · 2m ago", which opens history); words; sync; RENDERED, RAW, SPLIT; Focus. Undo, offline, view-only, the server behind, quota and refused edits are status lines here, never toasts or banners.
 - **Outline:** the note's headings, numbered by biko-core (1, 2, 2.1…), the section being read in the accent, a dot for each collaborator's cursor.
 - **Focus (⌘.):** the bars go; a 2 px progress line and collaborators as ticks at the right edge stay. Esc or the pointer at an edge brings the bars back.
@@ -751,8 +751,8 @@ The interface is called **Console**: dark, dense and keyboard-first. One window:
 
 ### 13.3 Finding and organising
 
-- **Go to (⌘K)** finds notes, folders, the open note's headings, text, commands and workspaces, and always ends with "Create note “…”". The **Start page** (⌘T) is Go to as a page, then a quiet strip of recent notes and pins, and the workspace to work in: two levels at a time, as Browse shows it.
-- **Browse** (a folder in the path) and the Start page show the workspace in two columns, never more: a folder and the one picked in it, at a fixed size, with ← and the path going back up. Each column makes notes and folders in its own folder and sorts it; drops onto a folder move into it, drops between rows arrange a folder sorted by hand.
+- **Go to (⌘K)** finds notes, folders, the open note's headings, text, commands and workspaces, and always ends with "Create note “…”". **Home** (⌘T) is Go to as a page, then a quiet strip of recent notes and pins, and the workspace to work in: two levels at a time, as Browse shows it, with New note and New folder above.
+- **Browse** (a folder in the path) and Home show the workspace in two columns, never more: a folder and the one picked in it, at a fixed size, with ← and the path going back up, to the workspace itself. The path ends with the folder they're on, and beside it that folder's count and sort, and in Browse New note and New folder; drops onto a folder move into it, drops between rows arrange a folder sorted by hand.
 - **Folder settings** (and the workspace's): the sort order, and what a new note starts as, inherited down the tree (§7.3).
 - **Folder tabs** list subfolders and notes with previews, last changes, word counts and who's there; filter, sort, select several, move, pin, duplicate, delete. **Move** (⇧⌘M) is a palette of recent destinations and every folder; dragging onto a pin or a path segment moves too.
 - **New note** (⌘N) makes a note in the folder you're in, from its folder's template or on an empty title line, says where it lives and who can see it, offers templates when blank, and is discarded if it's closed as it was made.
@@ -777,7 +777,7 @@ A browser keeps some chords for itself and never lets a page see them (⌘N, ⌘
 | ------------ | ------------ | ---------------------------------------- |
 | ⌘K           | ⌘K           | Go to                                    |
 | ⌘N, ⇧⌘N      | ⌥⌘N, ⌥⇧⌘N    | New note, new folder, where you are      |
-| ⌘T, ⌘W       | ⌥⌘T, ⌥⌘W     | New tab (Start page), close tab          |
+| ⌘T, ⌘W       | ⌥⌘T, ⌥⌘W     | New tab (Home), close tab                |
 | ⌘[ ⌘]        | ⌥⌘[ ⌥⌘]      | Back, forward in the tab                 |
 | ⌃Tab, ⌃⇧Tab  | ⌥⇧⌘] ⌥⇧⌘[    | Next, previous tab                       |
 | ⌘P           | ⌘P           | Pin or unpin                             |
@@ -877,6 +877,7 @@ Everything else named in this plan is MIT, or dual MIT/Apache-2.0. TLS lives in 
 | 2026-11-29 | Planned: an embedded server for the Mac app, so it runs without a separate server. biko-server runs in the app's process, reached without a socket: HTTP effects go straight to its router, the WebSocket becomes in-memory channels into its hub. The engine and protocol don't change, and the data folder stays a normal server folder, so moving to a hosted server is a copy ([decisions/embedded.md](decisions/embedded.md)). |
 | 2026-11-29 | Built: the Mac app keeps notes on *This Mac* or on *A server*, chosen at sign-in. biko-server gained an `embedded` module and a `web` feature, and its WebSocket loop runs over any frame stream. Sessions on the app's server never expire. Moving to a server (Phase 5) is still to come ([decisions/embedded.md](decisions/embedded.md) §5). |
 | 2026-11-30 | bikō is AGPL-3.0-only, so modified servers and web apps offered to others stay open (§14). |
+| 2026-11-30 | Getting back, so every control does something: the Start page is called Home, and Go to has it; on the web the browser's Back and Forward step the active tab (a step within a tab adds a browser entry, numbered, so popstate knows which way it went); closing the last tab leaves a fresh Home instead of reopening the note just closed; the workspace in Browse's path goes to the top, and ← and Up a level reach it. Home dropped its folder-settings button, and the columns their heads, which repeated the path and the controls beside them: the path now ends with the folder the columns are on, with its count and its one Sort menu beside it, and in Browse New note and New folder (§13.3). |
 
 **Defaults chosen without discussion** (change freely): Bun and Biome; no Secret Key unless chosen at signup or in Settings; "Stay unlocked" off by default; sessions expire after 30 days unused; trash kept 30 days; blob cleanup after a 7-day grace period; snapshot after 500 entries or 256 KiB; 5 GiB default quota; username rules in §10.5; changing the password signs out other devices.
 

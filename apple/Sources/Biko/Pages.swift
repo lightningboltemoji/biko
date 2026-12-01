@@ -1,5 +1,5 @@
 // The pages a tab can show besides a note (decisions/biko.md §2.4–2.5): a
-// folder, the Start page, Trash with the workspace's own history, and a
+// folder, Home, Trash with the workspace's own history, and a
 // note's history.
 
 import AppKit
@@ -295,13 +295,12 @@ struct ItemMenu: View {
     }
 }
 
-// ---------------------------------------------------------------- start
+// ---------------------------------------------------------------- home
 
-/// The Start page (⌘T): Go to as a page, then the workspace to work in.
-/// Recent notes are a quiet strip of cards; most of the page is the workspace
-/// two levels at a time, where notes and folders are made, sorted, arranged
-/// and moved.
-struct StartPage: View {
+/// Home (⌘T): Go to as a page, then the workspace to work in. Recent notes
+/// are a quiet strip of cards; most of the page is the workspace two levels
+/// at a time, where notes and folders are made, sorted, arranged and moved.
+struct HomePage: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var host: BikoHost
     @State private var query = ""
@@ -335,12 +334,12 @@ struct StartPage: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onAppear {
             guard let space = model.space else { return }
-            at = model.startAt[space] ?? .on(model.lastFolder(space), in: items)
+            at = model.homeAt[space] ?? .on(model.lastFolder(space), in: items)
             ready = true
         }
         .onChange(of: at) { _, next in
             guard let space = model.space else { return }
-            model.startAt[space] = next
+            model.homeAt[space] = next
             // New note goes here from now on, and the page opens here next time.
             model.rememberFolder(next.sel ?? next.base.last)
         }
@@ -385,7 +384,6 @@ struct StartPage: View {
     @ViewBuilder
     private func browse(_ items: [TreeItem]) -> some View {
         let here = at.valid(in: items).sel ?? at.valid(in: items).base.last
-        let hereTitle = here.flatMap { f in items.first { $0.id == f }?.title } ?? (model.currentSpace?.name ?? "")
         let trash = model.space.map(host.trash) ?? []
         HStack(spacing: 6) {
             MonoLabel(text: "Browse")
@@ -404,12 +402,6 @@ struct StartPage: View {
                 }
                 .buttonStyle(ConsoleButtonStyle(height: 30))
             }
-            Button { model.overlay = .folderSettings(here) } label: {
-                Image(systemName: "gearshape").foregroundStyle(Color.muted).frame(width: 14)
-            }
-            .buttonStyle(ConsoleButtonStyle(height: 30))
-            .help(here == nil ? "How the workspace sorts and starts new notes" : "How \(hereTitle) sorts and starts new notes")
-            .accessibilityLabel(here == nil ? "Workspace settings" : "Folder settings")
             Button { model.open(.trash, newTab: NSEvent.modifierFlags.contains(.command)) } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "trash")
@@ -421,7 +413,8 @@ struct StartPage: View {
         }
         .padding(.top, 24).padding(.bottom, 8)
         Group {
-            if ready { Columns(at: $at) }
+            // New note and New folder above make them where the columns are.
+            if ready { Columns(at: $at, makes: false) }
         }
         .frame(maxWidth: .infinity, minHeight: 340, maxHeight: .infinity)
         .background(Color.pop, in: RoundedRectangle(cornerRadius: 10))
@@ -430,7 +423,7 @@ struct StartPage: View {
     }
 }
 
-/// A recent note, as a small card in the Start page's strip.
+/// A recent note, as a small card in Home's strip.
 struct RecentCard: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var host: BikoHost

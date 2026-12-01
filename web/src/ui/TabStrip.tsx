@@ -46,8 +46,8 @@ export function placeLabel(p: Place, items: TreeItem[]): string {
       return "Trash";
     case "settings":
       return "Settings";
-    case "start":
-      return "Start";
+    case "home":
+      return "Home";
   }
 }
 
@@ -251,7 +251,9 @@ function TabButton({
         ? "trash"
         : p.kind === "settings"
           ? "settings"
-          : null;
+          : p.kind === "home"
+            ? "home"
+            : null;
   return (
     <div
       className={`c-tab ${active ? "flex-none" : "min-w-[60px]"} pr-[5px]`}
@@ -453,7 +455,7 @@ export function TabStrip({
           className="c-ib h-7 w-7 flex-none"
           aria-label="New tab"
           title={`New tab  ${label(keys.newTab)}`}
-          onClick={() => open({ kind: "start", space: space.id }, { newTab: true })}
+          onClick={() => open({ kind: "home", space: space.id }, { newTab: true })}
         >
           <Icon name="plus" size={14} />
         </button>

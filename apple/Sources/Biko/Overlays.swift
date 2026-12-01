@@ -143,15 +143,17 @@ enum GoToResults {
                 })
             }
         }
-        let commands: [(String, String, () -> Void)] = [
-            ("New folder", "folder.badge.plus", { model.newFolder(in: model.hereFolder) }),
-            ("Trash", "trash", { model.open(.trash, newTab: true) }),
-            ("Settings", "gearshape", { model.open(.settings, newTab: true) }),
-            ("Share workspace", "square.and.arrow.up", { model.overlay = .share }),
-            ("New workspace", "square.grid.2x2", { model.overlay = .newSpace }),
+        // Places open as anything else here does: ↵ in this tab, ⌘↵ in a new one.
+        let commands: [(String, String, (Bool) -> Void)] = [
+            ("Home", "house", { model.open(.home, newTab: $0) }),
+            ("New folder", "folder.badge.plus", { _ in model.newFolder(in: model.hereFolder) }),
+            ("Trash", "trash", { model.open(.trash, newTab: $0) }),
+            ("Settings", "gearshape", { model.open(.settings, newTab: $0) }),
+            ("Share workspace", "square.and.arrow.up", { _ in model.overlay = .share }),
+            ("New workspace", "square.grid.2x2", { _ in model.overlay = .newSpace }),
         ]
         for (name, symbol, run) in commands where name.lowercased().contains(lower) {
-            out.append(GoToResult(id: "c:\(name)", group: "Commands", symbol: symbol, title: name) { _ in run() })
+            out.append(GoToResult(id: "c:\(name)", group: "Commands", symbol: symbol, title: name, run: run))
         }
         for s in model.host.spaces where s.id != space && s.name.lowercased().contains(lower) {
             out.append(GoToResult(id: "w:\(s.id)", group: "Workspaces", symbol: "square.grid.2x2", title: s.name) { _ in model.open(space: s.id) })

@@ -1,10 +1,11 @@
 // Two levels of the workspace at a time (decisions/biko.md §2.4): a folder on
 // the left and the one picked in it on the right, like Finder's columns but
 // never more than two, so names have room. ← and the path go back up; a
-// folder on the right goes one level down. Each column makes notes and
-// folders in its own folder, sorts it, and takes drops: onto a folder to move
-// into it, between rows to arrange a folder sorted by hand. Browse (from the
-// path in the status bar) and the Start page both show it. The web's
+// folder on the right goes one level down. The path ends with the folder it's
+// on, and beside it, that folder's count and sort (and in Browse, New note
+// and New folder in it). Each column takes drops: onto a folder to move into
+// it, between rows to arrange a folder sorted by hand. Browse (from the path
+// in the status bar) and Home both show it. The web's
 // Columns.tsx is the same design.
 
 import AppKit
@@ -66,6 +67,8 @@ struct Columns: View {
     @Binding var at: ColumnsAt
     /// Browse's popover: notes' last change only on the right.
     var compact = false
+    /// New note and New folder beside the path (Home has its own, above).
+    var makes = true
     /// After a note or folder opens (Browse closes then).
     var onOpened: () -> Void = {}
     @State private var active: Active?
@@ -114,11 +117,17 @@ struct Columns: View {
         at = next
     }
 
+    /// Up a level: the folder on the left is picked in its own folder, or at
+    /// the top, nothing is.
     private func up(_ items: [TreeItem]) {
         let at = self.at.valid(in: items)
-        guard let left = at.base.last else { return }
-        set(ColumnsAt(base: Array(at.base.dropLast()), sel: left))
-        active = Active(col: 0, id: left)
+        if let left = at.base.last {
+            set(ColumnsAt(base: Array(at.base.dropLast()), sel: left))
+            active = Active(col: 0, id: left)
+        } else if let right = at.sel {
+            set(ColumnsAt())
+            active = Active(col: 0, id: right)
+        }
     }
 
     private func pickLeft(_ it: TreeItem) {
@@ -174,19 +183,39 @@ struct Columns: View {
         let title = { (id: String) in items.first { $0.id == id }?.title ?? "" }
         return HStack(spacing: 4) {
             IconButton(symbol: "chevron.left", label: "Up a level  ←", size: 24) { up(items) }
-                .disabled(at.base.isEmpty)
-                .opacity(at.base.isEmpty ? 0.4 : 1)
-            crumb(model.currentSpace?.name ?? "", here: crumbs.isEmpty) { set(ColumnsAt(base: [], sel: crumbs.first)) }
+                .disabled(crumbs.isEmpty)
+                .opacity(crumbs.isEmpty ? 0.4 : 1)
+            crumb(model.currentSpace?.name ?? "", here: crumbs.isEmpty) { set(ColumnsAt()) }
             ForEach(Array(crumbs.enumerated()), id: \.element) { i, id in
                 Text("/").foregroundStyle(Color.separatorInk)
                 crumb(title(id), here: i == crumbs.count - 1) { set(ColumnsAt(base: Array(crumbs.prefix(i)), sel: id)) }
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: 12)
+            here(crumbs.last, items: items)
         }
         .font(.sans(13))
         .padding(.horizontal, 8)
         .frame(height: 40)
         .hairline(.bottom, .selectedRow)
+    }
+
+    /// The folder the columns are on, after the path: how many things are in
+    /// it, its sort (whose menu ends with its settings), and, where nothing
+    /// else does, New note and New folder in it.
+    private func here(_ folder: String?, items: [TreeItem]) -> some View {
+        let settings = model.space.flatMap { host.folderSettings($0, folder) }
+        let count = children(of: folder, in: items).count
+        let title = folder.flatMap { f in items.first { $0.id == f }?.title } ?? (model.currentSpace?.name ?? "")
+        return HStack(spacing: 6) {
+            Text("\(count) \(count == 1 ? "item" : "items")").foregroundStyle(Color.faint).monospacedDigit()
+            sortMenu(folder: folder, settings: settings)
+            if model.canWrite && makes {
+                IconButton(symbol: "doc.badge.plus", label: "New note in \(title)", size: 24) { model.newNote(in: folder) }
+                IconButton(symbol: "folder.badge.plus", label: "New folder in \(title)", size: 24) { model.newFolder(in: folder) }
+            }
+        }
+        .font(.mono(11)).foregroundStyle(Color.muted)
+        .fixedSize()
     }
 
     private func crumb(_ text: String, here: Bool, action: @escaping () -> Void) -> some View {
@@ -204,21 +233,7 @@ struct Columns: View {
     private func column(_ col: Int, folder: String?, list: [TreeItem], picked: String?, items: [TreeItem]) -> some View {
         let settings = model.space.flatMap { host.folderSettings($0, folder) }
         let sort = settings?.sort ?? .manual
-        let title = folder.flatMap { f in items.first { $0.id == f }?.title } ?? (model.currentSpace?.name ?? "")
         return VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Text(title.uppercased()).lineLimit(1).truncationMode(.tail)
-                Text("\(list.count)").foregroundStyle(Color.faint).monospacedDigit()
-                Spacer(minLength: 4)
-                sortMenu(folder: folder, settings: settings)
-                if model.canWrite {
-                    IconButton(symbol: "doc.badge.plus", label: "New note in \(title)", size: 24) { model.newNote(in: folder) }
-                    IconButton(symbol: "folder.badge.plus", label: "New folder in \(title)", size: 24) { model.newFolder(in: folder) }
-                }
-            }
-            .font(.mono(11)).tracking(0.8).foregroundStyle(Color.muted)
-            .padding(.leading, 14).padding(.trailing, 6)
-            .frame(height: 34)
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
@@ -227,7 +242,7 @@ struct Columns: View {
                         }
                         if list.isEmpty { emptyColumn(folder) }
                     }
-                    .padding(.horizontal, 6).padding(.bottom, 8)
+                    .padding(.horizontal, 6).padding(.top, 6).padding(.bottom, 8)
                 }
                 .onChange(of: active) { _, a in if let a, a.col == col { proxy.scrollTo(a.id) } }
             }
@@ -356,7 +371,7 @@ struct Columns: View {
     private func emptyColumn(_ folder: String?) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(folder == nil ? "Nothing here yet." : "Nothing in here yet.").font(.sans(12.5)).foregroundStyle(Color.muted)
-            if model.canWrite {
+            if model.canWrite && makes {
                 HStack(spacing: 6) {
                     Button { model.newNote(in: folder) } label: { Label("New note", systemImage: "doc.badge.plus") }
                         .buttonStyle(ConsoleButtonStyle())
@@ -386,8 +401,9 @@ struct Columns: View {
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                Text("Pick a folder")
-                    .font(.sans(12.5)).foregroundStyle(Color.muted)
+                // Nothing has to be picked: the wordmark's ō, greyed, holds the space.
+                Text("ō").font(.sans(44, weight: 600)).foregroundStyle(Color.control)
+                    .accessibilityHidden(true)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }

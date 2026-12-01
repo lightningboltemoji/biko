@@ -145,10 +145,10 @@ test("a folder's settings: its sort order, and a dated template for new notes", 
   await a.context.close();
 });
 
-test("the Start page: the workspace two levels at a time", async ({ browser }) => {
+test("Home: the workspace two levels at a time", async ({ browser }) => {
   const a = await profile(browser);
   const page = a.page;
-  await signUp(page, uniqueName("start"), PW);
+  await signUp(page, uniqueName("home"), PW);
   await page.keyboard.press("ControlOrMeta+Alt+Shift+KeyN");
   await page.getByRole("textbox", { name: "Name" }).fill("Projects");
   await page.keyboard.press("Enter");
@@ -156,25 +156,82 @@ test("the Start page: the workspace two levels at a time", async ({ browser }) =
   const browse = page.getByRole("region", { name: /^Browse/ });
   await browse.getByRole("option", { name: /^Projects/ }).click();
 
-  // Its column makes a folder in it; going into that folder keeps two columns.
-  await browse.getByRole("button", { name: "New folder in Projects" }).click();
+  // New folder makes it in the folder picked; going into that folder keeps two columns.
+  await browse.getByRole("button", { name: "New folder", exact: true }).click();
   await page.getByRole("textbox", { name: "Name" }).fill("Launch");
   await page.keyboard.press("Enter");
   await browse.getByRole("option", { name: /^Launch/ }).click();
   await expect(browse.getByRole("listbox")).toHaveCount(2);
   await expect(browse.getByRole("listbox").first()).toHaveAccessibleName("Projects");
   await expect(browse.getByRole("listbox").last()).toHaveAccessibleName("Launch");
+  // The columns' heads don't make anything: the buttons above do.
+  await expect(browse.getByRole("button", { name: /^New note in/ })).toHaveCount(0);
 
-  // Each column makes notes in its own folder.
-  await browse.getByRole("button", { name: "New note in Launch", exact: true }).click();
+  // New note makes it in the folder the columns are on.
+  await browse.getByRole("button", { name: /^New note/ }).click();
   await page.keyboard.type("Checklist");
   await expect(page.getByRole("navigation", { name: "Path" })).toContainText("Launch");
 
-  // Back on the Start page, ← goes up a level.
+  // Back Home, ← goes up a level, and the workspace in the path goes to the top.
   await page.keyboard.press("ControlOrMeta+Alt+KeyT");
   await browse.getByRole("option", { name: /^Checklist/ }).waitFor();
   await browse.getByRole("button", { name: "Up a level" }).click();
   await expect(browse.getByRole("listbox").last()).toHaveAccessibleName("Projects");
+  await browse.getByRole("navigation", { name: "Folders" }).getByRole("button").first().click();
+  await expect(browse.getByRole("listbox")).toHaveCount(1);
+  await expect(browse.getByRole("button", { name: "Up a level" })).toBeDisabled();
+  await a.context.close();
+});
+
+test("getting back: Back and Forward, closing the last tab, Home from Go to", async ({
+  browser,
+}) => {
+  const a = await profile(browser);
+  const page = a.page;
+  await signUp(page, uniqueName("back"), PW);
+  const title = page.getByTestId("note-title");
+  const tabs = page.getByRole("navigation", { name: "Open tabs" });
+  await expect(title).toHaveText("Home");
+
+  // Trash opens in the tab; the browser's Back and Forward step through it,
+  // as ⌥⌘[ and ⌥⌘] do.
+  await page
+    .getByRole("region", { name: /^Browse/ })
+    .getByRole("button", { name: /^Trash/ })
+    .click();
+  await expect(title).toHaveText("Trash");
+  await page.goBack();
+  await expect(title).toHaveText("Home");
+  await page.goForward();
+  await expect(title).toHaveText("Trash");
+  await page.keyboard.press("ControlOrMeta+Alt+BracketLeft");
+  await expect(title).toHaveText("Home");
+  await page.keyboard.press("ControlOrMeta+Alt+BracketRight");
+  await expect(title).toHaveText("Trash");
+  await page.goBack();
+  await expect(title).toHaveText("Home");
+  await expect(tabs.getByRole("button", { name: /^Close/ })).toHaveCount(1);
+
+  // Closing the only tab leaves a fresh Home.
+  await newNote(page);
+  await page.keyboard.type("Lisbon");
+  await expect(title).toHaveText("Lisbon");
+  await tabs.getByRole("button", { name: "Close Home" }).click();
+  await tabs.getByRole("button", { name: "Close Lisbon" }).click();
+  await expect(title).toHaveText("Home");
+  await expect(tabs.getByRole("button", { name: /^Close/ })).toHaveCount(1);
+
+  // Go to has Home, and Back returns to the note.
+  await goTo(page, "Lisbon");
+  await expect(title).toHaveText("Lisbon");
+  await page.keyboard.press("ControlOrMeta+KeyK");
+  const dialog = page.getByRole("dialog", { name: "Go to" });
+  await dialog.getByPlaceholder("Go to…").fill("Home");
+  await dialog.getByRole("option", { name: /^Home\b/ }).click();
+  await expect(title).toHaveText("Home");
+  await page.goBack();
+  await expect(title).toHaveText("Lisbon");
+  await expect(tabs.getByRole("button", { name: /^Close/ })).toHaveCount(1);
   await a.context.close();
 });
 
@@ -206,7 +263,7 @@ test("tabs, pins and a pinned folder's launcher", async ({ browser }) => {
   await expect(pinned).toContainText("Lisbon");
   const tabs = page.getByRole("navigation", { name: "Open tabs" });
   await page.getByRole("button", { name: "New tab" }).click();
-  await expect(page.getByTestId("note-title")).toHaveText("Start");
+  await expect(page.getByTestId("note-title")).toHaveText("Home");
   await pinned.getByRole("button", { name: /Lisbon/ }).click();
   await expect(page.getByTestId("note-title")).toHaveText("Lisbon");
   await expect(tabs.getByRole("button", { name: "Close Lisbon" })).toHaveCount(1);

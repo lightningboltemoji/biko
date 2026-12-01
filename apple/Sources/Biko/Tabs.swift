@@ -9,7 +9,7 @@ enum Place: Codable, Equatable, Hashable {
     case folder(String)
     case trash
     case settings
-    case start
+    case home
 
     var note: String? {
         if case let .note(n, _) = self { return n }
@@ -74,18 +74,20 @@ final class TabsModel: ObservableObject {
 
     /// Goes to a place: in the active tab by default, keeping where it was for
     /// Back; in a new tab with `newTab`. A place already open in a tab is
-    /// shown there instead.
+    /// shown there instead; Home isn't a document, so it opens wherever it's
+    /// asked for, as many times as asked.
     func open(_ space: String, _ place: Place, newTab: Bool = false, pinned: Bool = false) {
         update(space) { t in
             if pinned, let n = place.note {
                 t.active = "pin:\(n)"
                 return
             }
-            if let existing = t.tabs.first(where: { $0.place == place }) {
+            let current = t.tabs.firstIndex { $0.id == t.active }
+            if !newTab, let i = current, t.tabs[i].place == place { return }
+            if place != .home, let existing = t.tabs.first(where: { $0.place == place }) {
                 t.active = existing.id
                 return
             }
-            let current = t.tabs.firstIndex { $0.id == t.active }
             if newTab || current == nil {
                 let tab = Tab(id: UUID().uuidString, place: place)
                 let at = current.map { $0 + 1 } ?? t.tabs.count
@@ -112,6 +114,9 @@ final class TabsModel: ObservableObject {
         update(space) { $0.active = id }
     }
 
+    /// Closes a tab; the one to its right takes over, else the one to its
+    /// left. Closing the last one leaves a fresh Home, as a browser leaves a
+    /// new tab.
     func close(_ space: String, _ id: String) {
         update(space) { t in
             guard let at = t.tabs.firstIndex(where: { $0.id == id }) else { return }
@@ -119,6 +124,7 @@ final class TabsModel: ObservableObject {
             if t.active == id {
                 t.active = (at < t.tabs.count ? t.tabs[at] : t.tabs.last)?.id
             }
+            if t.active == nil { Self.home(&t) }
         }
     }
 
@@ -126,8 +132,17 @@ final class TabsModel: ObservableObject {
     func closeWhere(_ space: String, _ gone: (Place) -> Bool) {
         for tab in tabs(space).tabs where gone(tab.place) { close(space, tab.id) }
         if let a = tabs(space).active, a.hasPrefix("pin:"), gone(.note(note: String(a.dropFirst(4)))) {
-            update(space) { $0.active = $0.tabs.first?.id }
+            update(space) { t in
+                if let first = t.tabs.first { t.active = first.id } else { Self.home(&t) }
+            }
         }
+    }
+
+    /// A workspace left with nothing on screen gets a fresh Home.
+    private static func home(_ t: inout SpaceTabs) {
+        let tab = Tab(id: UUID().uuidString, place: .home)
+        t.tabs = [tab]
+        t.active = tab.id
     }
 
     func move(_ space: String, _ id: String, to: Int) {
