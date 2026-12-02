@@ -1,0 +1,302 @@
+# main -> the `tip` prerelease and image tag. v* tag -> that version, plus the
+# cask bump (only once the repo is public). Secrets only reach the two
+# `production` jobs, which don't run any build code.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      build: ${{ steps.version.outputs.build }}
+      zip: ${{ steps.version.outputs.zip }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Version and channel
+        id: version
+        run: |
+          set -euo pipefail
+          version="$(sed -n '/^\[workspace\.package\]/,/^\[/ s/^version = "\(.*\)"$/\1/p' rust/Cargo.toml)"
+          test -n "$version"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then zip="biko-$version.zip"; else zip="biko-tip.zip"; fi
+          {
+            echo "version=$version"
+            echo "build=$(git rev-list --count HEAD)"
+            echo "zip=$zip"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Guard the tag
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          case "$GITHUB_REF_NAME" in
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "::error::$GITHUB_REF_NAME is not vMAJOR.MINOR.PATCH"; exit 1 ;;
+          esac
+          if [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "::error::$GITHUB_REF_NAME doesn't match rust/Cargo.toml ($VERSION)"
+            exit 1
+          fi
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "::error::$GITHUB_REF_NAME is already released"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME is not on main"
+            exit 1
+          fi
+
+  ci:
+    name: CI
+    needs: version
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  mac:
+    name: Build the Mac app
+    needs: version
+    runs-on: xcode-27
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: "1.98.1"
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+      - name: Build
+        run: make -C apple universal VERSION="$VERSION" BUILD="$BUILD" CODESIGN_IDENTITY=-
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          BUILD: ${{ needs.version.outputs.build }}
+      # Artifacts drop the executable bit, so zip it first.
+      - name: Archive
+        run: ditto -c -k --keepParent apple/build/Biko.app biko-unsigned.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-unsigned
+          path: biko-unsigned.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  image:
+    name: Publish the server image
+    needs: [version, ci]
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The reproducible web build from CI.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-build-${{ github.sha }}
+          path: web-build
+      - run: |
+          set -euo pipefail
+          mv web-build/one/web/dist web/dist
+          test -f web/dist/index.html
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/biko-server
+          flavor: latest=false
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ github.ref_type == 'tag' && !contains(github.ref_name, '-') }}
+            type=raw,value=tip,enable=${{ github.ref_type == 'branch' }}
+            type=sha
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+
+  release:
+    name: Sign and publish
+    needs: [version, ci, mac, image]
+    runs-on: xcode-27
+    environment: production
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.version.outputs.version }}
+      BUILD: ${{ needs.version.outputs.build }}
+      ZIP: ${{ needs.version.outputs.zip }}
+      WEB_BUILD: ${{ needs.ci.outputs.web_build }}
+      IMAGE: ghcr.io/${{ github.repository_owner }}/biko-server
+      MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+      MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+      TAP_APP_CLIENT_ID: ${{ secrets.TAP_APP_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            apple/Makefile
+            apple/Resources/Biko.entitlements
+            apple/Resources/BikoShare.entitlements
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac-unsigned
+          path: ${{ runner.temp }}/mac
+      - name: Unpack
+        run: |
+          set -euo pipefail
+          mkdir -p apple/build
+          ditto -x -k "$RUNNER_TEMP/mac/biko-unsigned.zip" apple/build
+          test -d apple/build/Biko.app
+
+      - name: Import the signing certificate
+        if: env.MACOS_CERTIFICATE != ''
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/biko-signing.keychain-db"
+          password="$(uuidgen)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" \
+            -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain"
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          rm -f "$RUNNER_TEMP/certificate.p12"
+
+      # Ad hoc if there's no certificate.
+      - name: Sign
+        run: make -C apple sign CODESIGN_IDENTITY="${MACOS_SIGNING_IDENTITY:--}"
+
+      - name: Verify
+        run: |
+          set -euo pipefail
+          codesign --verify --deep --strict --verbose=2 apple/build/Biko.app
+          dr="$(codesign -d -r- apple/build/Biko.app 2>&1)"
+          echo "$dr"
+          if [ -n "$MACOS_SIGNING_IDENTITY" ]; then
+            echo "$dr" | grep -qi "certificate leaf = H\"$MACOS_SIGNING_IDENTITY\"" || {
+              echo "::error::not signed with the production certificate"; exit 1; }
+          else
+            echo "::warning::no signing certificate, signed ad hoc"
+          fi
+
+      - name: Archive
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          ditto -c -k --keepParent apple/build/Biko.app "dist/$ZIP"
+          shasum -a 256 "dist/$ZIP" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Moves the tag and edits the release in place, so watchers aren't notified.
+      - name: Publish tip
+        if: github.ref_type != 'tag'
+        run: |
+          set -euo pipefail
+          if gh api "repos/$GH_REPO/git/ref/tags/tip" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/tip" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+          else
+            gh api -X POST "repos/$GH_REPO/git/refs" -f ref=refs/tags/tip -f sha="$GITHUB_SHA" >/dev/null
+          fi
+          notes="**Not a stable release.** Rebuilt on every push to \`main\`.
+
+          \`$VERSION\` (build $BUILD) from commit $GITHUB_SHA
+
+          Web build sha256: \`$WEB_BUILD\`
+          Server image: \`$IMAGE:tip\`"
+          if gh release view tip >/dev/null 2>&1; then
+            gh release edit tip --prerelease --title tip --notes "$notes"
+          else
+            gh release create tip --prerelease --title tip --notes "$notes" --verify-tag
+          fi
+          gh release upload tip "dist/$ZIP" --clobber
+
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        run: |
+          set -euo pipefail
+          case "$GITHUB_REF_NAME" in *-*) prerelease=--prerelease ;; *) prerelease= ;; esac
+          notes="Web build sha256: \`$WEB_BUILD\`
+          Server image: \`$IMAGE:$VERSION\`"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --notes "$notes" \
+            --title "$GITHUB_REF_NAME" $prerelease "dist/$ZIP"
+
+      # Not while the repo is private: Homebrew couldn't download the release.
+      - name: Mint a token for the tap
+        id: tap
+        if: >-
+          github.ref_type == 'tag' && !contains(github.ref_name, '-') &&
+          !github.event.repository.private && env.TAP_APP_CLIENT_ID != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.TAP_APP_CLIENT_ID }}
+          private-key: ${{ secrets.TAP_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: homebrew-tap
+          permission-contents: write
+
+      - name: Bump the Homebrew cask
+        if: steps.tap.outputs.token != ''
+        env:
+          TAP_TOKEN: ${{ steps.tap.outputs.token }}
+          TAP_APP_SLUG: ${{ steps.tap.outputs.app-slug }}
+        run: |
+          set -euo pipefail
+          dir="$(brew --repository)/Library/Taps/lightningboltemoji/homebrew-tap"
+          git clone "https://x-access-token:$TAP_TOKEN@github.com/lightningboltemoji/homebrew-tap.git" "$dir"
+          brew trust --tap lightningboltemoji/tap
+
+          uid="$(gh api "/users/$TAP_APP_SLUG%5Bbot%5D" --jq .id 2>/dev/null)" || uid=""
+          git -C "$dir" config user.name  "$TAP_APP_SLUG[bot]"
+          git -C "$dir" config user.email "${uid:+$uid+}$TAP_APP_SLUG[bot]@users.noreply.github.com"
+
+          sha="$(shasum -a 256 "dist/$ZIP" | cut -d' ' -f1)"
+          brew bump-cask-pr --write-only --commit --no-audit --no-style \
+            --version "$VERSION" --sha256 "$sha" lightningboltemoji/tap/biko
+          brew style --cask lightningboltemoji/tap/biko
+          brew audit --cask --online lightningboltemoji/tap/biko
+
+          git -C "$dir" push origin HEAD:main

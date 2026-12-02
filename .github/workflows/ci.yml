@@ -1,10 +1,14 @@
+# Pushes to main and tags run this from release.yml.
 name: CI
 
 on:
-  push:
-    branches: [main]
-    tags: ["v*"]
   pull_request:
+  workflow_dispatch:
+  workflow_call:
+    outputs:
+      web_build:
+        description: sha256 of the reproducible web build (spec/reproducible-builds.md)
+        value: ${{ jobs.reproducible.outputs.hash }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -86,6 +90,8 @@ jobs:
   reproducible:
     name: Reproducible web build
     runs-on: ubuntu-latest
+    outputs:
+      hash: ${{ steps.build.outputs.hash }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -105,6 +111,7 @@ jobs:
           node-version: "26.13.1"
       - run: cargo install wasm-bindgen-cli --version $WASM_BINDGEN_VERSION --locked
       - name: Build twice
+        id: build
         run: |
           set -euo pipefail
           for d in one two; do
@@ -116,6 +123,7 @@ jobs:
           test "$a" = "$b"
           (cd one/web && node scripts/build-hash.mjs --manifest) > web-build-manifest.txt
           echo "Web build sha256: \`$a\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "hash=$a" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: web-build-${{ github.sha }}
