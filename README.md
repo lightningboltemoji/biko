@@ -1,5 +1,5 @@
 <p align="center">
-  <img width="190" height="190" alt="bikō" src="https://github.com/user-attachments/assets/7819c1c2-a1c2-4fae-9fbc-ec1d3acad419" />
+  <img width="190" height="190" alt="bikō" src="https://github.com/user-attachments/assets/980353e3-ea19-4aa1-99ce-05bc54cd09d0" />
 </p>
 
 # bikō
