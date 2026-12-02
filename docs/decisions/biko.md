@@ -12,7 +12,7 @@ This is a clean break. Nothing is deployed, so no format, label, key, database o
 | Was | Now |
 | --- | --- |
 | `memo-core`, `memo-server`, `memo-wasm`, `memo-swift` (crates and folders) | `biko-core`, `biko-server`, `biko-wasm`, `biko-swift` |
-| `memo-server` binary, `memo-server:latest` image, `memo-server.tar` | `biko-server`, `biko-server:latest`, `biko-server.tar` |
+| `memo-server` binary, `memo-server:latest` image, `memo-server.tar` | `biko-server`, `biko:latest`, `biko.tar` |
 | `memo/v1/…`, all 18 domain-separation labels | `biko/v1/…`; `spec/vectors/` regenerated |
 | `Memo`, `MemoKit`, `MemoCore`, `MemoShare`, `MemoCore.xcframework`, `memo_swift` | `Biko`, `BikoKit`, `BikoCore`, `BikoShare`, `BikoCore.xcframework`, `biko_swift` |
 | Bundle ID `app.memo.Memo`, URL scheme `memo:` | `app.biko.Biko`, `biko:` |

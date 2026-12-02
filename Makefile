@@ -31,7 +31,7 @@ serve:
 	sleep 1; kill -0 $$pid 2>/dev/null || { echo "biko-server didn't start (is $(BIND) in use?)"; exit 1; }; \
 	cd web && BIKO_SERVER=http://$(BIND) bun run dev
 
-# The server as a scratch image for a Linux host, saved as biko-server.tar for
+# The server as a scratch image for a Linux host, saved as biko.tar for
 # `docker load` (Docker 24 or later). Built with Apple's container CLI from a
 # copy of only what the image needs (a few MB; rust/target alone is tens of GB).
 # ARCH=arm64 for an ARM host; DNS=<ip> if build steps can't resolve names.
@@ -44,9 +44,9 @@ image: web
 	cp Dockerfile $(IMAGE_CTX)/
 	cp -R rust/Cargo.toml rust/Cargo.lock rust/biko-core rust/biko-server rust/biko-wasm rust/biko-swift $(IMAGE_CTX)/rust/
 	cp -R web/dist $(IMAGE_CTX)/web/
-	container build --arch $(ARCH) --cpus 4 --memory 4g $(if $(DNS),--dns $(DNS)) -t biko-server:latest $(IMAGE_CTX)
-	container image save --arch $(ARCH) -o $(IMAGE_CTX).tar biko-server:latest
-	python3 scripts/oci-to-docker.py $(IMAGE_CTX).tar biko-server.tar biko-server:latest $(ARCH)
+	container build --arch $(ARCH) --cpus 4 --memory 4g $(if $(DNS),--dns $(DNS)) -t biko:latest $(IMAGE_CTX)
+	container image save --arch $(ARCH) -o $(IMAGE_CTX).tar biko:latest
+	python3 scripts/oci-to-docker.py $(IMAGE_CTX).tar biko.tar biko:latest $(ARCH)
 
 # apple/build/Biko.app (see apple/Makefile for release and signing options).
 app:

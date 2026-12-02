@@ -1,17 +1,17 @@
 # biko-server as one static binary in an empty image (no shell, no libc).
 # The web app is embedded at build time, so build it first:
 #
-#   make image    # Apple's container: builds and saves biko-server.tar
+#   make image    # Apple's container: builds and saves biko.tar
 #
 #   make web      # or Docker
-#   docker buildx build --platform linux/amd64 -t biko-server .
+#   docker buildx build --platform linux/amd64 -t biko .
 #
 # The builder runs natively and cross-compiles with zig, so building for
 # another architecture needs no emulation.
 #
 # Run it with the data folder mounted at /data:
 #
-#   docker run -d --name biko -p 8080:8080 -v /srv/biko:/data biko-server
+#   docker run -d --name biko -p 8080:8080 -v /srv/biko:/data biko
 #   docker exec biko /biko-server invite
 #
 # It runs as UID 65532 by default; the mounted folder must be writable by it,

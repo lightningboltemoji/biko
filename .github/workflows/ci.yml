@@ -10,6 +10,12 @@ on:
         description: sha256 of the reproducible web build (spec/reproducible-builds.md)
         value: ${{ jobs.reproducible.outputs.hash }}
 
+# A newer push to a pull request replaces its older run. Called from
+# release.yml, the group is unique, so release.yml's own rule applies.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 

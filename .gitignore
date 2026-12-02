@@ -11,5 +11,5 @@ node_modules/
 *.DS_Store
 /data
 /web/pages
-/biko-server.tar
+/biko.tar
 /tmp
