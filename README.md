@@ -1,71 +1,80 @@
 <p align="center">
-  <img width="190" height="190" alt="image" src="https://github.com/user-attachments/assets/980353e3-ea19-4aa1-99ce-05bc54cd09d0" />
+  <img width="190" height="190" alt="bikō" src="https://github.com/user-attachments/assets/7819c1c2-a1c2-4fae-9fbc-ec1d3acad419" />
 </p>
-
 
 # bikō
 
-End-to-end encrypted markdown notes: a Rust server that stores only sealed data, a web app, and a native macOS app. Notes are CRDT edit logs (Loro), sealed on the device before they leave it; the server sees random IDs, padded sizes and timing, and nothing else. [docs/plan.md](docs/plan.md) is the design; [`spec/`](spec/) pins the formats. Both apps share one interface, Console: tabs and synced pins in a theme you pick or make, Go to on ⌘K, and a status bar for everything else ([§13](docs/plan.md#13-interface), [docs/decisions/biko.md](docs/decisions/biko.md)).
+Encrypted markdown notes for the web and macOS.
 
-## Layout
+Notes are encrypted on your device before they sync. The server stores and relays them without being able to read a word, a title or a folder name. Run the server yourself, or skip it and keep everything on your Mac.
 
-| Path               | What                                                                                                          |
-| ------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `rust/`            | The Cargo workspace, one crate per folder                                                                     |
-| `rust/biko-core`   | Crypto, documents and the sans-IO sync engine, shared by every client                                         |
-| `rust/biko-server` | The server: axum, SQLite, a blob folder, the web app embedded                                                 |
-| `rust/biko-wasm`   | biko-core for the browser                                                                                     |
-| `rust/biko-swift`  | biko-core for Swift (UniFFI)                                                                                  |
-| `web/`             | The web app: React, CodeMirror 6                                                                              |
-| `apple/`           | The Mac app: SwiftUI, a TextKit 2 editor, a share extension, and biko-server inside for notes kept on the Mac |
-| `spec/`            | Envelope, protocol, markdown, threat model, test vectors                                                      |
-| `docs/`            | The plan, and decision records with the measurements behind them                                              |
+![A note open in bikō, with a collaborator's cursor in it](docs/screenshots/editor.png)
 
-## Building
+## Features
 
-You need Rust 1.98 with the `wasm32-unknown-unknown` target, `wasm-bindgen-cli` 0.2.130 (`cargo install wasm-bindgen-cli --version 0.2.130 --locked`), Node 26 and Bun 1.4. The Mac app runs on macOS 26 or later and needs Xcode 26 or later to build.
+- **Markdown that renders as you type.** Formatting marks stay hidden until your cursor reaches them. ⌘E switches to plain markdown, and ⇧⌘E shows both side by side. Every view edits the same text, so nothing gets converted or lost.
+- **Works offline.** Each device keeps a full copy and syncs when it's back online. Edits made in two places at once merge on their own.
+- **Shared workspaces.** Invite people by username to edit or view. Their cursors show up live, and clicking someone's avatar follows them through the note.
+- **History.** Every change is kept. A timeline shows each editing session and who made it. Compare versions, name them, or restore an old one.
+- **Quick to get around.** Tabs, pins that sync between devices, and Go to (⌘K) for notes, folders, headings, text and commands. Focus mode (⌘.) hides everything but the note.
+- **Themes.** Ten built in, named for places in Japan, dark and light. Make your own from six colours and share it as a short code.
+- **Attachments.** Paste or drop in images and files. They're encrypted like everything else.
+- **Folder templates.** New notes in a folder can start from a template, with dates filled in.
+- **Portable.** Export a workspace as a folder of `.md` files. Import from Obsidian, Bear or any folder of markdown.
+- **A native Mac app**, with Touch ID unlock and a share extension. Choose _This Mac_ at sign-in and the app runs its own server, so your notes never leave the machine.
 
-```sh
-make web       # the web app, into web/dist (prints its hash)
-make server    # the web app, then rust/target/release/biko-server with web/dist embedded
-make serve     # for development: Vite with hot reload on :5173, against a local server
-make app       # apple/build/Biko.app
-make install   # a release build of it into /Applications, replacing a running one
-make icon      # the app icon and the web favicon, from apple/scripts/make-icon.py
-```
+![Markdown and rendered views side by side, in the light Matsuyama theme](docs/screenshots/split.png)
 
-The root `Makefile` only strings the parts together: Cargo commands run in `rust/`, Bun commands in `web/`, and `apple/` has its own `Makefile`. Bun installs packages and runs the scripts in `web/package.json`, always as `bun run <script>`: `bun build` and `bun test` are Bun's own bundler and test runner, not the project's scripts. Vite, Vitest and Playwright run on Node.
+## Install
 
-## Running a server
-
-The Mac app doesn't need one: choose _This Mac_ at sign-in, and it runs biko-server in its own process, reached without a socket ([docs/decisions/embedded.md](docs/decisions/embedded.md)). Its data folder, `~/Library/Application Support/Biko/server`, is an ordinary server folder: Settings → Storage → _Back up…_ makes a copy that `biko-server serve --data` can serve.
+**Mac app** (Apple silicon, macOS 26 or later):
 
 ```sh
-biko-server serve --data /var/lib/biko --bind 127.0.0.1:8080
-biko-server invite --data /var/lib/biko     # an invite code for each new account
+brew install --cask lightningboltemoji/tap/biko
 ```
 
-To host the web app separately, so the server can't change the code your browser runs, deploy it to Cloudflare Pages and pass `--web-origin`: see [docs/deploy.md](docs/deploy.md). It's the recommended setup.
+Or download it from [Releases](https://github.com/lightningboltemoji/biko/releases).
 
-Put it behind a TLS reverse proxy and pass `--trust-proxy` so rate limits see real client addresses. `--open-signup` drops the invite requirement. `biko-server backup` copies the database, blobs and `server-setup.key` (protect backups like the server). The data folder holds nothing readable without a member's password.
-
-Accounts can't be recovered: there's no email and no reset. An optional Secret Key, offered at signup and in Settings, makes a stolen server database useless for guessing even weak passwords.
-
-## Testing
+**Server**, as a Docker image:
 
 ```sh
-make test      # Rust (core, vectors, end-to-end against a real server), Vitest, Swift
-make check     # rustfmt, clippy, cargo deny; TypeScript, Biome, the JS licence check
-make e2e       # Playwright in Chromium and WebKit: the server serving the web app, then a split deployment
+docker run -d --name biko -p 8080:8080 -v biko-data:/data ghcr.io/lightningboltemoji/biko
+docker exec biko /biko-server invite    # an invite code for each new account
 ```
 
-## Signing the Mac app
+It serves the web app too. Put it behind an HTTPS reverse proxy. For the safest setup, host the web app separately so the server can't change the code your browser runs: see [docs/deploy.md](docs/deploy.md).
 
-`make -C apple app` signs with a self-signed certificate named "Biko" when one is in your login keychain, so permissions survive rebuilds, and ad hoc otherwise. Bump `BUILD=<n>` (the bundle version) for each build you hand out. Releases take a Developer ID: `make -C apple app CONFIG=release CODESIGN_IDENTITY=<certificate hash>`, then `make -C apple notarize NOTARY_PROFILE=<profile>`. Without a Team ID the Keychain asks once per build before it hands over the kept session.
+## Security
 
-## Verifying a web build
+Everything you write is sealed on your device: note text, titles, folder and workspace names, the shape of the folder tree, attachments and history. The server sees usernames, random IDs, sizes rounded up to fixed buckets, and when you're active.
 
-The web app is code the server serves, so releases are reproducible: build a tag yourself and compare `bun run build`'s hash with the `web_build` a server reports at `/v1/info`. See [spec/reproducible-builds.md](spec/reproducible-builds.md).
+- **OPAQUE login.** The server never sees your password, and each guess against a stolen database costs a full Argon2id run.
+- **Optional Secret Key.** 128 random bits mixed into your login and kept on your devices, so a stolen database is no help in guessing your password, however weak.
+- **Signed edits.** Members of a shared workspace can't pass off changes as someone else's. Compare a short safety code with someone to check the server hasn't swapped their keys.
+- **Reproducible web builds.** Build a release yourself and check its hash against the one a server reports.
+
+There's no email and no password reset. Forget your password and your notes are gone, and signup says so.
+
+The [threat model](spec/threat-model.md) covers the details, including what bikō doesn't protect against.
+
+## How it's built
+
+One Rust crate, `biko-core`, holds the crypto, the documents ([Loro](https://loro.dev) CRDTs) and the sync engine. The server, the web app (through WASM) and the Mac app (through Swift bindings) all use it, so the crypto is written once.
+
+- `rust/`: `biko-core`, `biko-server` (axum and SQLite), and the WASM and Swift bindings
+- `web/`: the web app, in React with CodeMirror 6
+- `apple/`: the Mac app, in SwiftUI with a TextKit 2 editor
+- `spec/`: formats, protocol, threat model and test vectors
+- `docs/`: the [design plan](docs/plan.md) and decision records
+
+To build it you'll need Rust, Bun and Node, plus Xcode for the Mac app.
+
+```sh
+make server   # the server, with the web app built in
+make serve    # the web app with hot reload, against a local server
+make app      # the Mac app
+make test     # Rust, web and Swift tests
+```
 
 ## Licence
 
