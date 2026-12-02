@@ -32,7 +32,7 @@
           "name": "dots",
           "opacity": 1.0,
           "position": {
-            "scale": 1,
+            "scale": 1.25,
             "translation-in-points": [
               0,
               0
@@ -65,7 +65,7 @@
           "name": "cross",
           "opacity": 1.0,
           "position": {
-            "scale": 1,
+            "scale": 1.25,
             "translation-in-points": [
               0,
               0
@@ -98,7 +98,7 @@
           "name": "disc",
           "opacity": 1.0,
           "position": {
-            "scale": 1,
+            "scale": 1.25,
             "translation-in-points": [
               0,
               0

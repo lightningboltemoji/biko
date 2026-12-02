@@ -31,6 +31,11 @@ LINE = 46               # the cross's stroke: 8% of the disc
 DOT_R = 37              # the dots: 12% of the disc across
 DOT_D = 116             # dot centres from the middle: halfway out, and never
                         # nearer a line than 22 (4% of the disc)
+ICON_SCALE = 1.25       # the app icon scales the mark up, about
+                        # the centre, to a disc 750 across: 73% of the icon,
+                        # a little inside the big circle of Apple's grid (80%,
+                        # as in Safari, Time Machine and Find My). The favicon
+                        # keeps it at 600.
 
 # ---------------------------------------------------------------- colour
 WASHI = ("#F4EEE3", "#E4D9C6")          # the light ground, top to bottom
@@ -80,7 +85,7 @@ def group(name, shadow):
         "blend-mode": "normal", "blur-material": None, "hidden": False,
         "layers": [{"blend-mode": "normal", "glass": True, "hidden": False,
                     "image-name": f"{name}.svg", "name": name, "opacity": 1.0,
-                    "position": {"scale": 1, "translation-in-points": [0, 0]}}],
+                    "position": {"scale": ICON_SCALE, "translation-in-points": [0, 0]}}],
         "lighting": "individual", "opacity": 1.0,
         "shadow": {"kind": "neutral", "opacity": shadow},
         "specular": True,
