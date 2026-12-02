@@ -28,6 +28,10 @@ ignore = [
   # is Ristretto255 on curve25519-dalek, so the affected code never runs on our
   # secrets. Revisit when opaque-ke moves to elliptic-curve 0.14.
   { id = "RUSTSEC-2026-0387", reason = "not reachable from bikō's Ristretto255 cipher suite" },
+  # curve25519-dalek 4 (via ed25519-dalek, x25519-dalek, opaque-ke): only its
+  # AVX-512 backend is wrong, which 4.x builds only on nightly. bikō builds on
+  # stable everywhere. Fixed in 5.1; revisit when those crates move to it.
+  { id = "RUSTSEC-2026-0620", reason = "AVX-512 backend needs nightly on 4.x; bikō builds on stable" },
 ]
 
 [bans]

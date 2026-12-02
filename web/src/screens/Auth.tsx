@@ -9,6 +9,7 @@ import { rememberSecretKey, savedSecretKey } from "../core/secretKeys";
 import { OpError, ok } from "../core/types";
 import { authAtom, lastUserAtom } from "../state/atoms";
 import { biko } from "../state/biko";
+import { Mark } from "../ui/Mark";
 import { Button, Field } from "../ui/primitives";
 import { SecretKeyBox } from "../ui/SecretKey";
 import { checkSecretKey, generateSecretKey } from "../wasm/pkg/biko_wasm";
@@ -19,12 +20,7 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
     <div className="flex min-h-full items-start justify-center bg-page px-4 pt-[14vh] pb-10">
       <div className="w-full max-w-[360px]">
         <div className="mb-8 flex items-center gap-3">
-          <span
-            aria-hidden="true"
-            className="grid h-9 w-9 place-items-center rounded-[9px] bg-press text-[22px] font-semibold text-accent"
-          >
-            ō
-          </span>
+          <Mark size={36} />
           <div>
             <div
               className="text-[22px] leading-none font-semibold tracking-[-0.02em] text-head"

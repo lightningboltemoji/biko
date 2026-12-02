@@ -23,7 +23,7 @@
 	<key>CFBundleVersion</key>
 	<string>__BUILD__</string>
 	<key>LSMinimumSystemVersion</key>
-	<string>14.0</string>
+	<string>__MACOS_MIN__</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
 	<key>NSPrincipalClass</key>

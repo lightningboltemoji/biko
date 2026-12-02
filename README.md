@@ -8,34 +8,35 @@ End-to-end encrypted markdown notes: a Rust server that stores only sealed data,
 
 ## Layout
 
-| Path | What |
-| --- | --- |
-| `rust/` | The Cargo workspace, one crate per folder |
-| `rust/biko-core` | Crypto, documents and the sans-IO sync engine, shared by every client |
-| `rust/biko-server` | The server: axum, SQLite, a blob folder, the web app embedded |
-| `rust/biko-wasm` | biko-core for the browser |
-| `rust/biko-swift` | biko-core for Swift (UniFFI) |
-| `web/` | The web app: React, CodeMirror 6 |
-| `apple/` | The Mac app: SwiftUI, a TextKit 2 editor, a share extension, and biko-server inside for notes kept on the Mac |
-| `spec/` | Envelope, protocol, markdown, threat model, test vectors |
-| `docs/` | The plan, and decision records with the measurements behind them |
+| Path               | What                                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `rust/`            | The Cargo workspace, one crate per folder                                                                     |
+| `rust/biko-core`   | Crypto, documents and the sans-IO sync engine, shared by every client                                         |
+| `rust/biko-server` | The server: axum, SQLite, a blob folder, the web app embedded                                                 |
+| `rust/biko-wasm`   | biko-core for the browser                                                                                     |
+| `rust/biko-swift`  | biko-core for Swift (UniFFI)                                                                                  |
+| `web/`             | The web app: React, CodeMirror 6                                                                              |
+| `apple/`           | The Mac app: SwiftUI, a TextKit 2 editor, a share extension, and biko-server inside for notes kept on the Mac |
+| `spec/`            | Envelope, protocol, markdown, threat model, test vectors                                                      |
+| `docs/`            | The plan, and decision records with the measurements behind them                                              |
 
 ## Building
 
-You need Rust 1.98 with the `wasm32-unknown-unknown` target, `wasm-bindgen-cli` 0.2.130 (`cargo install wasm-bindgen-cli --version 0.2.130 --locked`), Node 26 and Bun 1.4. The Mac app also needs Xcode 16 or later.
+You need Rust 1.98 with the `wasm32-unknown-unknown` target, `wasm-bindgen-cli` 0.2.130 (`cargo install wasm-bindgen-cli --version 0.2.130 --locked`), Node 26 and Bun 1.4. The Mac app runs on macOS 26 or later and needs Xcode 26 or later to build.
 
 ```sh
 make web       # the web app, into web/dist (prints its hash)
 make server    # the web app, then rust/target/release/biko-server with web/dist embedded
 make serve     # for development: Vite with hot reload on :5173, against a local server
 make app       # apple/build/Biko.app
+make icon      # the app icon and the web favicon, from apple/scripts/make-icon.py
 ```
 
 The root `Makefile` only strings the parts together: Cargo commands run in `rust/`, Bun commands in `web/`, and `apple/` has its own `Makefile`. Bun installs packages and runs the scripts in `web/package.json`, always as `bun run <script>`: `bun build` and `bun test` are Bun's own bundler and test runner, not the project's scripts. Vite, Vitest and Playwright run on Node.
 
 ## Running a server
 
-The Mac app doesn't need one: choose *This Mac* at sign-in, and it runs biko-server in its own process, reached without a socket ([docs/decisions/embedded.md](docs/decisions/embedded.md)). Its data folder, `~/Library/Application Support/Biko/server`, is an ordinary server folder: Settings → Storage → *Back up…* makes a copy that `biko-server serve --data` can serve.
+The Mac app doesn't need one: choose _This Mac_ at sign-in, and it runs biko-server in its own process, reached without a socket ([docs/decisions/embedded.md](docs/decisions/embedded.md)). Its data folder, `~/Library/Application Support/Biko/server`, is an ordinary server folder: Settings → Storage → _Back up…_ makes a copy that `biko-server serve --data` can serve.
 
 ```sh
 biko-server serve --data /var/lib/biko --bind 127.0.0.1:8080

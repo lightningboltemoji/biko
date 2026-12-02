@@ -24,6 +24,7 @@ import {
 } from "./data";
 import { Icon } from "./icons";
 import { keys, matches } from "./keys";
+import { Mark } from "./Mark";
 import { ago, colorOf } from "./people";
 import { type MenuEntry, menuAtButton, useMenu } from "./primitives";
 import { DRAG_NODE } from "./TabStrip";
@@ -341,13 +342,8 @@ export function Columns({
             {activeNote?.note ? (
               <NotePreview space={space.id} it={activeNote} />
             ) : (
-              // Nothing has to be picked: the wordmark's ō, greyed, holds the space.
-              <span
-                aria-hidden="true"
-                className="m-auto select-none text-[44px] leading-none font-semibold text-ctl"
-              >
-                ō
-              </span>
+              // Nothing has to be picked: the mark, greyed, holds the space.
+              <Mark mono size={40} className="m-auto text-ctl" />
             )}
           </div>
         )}

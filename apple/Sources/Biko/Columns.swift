@@ -401,8 +401,9 @@ struct Columns: View {
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                // Nothing has to be picked: the wordmark's ō, greyed, holds the space.
-                Text("ō").font(.sans(44, weight: 600)).foregroundStyle(Color.control)
+                // Nothing has to be picked: the mark, greyed, holds the space.
+                Mark(mono: true).foregroundStyle(Color.control)
+                    .frame(width: 40, height: 40)
                     .accessibilityHidden(true)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }

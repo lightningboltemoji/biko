@@ -5,6 +5,7 @@
 #   make app CONFIG=release                     # release
 #   make universal                              # arm64 + x86_64 core, release
 #   make test                                   # Swift tests
+#   make icon                                   # Resources/AppIcon.icon and the web favicon
 #   make universal CODESIGN_IDENTITY=<Developer ID hash> && make notarize NOTARY_PROFILE=<profile>
 #
 # Signing: a self-signed certificate named "Biko" in the login keychain is used
@@ -30,13 +31,16 @@ else
   SIGN_FLAGS := --options runtime $(TIMESTAMP)
 endif
 BUNDLE_ID     ?= app.biko.Biko
+# The oldest macOS the app runs on, for the core, the asset catalog and both
+# Info.plists. Package.swift's platforms says the same.
+MACOS_MIN     := 26.0
 VERSION       ?= 0.1.0
 # CFBundleVersion: bump it for each build you hand out (caches key on it).
 BUILD         ?= 1
 SWIFT_CONFIG  := $(if $(filter release,$(CONFIG)),release,debug)
 FIRST_ARCH    := $(firstword $(ARCHS))
 
-.PHONY: all core bindings xcframework app test universal sign notarize clean run
+.PHONY: all core bindings xcframework app test universal sign notarize clean run icon
 
 all: app
 
@@ -52,7 +56,7 @@ CORE_RUSTFLAGS := --remap-path-prefix=$(CARGO_HOME)=/cargo --remap-path-prefix=$
 # none of GRDB's calls still resolve to /usr/lib/libsqlite3.
 core:
 	@for a in $(ARCHS); do \
-	  MACOSX_DEPLOYMENT_TARGET=14.0 RUSTFLAGS="$(CORE_RUSTFLAGS)" LIBSQLITE3_FLAGS=SQLITE_ENABLE_SNAPSHOT cargo build --manifest-path $(RUST)/Cargo.toml -p biko-swift --features embedded --release --target $$a-apple-darwin || exit 1; \
+	  MACOSX_DEPLOYMENT_TARGET=$(MACOS_MIN) RUSTFLAGS="$(CORE_RUSTFLAGS)" LIBSQLITE3_FLAGS=SQLITE_ENABLE_SNAPSHOT cargo build --manifest-path $(RUST)/Cargo.toml -p biko-swift --features embedded --release --target $$a-apple-darwin || exit 1; \
 	done
 
 bindings: core
@@ -76,6 +80,8 @@ xcframework: bindings
 universal:
 	$(MAKE) app ARCHS="aarch64 x86_64" CONFIG=release
 
+PLIST_SUBST   := -e 's/__BUNDLE_ID__/$(BUNDLE_ID)/g' -e 's/__VERSION__/$(VERSION)/g' -e 's/__BUILD__/$(BUILD)/g' -e 's/__MACOS_MIN__/$(MACOS_MIN)/g'
+
 # Swift embeds #file and debug paths too; remap them the same way.
 SWIFT_FLAGS   := -Xswiftc -file-prefix-map -Xswiftc $(ROOT)=/biko -Xswiftc -debug-prefix-map -Xswiftc $(ROOT)=/biko
 
@@ -86,19 +92,22 @@ app: xcframework
 	@mkdir -p build/Biko.app/Contents/MacOS build/Biko.app/Contents/Resources
 	@mkdir -p build/Biko.app/Contents/PlugIns/BikoShare.appex/Contents/MacOS build/Biko.app/Contents/PlugIns/BikoShare.appex/Contents/Resources
 	@cp .build/$(SWIFT_CONFIG)/Biko build/Biko.app/Contents/MacOS/Biko
-	@sed -e 's/__BUNDLE_ID__/$(BUNDLE_ID)/g' -e 's/__VERSION__/$(VERSION)/g' -e 's/__BUILD__/$(BUILD)/g' Resources/Info.plist > build/Biko.app/Contents/Info.plist
-	@cp Resources/Acknowledgements.md Resources/AppIcon.icns ../LICENSE build/Biko.app/Contents/Resources/
+	@sed $(PLIST_SUBST) Resources/Info.plist > build/Biko.app/Contents/Info.plist
+	@cp Resources/Acknowledgements.md ../LICENSE build/Biko.app/Contents/Resources/
 	@# Console's fonts (PLAN §13.1, §14), registered for the process at launch.
 	@mkdir -p build/Biko.app/Contents/Resources/Fonts
 	@cp Resources/Fonts/*.ttf Resources/Fonts/OFL-*.txt build/Biko.app/Contents/Resources/Fonts/
-	@# The asset-catalog icon (CFBundleIconName), which share menus and newer UI
-	@# use, and the amber accent colour (NSAccentColorName). Paths are absolute: actool's
-	@# shared ibtoold daemon resolves relative ones against its own working directory.
-	@xcrun actool $(abspath Resources/Assets.xcassets) --compile $(abspath build/Biko.app/Contents/Resources) --platform macosx \
-	  --minimum-deployment-target 14.0 --app-icon AppIcon --accent-color AccentColor --output-partial-info-plist $(abspath build/assets-partial.plist) >/dev/null
+	@# The icon, from AppIcon.icon: Assets.car carries its Liquid Glass layers
+	@# (CFBundleIconName) and AppIcon.icns a flattened copy (CFBundleIconFile).
+	@# Assets.car also carries the amber accent colour (NSAccentColorName). Paths are
+	@# absolute: actool's shared ibtoold daemon resolves relative ones against its own
+	@# working directory.
+	@xcrun actool $(abspath Resources/Assets.xcassets) $(abspath Resources/AppIcon.icon) --compile $(abspath build/Biko.app/Contents/Resources) \
+	  --platform macosx --target-device mac --minimum-deployment-target $(MACOS_MIN) --app-icon AppIcon --accent-color AccentColor \
+	  --output-partial-info-plist $(abspath build/assets-partial.plist) >/dev/null
 	@cp .build/$(SWIFT_CONFIG)/BikoShare build/Biko.app/Contents/PlugIns/BikoShare.appex/Contents/MacOS/BikoShare
-	@cp Resources/AppIcon.icns build/Biko.app/Contents/Resources/Assets.car build/Biko.app/Contents/PlugIns/BikoShare.appex/Contents/Resources/
-	@sed -e 's/__BUNDLE_ID__/$(BUNDLE_ID)/g' -e 's/__VERSION__/$(VERSION)/g' -e 's/__BUILD__/$(BUILD)/g' Resources/ShareInfo.plist > build/Biko.app/Contents/PlugIns/BikoShare.appex/Contents/Info.plist
+	@cp build/Biko.app/Contents/Resources/AppIcon.icns build/Biko.app/Contents/Resources/Assets.car build/Biko.app/Contents/PlugIns/BikoShare.appex/Contents/Resources/
+	@sed $(PLIST_SUBST) Resources/ShareInfo.plist > build/Biko.app/Contents/PlugIns/BikoShare.appex/Contents/Info.plist
 ifeq ($(SWIFT_CONFIG),release)
 	@# Release builds drop debug symbols, whose object-file paths name this checkout.
 	@strip -S -x build/Biko.app/Contents/MacOS/Biko build/Biko.app/Contents/PlugIns/BikoShare.appex/Contents/MacOS/BikoShare
@@ -124,6 +133,11 @@ test: xcframework
 
 run: app
 	open build/Biko.app
+
+# The mark, drawn by scripts/make-icon.py: Resources/AppIcon.icon and
+# ../web/public/favicon.svg. RENDERS=<dir> also renders every appearance.
+icon:
+	python3 scripts/make-icon.py $(if $(RENDERS),--renders $(RENDERS))
 
 clean:
 	rm -rf build .build BikoCore.xcframework

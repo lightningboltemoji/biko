@@ -78,8 +78,7 @@ private struct Wordmark: View {
     let title: String
     var body: some View {
         HStack(spacing: 12) {
-            Text("ō").font(.sans(22, weight: 600)).foregroundStyle(Color.accent)
-                .frame(width: 36, height: 36).background(Color.press, in: RoundedRectangle(cornerRadius: 9))
+            Mark().frame(width: 36, height: 36).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 5) {
                 Text("bikō").font(.sans(22, weight: 600)).tracking(-0.4).foregroundStyle(Color.head)
                 Text(title).font(.mono(11.5)).foregroundStyle(Color.muted)
