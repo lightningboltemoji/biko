@@ -73,6 +73,11 @@ private struct Backdrop: View {
     }
 }
 
+extension EnvironmentValues {
+    /// How tall a dialog over the window can be: down to near the window's foot.
+    @Entry var overlayRoom: CGFloat = 620
+}
+
 /// A palette or dialog over a dimmed window.
 private struct Dimmed<Content: View>: View {
     @EnvironmentObject var model: AppModel
@@ -80,9 +85,14 @@ private struct Dimmed<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        ZStack(alignment: .top) {
-            Color.scrim.onTapGesture { model.overlay = nil }
-            content().padding(.top, center ? 140 : 108)
+        let top: CGFloat = center ? 140 : 108
+        GeometryReader { geo in
+            ZStack(alignment: .top) {
+                Color.scrim.onTapGesture { model.overlay = nil }
+                content()
+                    .environment(\.overlayRoom, max(320, geo.size.height - top - 32))
+                    .padding(.top, top)
+            }
         }
     }
 }

@@ -7,7 +7,7 @@ use crate::doc::index::{FolderSettings, NodeKind, SortOrder, TreeItem, parse_nod
 use crate::doc::title::{self, leading_heading};
 use crate::ids::{LogId, SpaceId};
 use crate::outline::{preview, word_count};
-use crate::template::{self as tpl, NewNoteText, NoteTemplate, TemplateContext};
+use crate::template::{self as tpl, NewNoteText, NoteTemplate, TemplateContext, TemplateGuide};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -187,6 +187,15 @@ pub struct Clock {
     pub offset_minutes: i32,
 }
 
+fn context(folder: &str, workspace: &str, clock: Clock) -> TemplateContext {
+    TemplateContext {
+        now: clock.now,
+        offset_minutes: clock.offset_minutes,
+        folder: folder.into(),
+        workspace: workspace.into(),
+    }
+}
+
 /// What a template makes, for a template editor's preview.
 pub fn preview_template(
     t: &NoteTemplate,
@@ -194,18 +203,13 @@ pub fn preview_template(
     workspace: &str,
     clock: Clock,
 ) -> NewNoteText {
-    let ctx = TemplateContext {
-        now: clock.now,
-        offset_minutes: clock.offset_minutes,
-        folder: folder.into(),
-        workspace: workspace.into(),
-    };
-    tpl::note_text(t, None, &ctx)
+    tpl::note_text(t, None, &context(folder, workspace, clock))
 }
 
-/// The date tokens a template understands, with an example of each.
-pub fn template_tokens() -> Vec<(String, String)> {
-    tpl::TOKENS.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect()
+/// What a template editor explains: the placeholders and date tokens, each
+/// with what it makes now.
+pub fn template_guide(folder: &str, workspace: &str, clock: Clock) -> TemplateGuide {
+    tpl::guide(&context(folder, workspace, clock))
 }
 
 /// The title a copy gets: the original's with " copy" after it.

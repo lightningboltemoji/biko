@@ -13,7 +13,8 @@
 //!   [`TOKENS`]. Text in square brackets inside a format is kept as written.
 //!
 //! Anything else in braces is left alone, so markdown that happens to use
-//! braces survives.
+//! braces survives. [`guide`] is what a template editor shows of all this, so
+//! both apps explain exactly what's understood here.
 
 use serde::{Deserialize, Serialize};
 
@@ -50,30 +51,87 @@ pub struct NewNoteText {
     pub cursor: usize,
 }
 
-/// The date tokens a format understands, as a template editor lists them.
-pub const TOKENS: &[(&str, &str)] = &[
-    ("YYYY", "2026"),
-    ("YY", "26"),
-    ("Q", "quarter, 1–4"),
-    ("MMMM", "November"),
-    ("MMM", "Nov"),
-    ("MM", "11"),
-    ("M", "11"),
-    ("DD", "06"),
-    ("D", "6"),
-    ("Do", "6th"),
-    ("dddd", "Thursday"),
-    ("ddd", "Thu"),
-    ("WW", "ISO week, 01–53"),
-    ("W", "ISO week, 1–53"),
-    ("HH", "14"),
-    ("H", "14"),
-    ("hh", "02"),
-    ("h", "2"),
-    ("mm", "05, minutes"),
-    ("A", "PM"),
-    ("a", "pm"),
+/// The date tokens a format understands, by what they stand for.
+pub const TOKENS: &[(&str, &[&str])] = &[
+    ("Year", &["YYYY", "YY"]),
+    ("Quarter", &["Q"]),
+    ("Month", &["MMMM", "MMM", "MM", "M"]),
+    ("Day", &["DD", "D", "Do"]),
+    ("Weekday", &["dddd", "ddd"]),
+    ("ISO week", &["WW", "W"]),
+    ("Hour, 24-hour", &["HH", "H"]),
+    ("Hour, 12-hour", &["hh", "h"]),
+    ("Minutes", &["mm"]),
+    ("AM or PM", &["A", "a"]),
 ];
+
+/// The placeholders a template editor offers as buttons, and what each stands for.
+pub const PLACEHOLDERS: &[(&str, &str)] = &[
+    ("{date}", "Today's date"),
+    ("{time}", "The time"),
+    ("{weekday}", "Today's weekday"),
+    ("{folder}", "The folder's name"),
+    ("{workspace}", "The workspace's name"),
+    ("{cursor}", "Where the caret starts"),
+];
+
+/// Tokens together in one pair of braces, as examples.
+const FORMATS: &[&str] = &["{YYYY-MM-DD}", "{dddd, MMMM Do}", "{[Week] W, YYYY}"];
+
+/// Something to type, and what it makes right now.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Sample {
+    /// A format, `{YYYY-MM-DD}`, or a token alone, `YYYY`.
+    pub text: String,
+    pub example: String,
+}
+
+/// A placeholder, as its button explains it.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Placeholder {
+    pub text: String,
+    pub meaning: String,
+    /// What it makes right now; empty for `{cursor}`.
+    pub example: String,
+}
+
+/// The date tokens for one thing: the month's, say.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TokenGroup {
+    pub meaning: String,
+    pub tokens: Vec<Sample>,
+}
+
+/// What a template editor shows of the syntax, each with what it makes now.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TemplateGuide {
+    /// Offered as buttons.
+    pub placeholders: Vec<Placeholder>,
+    /// Tokens together in one pair of braces, with text kept as written.
+    pub formats: Vec<Sample>,
+    /// Every date token, for a table of them.
+    pub tokens: Vec<TokenGroup>,
+}
+
+/// The placeholders and date tokens, each filled in from `ctx`.
+pub fn guide(ctx: &TemplateContext) -> TemplateGuide {
+    let made = |typed: &str| expand(typed, ctx).replace(CURSOR, "");
+    let sample = |text: &str, typed: &str| Sample { text: text.into(), example: made(typed) };
+    TemplateGuide {
+        placeholders: PLACEHOLDERS
+            .iter()
+            .map(|&(p, m)| Placeholder { text: p.into(), meaning: m.into(), example: made(p) })
+            .collect(),
+        formats: FORMATS.iter().map(|&f| sample(f, f)).collect(),
+        tokens: TOKENS
+            .iter()
+            .map(|&(m, list)| TokenGroup {
+                meaning: m.into(),
+                tokens: list.iter().map(|&t| sample(t, &format!("{{{t}}}"))).collect(),
+            })
+            .collect(),
+    }
+}
 
 const MONTHS: [&str; 12] = [
     "January",
@@ -381,6 +439,37 @@ mod tests {
         assert_eq!(expand("{note} {} {x: 1} {unclosed", &c), "{note} {} {x: 1} {unclosed");
         assert_eq!(expand("`fn f() { 1 }`", &c), "`fn f() { 1 }`");
         assert_eq!(expand("{{YYYY}}", &c), "{2026}");
+    }
+
+    #[test]
+    fn guide_samples() {
+        let g = guide(&ctx());
+        let placeholders: Vec<Sample> = g
+            .placeholders
+            .iter()
+            .map(|p| Sample { text: p.text.clone(), example: p.example.clone() })
+            .collect();
+        let placeholders: Vec<&Sample> = placeholders.iter().collect();
+        let tokens: Vec<&Sample> = g.tokens.iter().flat_map(|t| &t.tokens).collect();
+        let made = |list: &[&Sample], text: &str| {
+            list.iter().find(|e| e.text == text).map(|e| e.example.clone())
+        };
+        let formats: Vec<&Sample> = g.formats.iter().collect();
+        assert_eq!(made(&placeholders, "{date}").as_deref(), Some("2026-11-26"));
+        assert_eq!(made(&placeholders, "{folder}").as_deref(), Some("Diary"));
+        assert_eq!(made(&placeholders, "{cursor}").as_deref(), Some(""));
+        assert_eq!(made(&formats, "{[Week] W, YYYY}").as_deref(), Some("Week 48, 2026"));
+        assert_eq!(made(&tokens, "Do").as_deref(), Some("26th"));
+        assert_eq!(made(&tokens, "a").as_deref(), Some("pm"));
+        // Every token `format_date` knows is listed, once.
+        let listed: std::collections::HashSet<_> = tokens.iter().map(|e| e.text.as_str()).collect();
+        assert_eq!((listed.len(), tokens.len()), (21, 21));
+        // Everything listed is understood: nothing is left as written.
+        for e in placeholders.iter().chain(&formats).chain(&tokens) {
+            assert!(!e.example.contains(['{', '}']), "{} isn't understood", e.text);
+            assert!(e.text == "{cursor}" || !e.example.is_empty(), "{} makes nothing", e.text);
+        }
+        assert_eq!(g.placeholders[0].meaning, "Today's date");
     }
 
     #[test]

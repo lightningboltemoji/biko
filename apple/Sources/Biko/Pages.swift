@@ -145,8 +145,6 @@ struct FolderPage: View {
                                     if settings?.own.sort == s { Label(s.label, systemImage: "checkmark") } else { Text(s.label) }
                                 }
                             }
-                            Divider()
-                            Button("Folder Settings…") { model.overlay = .folderSettings(folder) }
                         } label: {
                             Text("Sort  \((settings?.sort ?? .manual).short)")
                         }

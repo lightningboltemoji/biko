@@ -1,27 +1,98 @@
-// A folder's settings, or the workspace's (decisions/biko.md §2.4): how it
-// sorts what's in it, and what a new note in it starts as. Both apply to the
-// folders inside it too, unless they set their own; both live in the
-// workspace's index, so everyone in it shares them.
+// A folder's settings, or the workspace's (decisions/biko.md §2.4): what a
+// new note in it starts as. It applies to the folders inside it too, unless
+// they set their own, and lives in the workspace's index, so everyone in it
+// shares it. Its sort order is set from the Sort menu beside the columns and
+// on the folder's page, not here.
 
 import { useSetAtom } from "jotai";
 import { useMemo, useRef, useState } from "react";
-import type { NewNoteText, SortOrder, SpaceSummary, TreeItem } from "../core/types";
+import type {
+  NewNoteText,
+  Placeholder,
+  SpaceSummary,
+  TemplateGuide,
+  TreeItem,
+} from "../core/types";
 import { overlayAtom, toastAtom } from "../state/atoms";
 import { biko } from "../state/biko";
-import { previewTemplate } from "../wasm/pkg/biko_wasm";
-import { SORTS, sortLabel, useFolderSettings, utcOffset } from "./data";
-import { Button, Dialog } from "./primitives";
+import { previewTemplate, templateGuide } from "../wasm/pkg/biko_wasm";
+import { useFolderSettings, utcOffset } from "./data";
+import { Button, Dialog, Popover } from "./primitives";
 
 type TemplateMode = "inherit" | "blank" | "custom";
 
-/** Placeholders offered as buttons; Moment's date tokens work too. */
-const INSERTS: { text: string; hint: string }[] = [
-  { text: "{date}", hint: "2026-11-26" },
-  { text: "{time}", hint: "14:05" },
-  { text: "{weekday}", hint: "Thursday" },
-  { text: "{folder}", hint: "this folder's name" },
-  { text: "{cursor}", hint: "where the caret starts" },
-];
+/**
+ * The placeholders and date tokens, each with what it makes now. They come
+ * from biko-core, which fills templates in, so the Mac's dialog says the same.
+ */
+function guideNow(folder: string, workspace: string): TemplateGuide | null {
+  try {
+    return templateGuide(folder, workspace, Date.now(), utcOffset()) as TemplateGuide;
+  } catch {
+    return null;
+  }
+}
+
+/** A placeholder button's tooltip: what it stands for, and what it makes now. */
+const hint = (e: Placeholder) => (e.example ? `${e.meaning}: ${e.example}` : e.meaning);
+
+/** Every date token, with what it makes now: what "See all" opens, as on the Mac. */
+function DateTokens({
+  at,
+  onClose,
+  folder,
+  workspace,
+}: {
+  at: { x: number; y: number; above: boolean };
+  onClose: () => void;
+  folder: string;
+  workspace: string;
+}) {
+  const guide = useMemo(() => guideNow(folder, workspace), [folder, workspace]);
+  if (!guide) return null;
+  return (
+    <Popover at={at} above={at.above} onClose={onClose} width={420} label="Date tokens">
+      <div className="max-h-[min(560px,72vh)] overflow-y-auto px-4 pt-3 pb-3.5">
+        <div className="c-label">Date tokens</div>
+        <p className="mt-1.5 mb-0 text-[12px] leading-[1.55] text-muted">
+          In braces, alone or together. Text in [brackets] stays as written.
+        </p>
+        <table className="c-tokens mt-2">
+          <tbody>
+            {guide.formats.map((e) => (
+              <tr key={e.text}>
+                <td>{e.text}</td>
+                <td>{e.example}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <table className="c-tokens c-tokens-grouped mt-3">
+          <thead className="sr-only">
+            <tr>
+              <th>Stands for</th>
+              <th>Tokens, and what each makes now</th>
+            </tr>
+          </thead>
+          <tbody>
+            {guide.tokens.map((g) => (
+              <tr key={g.meaning}>
+                <td>{g.meaning}</td>
+                <td>
+                  {g.tokens.map((t) => (
+                    <span key={t.text} className="c-token">
+                      <span className="text-ink">{t.text}</span> {t.example}
+                    </span>
+                  ))}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Popover>
+  );
+}
 
 function Choice({
   name,
@@ -79,9 +150,6 @@ export function FolderSettingsDialog({
         : space.name;
 
   const own = fs?.own;
-  const [sort, setSort] = useState<SortOrder | null>(
-    own?.sort ?? (folder ? null : (fs?.sort ?? "manual")),
-  );
   const [mode, setMode] = useState<TemplateMode>(
     own?.template
       ? own.template.title.trim() || own.template.body.trim()
@@ -96,6 +164,12 @@ export function FolderSettingsDialog({
   const [body, setBody] = useState(own?.template?.body ?? inheritedTemplate?.body ?? "");
   const lastField = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const titleRef = useRef<HTMLInputElement>(null);
+  const templateEnd = useRef<HTMLDivElement>(null);
+  const [tokensAt, setTokensAt] = useState<{ x: number; y: number; above: boolean } | null>(null);
+  const placeholders = useMemo(
+    () => (mode === "custom" ? (guideNow(name, space.name)?.placeholders ?? []) : []),
+    [mode, name, space.name],
+  );
 
   const preview = useMemo<NewNoteText | null>(() => {
     if (mode !== "custom") return null;
@@ -123,10 +197,6 @@ export function FolderSettingsDialog({
   const save = () => {
     try {
       biko().call((e) => {
-        // A folder's "as above" is no setting of its own; the workspace's
-        // default is manual.
-        const before = own?.sort ?? (folder ? null : "manual");
-        if (sort !== before) e.setFolderSort(space.id, folder ?? undefined, sort ?? undefined);
         // The workspace's blank note is its default: nothing set.
         const template =
           mode === "custom"
@@ -146,7 +216,6 @@ export function FolderSettingsDialog({
     }
   };
 
-  const aboveSort = above ? sortLabel(above.sort) : "Manual";
   const aboveTemplate = inheritedTemplate
     ? `its template${above?.template_source === "own" ? "" : `, from ${above?.template_from ? (items.find((i) => i.id === above.template_from)?.title ?? "above") : space.name}`}`
     : "a blank note";
@@ -164,36 +233,6 @@ export function FolderSettingsDialog({
           save();
         }}
       >
-        <fieldset className="min-w-0 border-0 p-0">
-          <legend className="c-label mb-2">Sort</legend>
-          <div className="c-choice-list">
-            {folder && (
-              <Choice
-                name="sort"
-                checked={sort === null}
-                onChange={() => setSort(null)}
-                disabled={!canWrite}
-              >
-                <span className="flex items-baseline justify-between gap-3">
-                  <span className="truncate">As {aboveName}</span>
-                  <span className="flex-none font-mono text-[10.5px] text-muted">{aboveSort}</span>
-                </span>
-              </Choice>
-            )}
-            {SORTS.map((s) => (
-              <Choice
-                key={s.id}
-                name="sort"
-                checked={sort === s.id}
-                onChange={() => setSort(s.id)}
-                disabled={!canWrite}
-              >
-                {s.label}
-              </Choice>
-            ))}
-          </div>
-        </fieldset>
-
         <fieldset className="min-w-0 border-0 p-0">
           <legend className="c-label mb-2">New notes start as</legend>
           <div className="grid grid-cols-3 gap-1.5">
@@ -223,7 +262,12 @@ export function FolderSettingsDialog({
               checked={mode === "custom"}
               onChange={() => {
                 setMode("custom");
-                requestAnimationFrame(() => titleRef.current?.focus());
+                // Its fields, the placeholders and the preview in view, as the
+                // Mac's does; the title stays in view too, as it's focused.
+                requestAnimationFrame(() => {
+                  templateEnd.current?.scrollIntoView({ block: "nearest" });
+                  titleRef.current?.focus();
+                });
               }}
               disabled={!canWrite}
             >
@@ -272,23 +316,43 @@ export function FolderSettingsDialog({
                   disabled={!canWrite}
                 />
               </div>
-              <div className="flex flex-wrap gap-1">
-                {INSERTS.map((x) => (
+              <div className="flex flex-wrap items-center gap-1">
+                {placeholders.map((x) => (
                   <button
                     key={x.text}
                     type="button"
                     className="c-chip font-mono !text-[11px]"
-                    title={x.hint}
+                    title={hint(x)}
                     disabled={!canWrite}
                     onClick={() => insert(x.text)}
                   >
                     {x.text}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  className="c-textlink ml-1.5 text-[12px]"
+                  aria-haspopup="dialog"
+                  aria-expanded={tokensAt !== null}
+                  onClick={(e) => {
+                    // From the row's start; above it in the window's lower half.
+                    const r = e.currentTarget.getBoundingClientRect();
+                    const x = e.currentTarget.parentElement?.getBoundingClientRect().left ?? r.left;
+                    const above = r.top > window.innerHeight / 2;
+                    setTokensAt({ x, y: above ? r.top - 6 : r.bottom + 6, above });
+                  }}
+                >
+                  See all
+                </button>
               </div>
-              <p className="m-0 text-[12px] leading-[1.55] text-muted">
-                Takes Moment date tokens, e.g. <span className="font-mono">{"{YYYY-MM-DD}"}</span>
-              </p>
+              {tokensAt && (
+                <DateTokens
+                  at={tokensAt}
+                  onClose={() => setTokensAt(null)}
+                  folder={name}
+                  workspace={space.name}
+                />
+              )}
               {preview && (
                 <div>
                   <div className="c-label mb-1.5">Preview</div>
@@ -299,6 +363,8 @@ export function FolderSettingsDialog({
                   </pre>
                 </div>
               )}
+              {/* Clear of the sticky Save row when scrolled to. */}
+              <div ref={templateEnd} aria-hidden="true" style={{ scrollMarginBottom: 72 }} />
             </div>
           )}
         </fieldset>

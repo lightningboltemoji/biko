@@ -419,7 +419,7 @@ Images and files are ordinary markdown links to `attachment:<id>`, such as `![Sk
 - **Rule:** if the first non-blank line of the body is a level-1 heading (`# Groceries`), its text (inline markdown stripped) is the title. Otherwise the node's `name` is. If both are empty, the title is "Untitled".
 - **Cache:** whenever a client edits a note and its derived heading changes, it updates `heading` in the index, so the sidebar loads without opening every note. Any client that opens a note fixes a stale cache.
 - **Rename:** renaming from the sidebar edits the heading line in the body when there is one, and sets `name` when there isn't. The title has one source of truth.
-- **Heading removed:** when a note loses its leading heading, the client copies the last heading into `name`, so the title doesn't jump back to something old.
+- **Heading removed:** when a note loses its leading heading, the client copies the last heading into `name`, so the title doesn't jump back to something old. Emptying the heading (leaving `# `) clears `name` instead: the note is Untitled again.
 - **New notes** start with an empty title line and the name "Untitled", or as their folder's template fills them in.
 - **Export** uses the title as the filename (sanitized, de-duplicated within a folder).
 
@@ -843,7 +843,6 @@ Everything else named in this plan is MIT, or dual MIT/Apache-2.0. TLS lives in 
 | 2026-11-20 | Web stack: React, Vite, TypeScript, Tailwind, Jotai, Wouter.                                  |
 | 2026-11-20 | Dependencies must be permissively licensed.                                                   |
 | 2026-11-20 | Signup requires a server-issued invite code unless `--open-signup` is set.                    |
-| 2026-11-20 | The product is called Memo.                                                                   |
 | 2026-11-21 | Loro, not Yrs: smaller updates, working history checkout, one library for text, tree and lists ([decisions/crdt.md](decisions/crdt.md)). |
 | 2026-11-21 | Argon2id m = 128 MiB, t = 3, p = 1 for login: about 0.85 s at a 4× CPU slowdown ([decisions/login-cost.md](decisions/login-cost.md)). |
 | 2026-11-21 | opaque-ke 4.0 (its current release) instead of 3.x. The other crypto crates are pinned to the generation opaque-ke and Loro use, so WASM carries one copy of each. |
@@ -868,7 +867,7 @@ Everything else named in this plan is MIT, or dual MIT/Apache-2.0. TLS lives in 
 | 2026-11-21 | Folio interface (§13): one white sheet with the tree and the note's controls in its margins, a contents page in place of quick open and search, no accent colour, Newsreader and Bodoni Moda bundled on both platforms (OFL-1.1, allowed for fonts). The markdown view keeps the note's fonts and shows its markers. |
 | 2026-11-21 | Folio made to work the way it's used (§13.2, §13.7): web shortcuts that browsers let through (⌥ added where the browser keeps the chord); Hide margins the same at every width; folder carets and folders that stay open; drag with a level-true drop line, spring-loaded folders, a drop on Trash and Undo for moves; a new note opens on its title line and is discarded if left empty; revealed markers never move their text (§12.3); find in a note set as a ruled line; ⌘S sends now. |
 | 2026-11-21 | Folio's tree made usable without knowing where to right-click: one menu per item, opened from a faint ⋯ on the pointed-at row as well as a right click and the menu key; a + on folders and a "New note" line in empty ones; folders named in place; Move to…; trash moves to the next note with Undo; Hide margins (⌘\) hides both margins until one is pointed at (§13.2). |
-| 2026-11-25 | Renamed bikō (`biko` in identifiers), as a clean break: every crate, binary, bundle, store, environment variable and domain-separation label (`biko/v1/…`) renamed, and `spec/vectors/` regenerated ([decisions/biko.md](decisions/biko.md)). |
+| 2026-11-25 | The product is called bikō, `biko` in identifiers ([decisions/biko.md](decisions/biko.md) §1). |
 | 2026-11-25 | Console replaces Folio (§13, [decisions/biko.md](decisions/biko.md)): dark, Inter and IBM Plex Mono, one amber accent; tabs (per device) and synced pins in place of the tree; Go to and the Start page in place of the contents page; a status bar for the path, sync and every confirmation; folder tabs, Browse, the Move palette; raw view in mono and split view; Focus; following; history with named versions and a timeline. biko-core gained what it needed (§7.2–7.3), and the server nothing. |
 | 2026-11-25 | The workspace stays the unit of sharing for now. Sharing a single folder or note (its own key, shown inside the tree) and view links are planned separately ([decisions/biko.md](decisions/biko.md) §4). |
 | 2026-11-25 | Link is ⇧⌘K on both platforms, since ⌘K is Go to. |

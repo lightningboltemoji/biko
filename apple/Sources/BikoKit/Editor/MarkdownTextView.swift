@@ -167,11 +167,15 @@ final class BlockFragment: NSTextLayoutFragment {
 /// Collaborators' cursors, each with its name on a flag above it, and in the
 /// raw view the line numbers and, with authors on, a strip in the colour of
 /// whoever last wrote each line. It sits over the text and takes no clicks.
+/// Redrawn on every restyle, so it also says what an empty title line is for.
 final class PeersOverlay: NSView {
     weak var textView: MarkdownTextView?
     var peers: [PresenceInfo] = [] { didSet { needsDisplay = true } }
-    /// The raw view numbers its lines.
-    var numbered = false { didSet { needsDisplay = true } }
+    /// "Untitled" on an empty title line, as on the web; off for split view's
+    /// raw pane, which mirrors the note.
+    var titleHint = true { didSet { needsDisplay = true } }
+    /// The editor's view: the raw one numbers its lines, and the title hint is in its type.
+    var mode = ViewMode.rendered { didSet { needsDisplay = true } }
     /// Per line, the colour of whoever last wrote it (authors on).
     var authors: [NSColor?] = [] { didSet { needsDisplay = true } }
     /// Your own colour, for presence that's yours on another device.
@@ -211,9 +215,36 @@ final class PeersOverlay: NSView {
         }
     }
 
+    /// An empty title line ("# ", as New note makes it): "Untitled", faint,
+    /// where the title's first letter will go, in the title's own type.
+    private func drawTitleHint(_ tv: MarkdownTextView, _ tlm: NSTextLayoutManager, _ tcm: NSTextContentManager) {
+        guard titleHint, let storage = tv.textStorage else { return }
+        let text = storage.string as NSString
+        var end = NSMaxRange(text.lineRange(for: NSRange(location: 0, length: 0)))
+        if end > 0, text.character(at: end - 1) == 10 { end -= 1 }
+        guard end >= 2, text.substring(to: end).range(of: #"^#[ \t]+$"#, options: .regularExpression) != nil,
+              let loc = tcm.location(tcm.documentRange.location, offsetBy: end),
+              let range = NSTextRange(location: loc, end: loc) else { return }
+        tlm.ensureLayout(for: range)
+        var caret: CGRect?
+        tlm.enumerateTextSegments(in: range, type: .standard, options: [.rangeNotRequired]) { _, rect, _, _ in
+            caret = rect
+            return false
+        }
+        guard let rect = caret else { return }
+        // The title's own type: the line's characters are all markers, maybe hidden.
+        let (font, kern, line) = Styler.headingType(1, mode)
+        let hint = NSAttributedString(string: "Untitled", attributes: [
+            .font: font, .kern: kern, .foregroundColor: Console.faint,
+        ])
+        let origin = tv.textContainerOrigin
+        hint.draw(at: CGPoint(x: origin.x + rect.minX, y: origin.y + rect.minY + centredBaseline(font, line: line) - font.ascender))
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         guard let tv = textView, let tlm = tv.textLayoutManager, let tcm = tlm.textContentManager else { return }
-        if numbered { drawGutter(tv, tlm, dirtyRect) }
+        if mode == .raw { drawGutter(tv, tlm, dirtyRect) }
+        drawTitleHint(tv, tlm, tcm)
         let origin = tv.textContainerOrigin
         let len = (tv.string as NSString).length
         for p in peers {

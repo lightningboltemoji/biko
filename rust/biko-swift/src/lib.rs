@@ -260,10 +260,18 @@ pub fn preview_template(
     json(&biko_core::engine::preview_template(&t, &folder, &workspace, clock))
 }
 
-/// The date tokens templates understand, as JSON: `[[token, example]]`.
+/// What a template editor explains, each with what it makes now, as JSON:
+/// `{placeholders: [{text, meaning, example}], formats: [{text, example}],
+/// tokens: [{meaning, tokens: [{text, example}]}]}`.
 #[uniffi::export]
-pub fn template_tokens() -> String {
-    json(&biko_core::engine::template_tokens())
+pub fn template_guide(
+    folder: String,
+    workspace: String,
+    now_ms: i64,
+    offset_minutes: i32,
+) -> String {
+    let clock = Clock { now: now_ms, offset_minutes };
+    json(&biko_core::engine::template_guide(&folder, &workspace, clock))
 }
 
 #[uniffi::export]

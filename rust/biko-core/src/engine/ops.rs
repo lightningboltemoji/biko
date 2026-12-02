@@ -454,7 +454,9 @@ impl Account {
     }
 
     /// Keeps the index's cached heading in step with a note's text. When a
-    /// local edit removes the heading, its last value becomes the name.
+    /// local edit removes the heading line, its last value becomes the name;
+    /// when it only empties it (`# `, as New note makes the title line), the
+    /// name goes too, and the note is Untitled, as its editor says.
     pub(crate) fn sync_heading(
         &mut self,
         io: &mut Io,
@@ -465,7 +467,9 @@ impl Account {
     ) {
         let Some(sp) = self.spaces.get_mut(&space) else { return };
         let Some(n) = sp.note_doc(&note) else { return };
-        let heading = leading_heading(&n.head(4096)).map(|h| h.title).filter(|h| !h.is_empty());
+        let lead = leading_heading(&n.head(4096));
+        let line_kept = lead.is_some();
+        let heading = lead.map(|h| h.title).filter(|h| !h.is_empty());
         let Some(ix) = sp.index() else { return };
         let Some(node) = ix.find_note(&note) else { return };
         let Some(data) = ix.data(node) else { return };
@@ -476,7 +480,7 @@ impl Account {
             && heading.is_none()
             && let Some(old) = &data.heading
         {
-            let _ = ix.set_node_name(node, old, now);
+            let _ = ix.set_node_name(node, if line_kept { "" } else { old }, now);
         }
         if ix.set_heading(node, heading.as_deref()).unwrap_or(false) {
             let _ = ix.touch(node, now);

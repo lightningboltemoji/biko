@@ -1,28 +1,24 @@
-# bikō: the rename and the Console interface
+# bikō: the name and the Console interface
 
-**Decision (2026-11-25): Memo becomes bikō, and the Folio interface is replaced by Console.** The design is the "Console" page of the design canvas *Markdown Notes — Design Explorations* (direction C on its Explorations page, worked out in 14 artboards). This record says what that means for every part of the repository, what the design needs that didn't exist, and in what order it's built.
-
-This is a clean break. Nothing is deployed, so no format, label, key, database or bundle keeps its old name for compatibility, and no migration code is written.
+**Decision (2026-11-25): the product is called bikō, and the Folio interface is replaced by Console.** The design is the "Console" page of the design canvas *Markdown Notes — Design Explorations* (direction C on its Explorations page, worked out in 14 artboards). This record says what that means for every part of the repository, what the design needs that didn't exist, and in what order it's built.
 
 ## 1. The name
 
 - **Shown to people:** bikō, always lower case, with the macron: window titles, the wordmark, menus, prompts, docs prose.
 - **Identifiers**, wherever a macron can't or shouldn't go: `biko` (crates, binaries, paths, URLs, env vars, storage keys), `Biko` where a type or product name is capitalised (Swift targets, the bundle name).
 
-| Was | Now |
+| What | Name |
 | --- | --- |
-| `memo-core`, `memo-server`, `memo-wasm`, `memo-swift` (crates and folders) | `biko-core`, `biko-server`, `biko-wasm`, `biko-swift` |
-| `memo-server` binary, `memo-server:latest` image, `memo-server.tar` | `biko-server`, `biko:latest`, `biko.tar` |
-| `memo/v1/…`, all 18 domain-separation labels | `biko/v1/…`; `spec/vectors/` regenerated |
-| `Memo`, `MemoKit`, `MemoCore`, `MemoShare`, `MemoCore.xcframework`, `memo_swift` | `Biko`, `BikoKit`, `BikoCore`, `BikoShare`, `BikoCore.xcframework`, `biko_swift` |
-| Bundle ID `app.memo.Memo`, URL scheme `memo:` | `app.biko.Biko`, `biko:` |
-| Keychain services "Memo session", "Memo Secret Key" | "bikō session", "bikō Secret Key" |
-| Signing certificate "Memo" | "Biko" (create it in the login keychain; until then builds are signed ad hoc) |
-| IndexedDB `memo`, `localStorage` keys `memo.*` | `biko`, `biko.*` |
-| `MEMO_*` environment variables | `BIKO_*` |
-| npm package `memo-web`, Pages project `memo` | `biko-web`, `biko` |
-
-Left for the owner, since they act outside this checkout: renaming the GitHub repository and the local folder, creating the "Biko" signing certificate, and the Cloudflare Pages project and its domains.
+| Crates and folders | `biko-core`, `biko-server`, `biko-wasm`, `biko-swift` |
+| Server binary, image, saved image | `biko-server`, `biko:latest`, `biko.tar` |
+| Domain-separation labels (all 18) | `biko/v1/…` |
+| Swift products and modules | `Biko`, `BikoKit`, `BikoCore`, `BikoShare`, `BikoCore.xcframework`, `biko_swift` |
+| Bundle ID, URL scheme | `zip.tanner.biko`, `biko:` |
+| Keychain services | "bikō session", "bikō Secret Key" |
+| Signing certificate | "Biko" (create it in the login keychain; until then builds are signed ad hoc) |
+| IndexedDB, `localStorage` keys | `biko`, `biko.*` |
+| Environment variables | `BIKO_*` |
+| npm package, Pages project | `biko-web`, `biko` |
 
 ## 2. The interface: Console
 
@@ -79,8 +75,9 @@ Dense and keyboard-first, in the account's theme. One window: a tab strip on top
 
 - **Go to (⌘K)** finds or creates anything: notes by title, folders, headings in the open note and across notes, text matches, commands, workspaces. It always ends with "Create note “…”" in the current folder. ↵ opens in this tab, ⌘↵ in a new one.
 - **Home (⌘T):** Go to as a page: the field, then RECENT as a quiet strip of cards (who changed it, when, live dots) with the pins beside the label, then BROWSE filling the rest: the columns below, with New note and New folder in the folder they're on, and Trash. New note and New folder there are only those buttons. Go to's commands include Home.
-- **Browse:** a folder in the path opens the workspace two levels at a time, never more, so names have room: a folder on the left, the one picked in it on the right, at a fixed size (740 × 440 on the Mac). The path above goes back up, as does ←, to the workspace itself with nothing picked; a folder on the right goes one level down. ↑↓ move, ↵ open, ⌘↵ new tab, ⌘P pin, ⌘⌫ trash the row picked (not the page). The columns have no heads: the path ends with the folder they're on and, right-aligned beside it, that folder's count and its one Sort menu (which ends with its settings), and in Browse, New note and New folder in it. Dropping onto a folder moves into it; dropping between rows arranges a folder sorted by hand (folders among folders, notes among notes).
-- **Folder settings** (a folder's ⋯, its Sort menu, a row's menu; the workspace's from the switcher): the sort order (as the folder above, manual, name A–Z or Z–A, newest or oldest first, recently changed), and what a new note starts as (as the folder above, a blank note, or a template: a title and a body with placeholders, `{YYYY}-{MM}-{DD}`, `{cursor}` and so on, previewed as typed). Both are shared with the workspace and inherited by the folders inside. Every row has one menu: Open, Open in new tab | Pin, Rename…, Duplicate ⌘D, Move to… ⌘⇧M | Share…, Copy link ⌘⇧C, History ⌘Y | Move to Trash ⌘⌫.
+- **Browse:** a folder in the path opens the workspace two levels at a time, never more, so names have room: a folder on the left, the one picked in it on the right, at a fixed size (740 × 440 on the Mac). The path above goes back up, as does ←, to the workspace itself with nothing picked; a folder on the right goes one level down. ↑↓ move, ↵ open, ⌘↵ new tab, ⌘P pin, ⌘⌫ trash the row picked (not the page). The columns have no heads: the path ends with the folder they're on and, right-aligned beside it, that folder's count, its Sort menu (the sort orders and nothing else) and Settings, and in Browse, New note and New folder in it. Dropping onto a folder moves into it; dropping between rows arranges a folder sorted by hand (folders among folders, notes among notes).
+- **Sort** (the menu beside the columns and on a folder's tab): as the folder above, manual, name A–Z or Z–A, newest or oldest first, recently changed. It's set there and nowhere else.
+- **Folder settings** (Settings beside the columns' Sort, a folder's ⋯, a row's menu; the workspace's from the switcher): what a new note starts as (as the folder above, a blank note, or a template: a title and a body with placeholders, `{YYYY}-{MM}-{DD}`, `{cursor}` and so on, previewed as typed; "See all" lists every date token with what it makes now, from biko-core, so both apps explain the same). The sort order and the template are both shared with the workspace and inherited by the folders inside. Every row has one menu: Open, Open in new tab | Pin, Rename…, Duplicate ⌘D, Move to… ⌘⇧M | Share…, Copy link ⌘⇧C, History ⌘Y | Move to Trash ⌘⌫.
 - **Folder tab:** the path, the folder's name with its pin, "6 notes · shared with …", New note ⌘N, New folder, Share, ⋯ (Rename, Pin or Unpin, Move, Folder settings, Delete folder). A filter (/) and Sort, which is the folder's own setting. A table of subfolders then notes: name with unread dot and a one-line preview, last change (colour dot, who · when), words, live dots. Checkboxes and ⇧-click select; a floating bar offers Move ⌘⇧M, Pin, Duplicate, Delete.
 - **Move (⌘⇧M):** a palette of recent destinations, then every folder, then New folder. Dragging a tab onto a path segment or a pinned folder moves its note.
 - **Trash** is a tab like a folder's: what's in it, who trashed it and when, Restore and Delete now; empty after 30 days, as before.

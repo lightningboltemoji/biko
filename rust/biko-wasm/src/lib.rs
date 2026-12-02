@@ -113,10 +113,13 @@ pub fn preview_template(
     to_js(&biko_core::engine::preview_template(&t, folder, workspace, clock))
 }
 
-/// The date tokens templates understand, with an example of each: `[token, example][]`.
-#[wasm_bindgen(js_name = templateTokens)]
-pub fn template_tokens() -> JsValue {
-    to_js(&biko_core::engine::template_tokens())
+/// What a template editor explains, each with what it makes now:
+/// `{placeholders: {text, meaning, example}[], formats: {text, example}[],
+/// tokens: {meaning, tokens: {text, example}[]}[]}`.
+#[wasm_bindgen(js_name = templateGuide)]
+pub fn template_guide(folder: &str, workspace: &str, now: f64, offset: i32) -> JsValue {
+    let clock = Clock { now: now as i64, offset_minutes: offset };
+    to_js(&biko_core::engine::template_guide(folder, workspace, clock))
 }
 
 #[wasm_bindgen]

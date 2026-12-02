@@ -71,6 +71,8 @@ struct TabStrip: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var host: BikoHost
     @EnvironmentObject var tabs: TabsModel
+    /// The traffic lights are centred on it too (`TrafficLights`).
+    static let height: CGFloat = 42
 
     var body: some View {
         let space = model.space ?? ""
@@ -106,7 +108,7 @@ struct TabStrip: View {
         }
         .padding(.leading, 6)
         .padding(.trailing, 10)
-        .frame(height: 42)
+        .frame(height: Self.height)
         .background(WindowDragArea())
         .hairline(.bottom)
     }
@@ -115,6 +117,9 @@ struct TabStrip: View {
 struct WorkspaceMenu: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var host: BikoHost
+    @State private var hover = false
+    /// Its menu is open: the whole switcher stays lit, as on the web.
+    @State private var open = false
 
     var body: some View {
         let space = model.currentSpace
@@ -153,7 +158,7 @@ struct WorkspaceMenu: View {
         } label: {
             // A menu's label keeps only one image and one text, so the tile,
             // the name and the chevron go in as one picture of them.
-            if let image = Self.label(space?.name ?? "") {
+            if let image = Self.label(space?.name ?? "", lit: hover || open) {
                 Image(nsImage: image)
             } else {
                 Text(space?.name ?? "")
@@ -162,6 +167,15 @@ struct WorkspaceMenu: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
+        // One box round the tile, the name and the chevron, as on the web.
+        .background(hover || open ? Color.press : .clear, in: RoundedRectangle(cornerRadius: 6))
+        .onHover { hover = $0 }
+        .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { _ in
+            if hover { open = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSMenu.didEndTrackingNotification)) { _ in
+            open = false
+        }
         // A pointer control (⌃1–⌃9 and the menu bar switch by keyboard): it
         // mustn't hold the keyboard, or Go to's field can't take it.
         .focusable(false)
@@ -172,18 +186,22 @@ struct WorkspaceMenu: View {
 }
 
 extension WorkspaceMenu {
-    /// The switcher's face: the workspace's initial in a tile, its name and a chevron.
-    @MainActor static func label(_ name: String) -> NSImage? {
+    /// The switcher's face: the workspace's initial in a tile, its name and a
+    /// chevron, padded to the box that lights behind it (30 high, as on the web).
+    @MainActor static func label(_ name: String, lit: Bool) -> NSImage? {
         let face = HStack(spacing: 8) {
             Text(String((name.isEmpty ? "W" : name).prefix(1)).uppercased())
                 .font(.sans(11, weight: 700)).foregroundStyle(Color.ink)
                 .frame(width: 20, height: 20)
                 .background(Color.rule, in: RoundedRectangle(cornerRadius: 5))
             Text(name).font(.sans(12.5, weight: 600)).foregroundStyle(Color.ink).lineLimit(1)
-            Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).foregroundStyle(Color.muted)
+            Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).foregroundStyle(lit ? Color.ink : Color.muted)
         }
         .frame(maxWidth: 220)
         .fixedSize()
+        .padding(.leading, 5)
+        .padding(.trailing, 8)
+        .frame(height: 30)
         let r = ImageRenderer(content: face.environment(\.colorScheme, Console.dark ? .dark : .light))
         r.scale = NSScreen.main?.backingScaleFactor ?? 2
         return r.nsImage

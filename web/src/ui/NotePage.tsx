@@ -177,9 +177,11 @@ function StartHints({ act, parent }: { act: Actions; parent: string | null }) {
   const use = (body: string) => {
     const v = editorView.current;
     if (!v) return;
+    // After the title's blank line, or at the end without one.
+    const gap = body.indexOf("\n\n");
     v.dispatch({
       changes: { from: 0, to: v.state.doc.length, insert: body },
-      selection: { anchor: Math.min(body.length, body.indexOf("\n\n") + 2 || body.length) },
+      selection: { anchor: gap < 0 ? body.length : gap + 2 },
       userEvent: "input",
     });
     v.focus();

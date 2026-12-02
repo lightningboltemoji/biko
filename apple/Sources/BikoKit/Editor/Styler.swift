@@ -135,6 +135,27 @@ public enum Styler {
         sel.contains { $0.location <= b && $0.location + $0.length >= a }
     }
 
+    /// A heading's opening #s take the spaces after them to the line's end,
+    /// as the web's do. The parser leaves them off an empty heading ("# ", as
+    /// New note makes the title), where they'd sit in the column and the
+    /// title would jump left once typing starts.
+    static func hangingLead(_ s: Span, in text: NSString) -> Span {
+        guard let i = s.marks.firstIndex(where: { $0.count == 2 && $0[0] == s.from }) else { return s }
+        var end = s.marks[i][1]
+        while end < text.length, [9, 32].contains(text.character(at: end)) { end += 1 }
+        var out = s
+        out.marks[i][1] = end
+        out.to = max(s.to, end)
+        return out
+    }
+
+    /// A heading's font, tracking and fixed line in a view.
+    static func headingType(_ level: Int, _ mode: ViewMode, fonts: Fonts = Fonts()) -> (font: NSFont, kern: CGFloat, line: CGFloat) {
+        if mode == .raw { return (fonts.monospace(Console.rawSize, weight: 600), 0, Console.rawLine) }
+        let size = Console.headingSizes[level]
+        return (fonts.text(size, weight: Console.headingWeights[level]), Console.headingTracking[level] * size, Console.headingLines[level])
+    }
+
     /// Everything the text storage needs, for the whole note.
     public static func style(text: NSString, spans: [Span], selection: [NSRange], mode: ViewMode, fonts: Fonts = Fonts()) -> Styled {
         var out = Styled()
@@ -173,14 +194,13 @@ public enum Styler {
         func headingStyle(_ s: Span, showMarks: Bool) {
             let level = min(max(s.level ?? 1, 1), 6)
             let size = Console.headingSizes[level]
-            let font = fonts.text(size, weight: Console.headingWeights[level])
-            let line = Console.headingLines[level]
+            let (font, kern, line) = Styler.headingType(level, .rendered, fonts: fonts)
             let p = paragraph(line: line, font: font, before: Console.headingBefore[level], after: level == 1 ? 6 : 2)
             let lead = s.marks.first { $0.count == 2 && $0[0] == s.from }
             if showMarks, let m = lead {
                 let mark = NSAttributedString(string: text.substring(with: r(m[0], m[1])), attributes: [
                     .font: fonts.text(size, weight: 500),
-                    .kern: Console.headingTracking[level] * size,
+                    .kern: kern,
                 ])
                 p.firstLineHeadIndent = max(0, Console.hang - mark.size().width)
             }
@@ -188,7 +208,7 @@ public enum Styler {
             let end = max(s.to, NSMaxRange(text.lineRange(for: NSRange(location: min(s.from, max(0, text.length - 1)), length: 0))))
             add(s.from, min(end, text.length), [
                 .font: font,
-                .kern: Console.headingTracking[level] * size,
+                .kern: kern,
                 .paragraphStyle: p,
                 .baselineOffset: baseline(font, line: line),
                 .foregroundColor: level >= 4 ? Console.ink2 : Palette.head,
@@ -287,10 +307,11 @@ public enum Styler {
         for s in spans {
             switch s.kind {
             case "heading":
+                let h = hangingLead(s, in: text)
                 // Shown while the caret is anywhere on the heading, not only on its #s.
-                let shown = touches(selection, s.from, s.to)
-                headingStyle(s, showMarks: shown)
-                if !shown { markers(s) }
+                let shown = touches(selection, h.from, h.to)
+                headingStyle(h, showMarks: shown)
+                if !shown { markers(h) }
             case "strong":
                 strong(s)
                 markers(s)

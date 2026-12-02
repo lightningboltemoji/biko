@@ -276,8 +276,6 @@ export function FolderPage({
                     disabled: !act.canWrite,
                     onSelect: () => act.setSort(folder, s.id),
                   })),
-                  "separator",
-                  { label: "Folder settings…", onSelect: () => act.folderSettings(folder) },
                 ])
               }
             >

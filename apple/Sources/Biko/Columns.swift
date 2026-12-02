@@ -2,11 +2,11 @@
 // the left and the one picked in it on the right, like Finder's columns but
 // never more than two, so names have room. ← and the path go back up; a
 // folder on the right goes one level down. The path ends with the folder it's
-// on, and beside it, that folder's count and sort (and in Browse, New note
-// and New folder in it). Each column takes drops: onto a folder to move into
-// it, between rows to arrange a folder sorted by hand. Browse (from the path
-// in the status bar) and Home both show it. The web's
-// Columns.tsx is the same design.
+// on, and beside it, that folder's count, sort and settings (and in Browse,
+// New note and New folder in it). Each column takes drops: onto a folder to
+// move into it, between rows to arrange a folder sorted by hand. Browse (from
+// the path in the status bar) and Home both show it. The web's Columns.tsx is
+// the same design.
 
 import AppKit
 import BikoCore
@@ -200,8 +200,8 @@ struct Columns: View {
     }
 
     /// The folder the columns are on, after the path: how many things are in
-    /// it, its sort (whose menu ends with its settings), and, where nothing
-    /// else does, New note and New folder in it.
+    /// it, its sort, its settings, and, where nothing else does, New note and
+    /// New folder in it.
     private func here(_ folder: String?, items: [TreeItem]) -> some View {
         let settings = model.space.flatMap { host.folderSettings($0, folder) }
         let count = children(of: folder, in: items).count
@@ -209,6 +209,7 @@ struct Columns: View {
         return HStack(spacing: 6) {
             Text("\(count) \(count == 1 ? "item" : "items")").foregroundStyle(Color.faint).monospacedDigit()
             sortMenu(folder: folder, settings: settings)
+            settingsButton(folder: folder, title: title)
             if model.canWrite && makes {
                 IconButton(symbol: "doc.badge.plus", label: "New note in \(title)", size: 24) { model.newNote(in: folder) }
                 IconButton(symbol: "folder.badge.plus", label: "New folder in \(title)", size: 24) { model.newFolder(in: folder) }
@@ -272,8 +273,6 @@ struct Columns: View {
                     if (folder == nil ? sort : own) == s { Label(s.label, systemImage: "checkmark") } else { Text(s.label) }
                 }
             }
-            Divider()
-            Button(folder == nil ? "Workspace Settings…" : "Folder Settings…") { model.overlay = .folderSettings(folder) }
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: "arrow.up.arrow.down").font(.system(size: 9, weight: .semibold))
@@ -286,6 +285,23 @@ struct Columns: View {
         .disabled(!model.canWrite)
         .help("Sort: \(sort.short)")
         .accessibilityLabel("Sort: \(sort.short)")
+    }
+
+    /// Opens the folder's settings (the workspace's at the top), styled as the
+    /// Sort menu beside it.
+    private func settingsButton(folder: String?, title: String) -> some View {
+        let what = folder == nil ? "Workspace Settings" : "Folder Settings"
+        return Button { model.overlay = .folderSettings(folder) } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "gearshape").font(.system(size: 10, weight: .semibold))
+                if !compact { Text("Settings").font(.mono(11)) }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Color.muted)
+        .help(what)
+        .accessibilityLabel(folder == nil ? what : "\(title) Settings")
     }
 
     private func row(_ k: TreeItem, col: Int, folder: String?, list: [TreeItem], picked: String?, manual: Bool, items: [TreeItem]) -> some View {

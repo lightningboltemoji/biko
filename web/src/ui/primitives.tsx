@@ -124,25 +124,44 @@ function keepInside(x: number, y: number, w: number, h: number, above = false) {
   return { left, top };
 }
 
+/**
+ * The open dialogs and popovers, newest last. Esc closes only the newest, so a
+ * popover over a dialog closes without the dialog.
+ */
+const layers: object[] = [];
+
+/** Closes on Esc while it's the newest layer open. Esc goes no further. */
+function useEscape(onClose: () => void) {
+  const close = useRef(onClose);
+  useLayoutEffect(() => {
+    close.current = onClose;
+  });
+  useEffect(() => {
+    const me = {};
+    layers.push(me);
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || layers[layers.length - 1] !== me) return;
+      e.preventDefault();
+      e.stopPropagation();
+      close.current();
+    };
+    window.addEventListener("keydown", key, true);
+    return () => {
+      layers.splice(layers.indexOf(me), 1);
+      window.removeEventListener("keydown", key, true);
+    };
+  }, []);
+}
+
 /** Closes on a click outside `ref`, or Esc. Esc goes no further. */
 export function useDismiss(ref: React.RefObject<HTMLElement | null>, onClose: () => void) {
+  useEscape(onClose);
   useEffect(() => {
     const down = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) onClose();
     };
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-      }
-    };
     window.addEventListener("mousedown", down, true);
-    window.addEventListener("keydown", key, true);
-    return () => {
-      window.removeEventListener("mousedown", down, true);
-      window.removeEventListener("keydown", key, true);
-    };
+    return () => window.removeEventListener("mousedown", down, true);
   }, [ref, onClose]);
 }
 
@@ -461,17 +480,7 @@ export function Dialog({
   onClose: () => void;
   width?: number;
 }) {
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", key, true);
-    return () => window.removeEventListener("keydown", key, true);
-  }, [onClose]);
+  useEscape(onClose);
   return createPortal(
     <div
       className="fixed inset-0 z-40 flex items-start justify-center bg-[var(--scrim)] pt-[14vh]"

@@ -363,11 +363,13 @@ struct WindowHook: NSViewRepresentable {
         var moved: ((NSPoint, CGFloat) -> Void)?
         private var monitor: Any?
         private var themeObserver: NSObjectProtocol?
+        private var lights: TrafficLights?
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             guard let window else { return }
             paint(window)
+            if lights?.window !== window { lights = TrafficLights(window: window) }
             window.acceptsMouseMovedEvents = true
             window.isMovableByWindowBackground = false
             if themeObserver == nil {
@@ -405,5 +407,62 @@ struct WindowHook: NSViewRepresentable {
 
     func updateNSView(_ nsView: NSView, context: Context) {
         (nsView as? HookView)?.moved = moved
+    }
+}
+
+/// The traffic lights, centred on the tab strip rather than on AppKit's
+/// shorter title bar: the title bar's container grows to the strip's height
+/// and the buttons sit in its middle. AppKit puts them back whenever it lays
+/// the title bar out (a resize, full screen, a new appearance), so they move
+/// again whenever it does.
+@MainActor
+final class TrafficLights {
+    private(set) weak var window: NSWindow?
+    private var observers: [NSObjectProtocol] = []
+    private var placing = false
+
+    init(window: NSWindow) {
+        self.window = window
+        let center = NotificationCenter.default
+        // Synchronously (no queue), so a button AppKit moved back never draws there.
+        let watch = { [weak self] (name: Notification.Name, object: AnyObject?) in
+            self?.observers.append(center.addObserver(forName: name, object: object, queue: nil) { _ in
+                MainActor.assumeIsolated { self?.place() }
+            })
+        }
+        if let close = window.standardWindowButton(.closeButton) {
+            for view in [close, close.superview?.superview].compactMap({ $0 }) {
+                view.postsFrameChangedNotifications = true
+                watch(NSView.frameDidChangeNotification, view)
+            }
+        }
+        for name in [NSWindow.didResizeNotification, NSWindow.didEndLiveResizeNotification, NSWindow.didExitFullScreenNotification] {
+            watch(name, window)
+        }
+        place()
+    }
+
+    deinit {
+        for o in observers { NotificationCenter.default.removeObserver(o) }
+    }
+
+    private func place() {
+        // In full screen the lights belong to the menu bar's strip.
+        guard !placing, let window, !window.styleMask.contains(.fullScreen),
+              let container = window.standardWindowButton(.closeButton)?.superview?.superview else { return }
+        placing = true
+        defer { placing = false }
+        let height = TabStrip.height
+        if container.frame.height != height {
+            var f = container.frame
+            f.size.height = height
+            f.origin.y = window.frame.height - height
+            container.frame = f
+        }
+        for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            guard let b = window.standardWindowButton(kind) else { continue }
+            let y = ((height - b.frame.height) / 2).rounded()
+            if b.frame.origin.y != y { b.setFrameOrigin(NSPoint(x: b.frame.origin.x, y: y)) }
+        }
     }
 }

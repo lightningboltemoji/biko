@@ -279,6 +279,27 @@ export interface NewNoteText {
   cursor: number;
 }
 
+/** Something to type in a template, and what it makes right now. */
+export interface Sample {
+  text: string;
+  example: string;
+}
+
+/** A placeholder, as its button explains it; `{cursor}` makes nothing. */
+export interface Placeholder extends Sample {
+  meaning: string;
+}
+
+/** What a template editor explains, from biko-core so both apps say the same. */
+export interface TemplateGuide {
+  /** Offered as buttons. */
+  placeholders: Placeholder[];
+  /** Tokens together in one pair of braces. */
+  formats: Sample[];
+  /** Every date token, by what it stands for. */
+  tokens: { meaning: string; tokens: Sample[] }[];
+}
+
 export class OpError extends Error {
   constructor(
     public code: string,

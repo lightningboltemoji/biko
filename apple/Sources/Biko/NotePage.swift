@@ -6,6 +6,7 @@ import AppKit
 import BikoCore
 import BikoKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Where the note's text starts below the top of its area.
 private let topInset: CGFloat = 48
@@ -47,6 +48,11 @@ struct NotePage: View {
     private func content(space: SpaceSummary, canWrite: Bool) -> some View {
         // A new note, still as New note made it: blank, or its folder's template.
         let fresh = model.freshNotes[note] != nil && (editor.blank || editor.unchanged)
+        // The page's top; a new note's location row above the title (and split
+        // view's label) pushes the title down, and its hints follow the title.
+        let top = model.focus ? 96 : topInset
+        let title = top + (fresh ? 40 : 0) + (model.mode == .split ? 40 : 0)
+        let column = model.mode == .raw ? 680 : textColumn
         ZStack(alignment: .topLeading) {
             HStack(spacing: 0) {
                 if model.mode == .split {
@@ -60,18 +66,24 @@ struct NotePage: View {
                     space: space.id, note: note,
                     mode: model.mode == .raw ? .raw : .rendered,
                     canWrite: canWrite,
-                    top: (model.focus ? 96 : topInset) + (fresh ? 40 : 0) + (model.mode == .split ? 40 : 0),
-                    column: model.mode == .raw ? 680 : textColumn
+                    top: title,
+                    column: column
                 )
                 .id("\(space.id)/\(note)")
                 .overlay(alignment: .top) {
+                    // Below a new note's location row, as on the web.
                     if model.mode == .split {
                         MonoLabel(text: "Rendered").frame(maxWidth: .infinity, alignment: .leading)
-                            .frame(width: textColumn).padding(.top, 36)
+                            .frame(width: textColumn).padding(.top, 36 + (fresh ? 40 : 0))
                     }
                 }
                 .overlay(alignment: .top) {
-                    if fresh { FreshNote(space: space, node: model.currentNode, blank: editor.blank).frame(width: textColumn) }
+                    // On the text's left edge: the column plus the text container's 5-point line padding.
+                    if fresh {
+                        FreshNote(space: space, node: model.currentNode, blank: editor.blank, top: top - 4, title: title)
+                            .padding(.leading, 5)
+                            .frame(width: column, alignment: .leading)
+                    }
                 }
             }
             if model.focus { FocusMarks(space: space.id, note: note) }
@@ -158,11 +170,15 @@ struct FreshNote: View {
     let node: TreeItem?
     /// Still empty; a note its folder's template filled in has no hints.
     var blank = true
+    /// Where the location row sits, and where the title line starts.
+    let top: CGFloat
+    let title: CGFloat
+    @State private var importHover = false
 
     var body: some View {
         let others = (host.members[space.id] ?? []).filter { !$0.is_me }
         let path = ([space.name] + ancestors(of: node?.id, in: model.items).map(\.title)).joined(separator: " / ")
-        VStack(alignment: .leading, spacing: 0) {
+        ZStack(alignment: .topLeading) {
             HStack(spacing: 8) {
                 Text("in")
                 Button { if let n = node { model.overlay = .move([n.id]) } } label: {
@@ -188,8 +204,9 @@ struct FreshNote: View {
             }
             .font(.mono(11.5))
             .foregroundStyle(Color.muted)
-            .padding(.top, 44)
-            if blank { hints }
+            .padding(.top, top)
+            // Below the empty title line.
+            if blank { hints.padding(.top, title + 54) }
         }
         .task { await host.refreshMembers(space.id) }
     }
@@ -197,7 +214,6 @@ struct FreshNote: View {
     @ViewBuilder
     private var hints: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Spacer().frame(height: 74)
             Group {
                 Text("#").font(.mono(13)) + Text(" heading · ") + Text("-").font(.mono(13)) + Text(" list · ")
                     + Text("[ ]").font(.mono(13)) + Text(" task · ") + Text("```").font(.mono(13)) + Text(" code")
@@ -209,6 +225,13 @@ struct FreshNote: View {
                 ForEach(templates) { t in
                     Button(t.name) { use(t.body) }.buttonStyle(ConsoleButtonStyle()).disabled(!model.canWrite)
                 }
+                Button { importFiles() } label: {
+                    Text("or drop .md").font(.mono(11.5)).foregroundStyle(importHover ? Color.ink : Color.muted)
+                }
+                .buttonStyle(.plain)
+                .onHover { importHover = $0 }
+                .disabled(!model.canWrite)
+                .padding(.leading, 8)
             }
             .padding(.top, 28)
         }
@@ -216,6 +239,8 @@ struct FreshNote: View {
 
     private var templates: [Template] { decodeJSON([Template].self, noteTemplates()) ?? [] }
 
+    /// Text to start from: it replaces the note, with the caret after the
+    /// title's blank line (or at the end), as on the web.
     private func use(_ body: String) {
         guard let c = editor.controller, let storage = c.textView.textStorage else { return }
         let r = NSRange(location: 0, length: storage.length)
@@ -223,7 +248,26 @@ struct FreshNote: View {
             storage.replaceCharacters(in: r, with: body)
             c.textView.didChangeText()
         }
+        let text = storage.string as NSString
+        let gap = text.range(of: "\n\n")
+        c.textView.setSelectedRange(NSRange(location: gap.location == NSNotFound ? text.length : NSMaxRange(gap), length: 0))
+        c.textView.scrollRangeToVisible(c.textView.selectedRange())
         c.textView.window?.makeFirstResponder(c.textView)
+    }
+
+    /// Markdown files to start from, as on the web: the first becomes this
+    /// note and each of the rest a new note in its folder.
+    private func importFiles() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.allowedContentTypes = ["md", "markdown"].compactMap { UTType(filenameExtension: $0) } + [.plainText]
+        guard panel.runModal() == .OK else { return }
+        let texts = panel.urls.compactMap { try? Data(contentsOf: $0) }.map { String(decoding: $0, as: UTF8.self) }
+        guard let first = texts.first else { return }
+        let folder = node?.parent
+        use(first)
+        for text in texts.dropFirst() { _ = model.newNote(in: folder, body: text) }
     }
 }
 
@@ -365,6 +409,9 @@ struct EditorView: NSViewRepresentable {
         tv.textContainer?.containerSize = NSSize(width: scroll.contentSize.width, height: CGFloat.greatestFiniteMagnitude)
         tv.textContainer?.widthTracksTextView = true
         scroll.documentView = tv
+        // These insets, not AppKit's: it would replace them, dropping the room
+        // past the end, and in Focus (under the title bar) push the text down.
+        scroll.automaticallyAdjustsContentInsets = false
         scroll.contentInsets = NSEdgeInsets(top: 0, left: 0, bottom: 240, right: 0)
         scroll.postsFrameChangedNotifications = true
         scroll.contentView.postsBoundsChangedNotifications = true

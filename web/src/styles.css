@@ -839,26 +839,6 @@ body {
   .c-choice.is-on .c-radio {
     border: 4px solid var(--accent);
   }
-  /* The same choices as one list, a row each: a folder's sort order. */
-  .c-choice-list {
-    border: 1px solid var(--ctl);
-    border-radius: 7px;
-    overflow: hidden;
-  }
-  .c-choice-list .c-choice {
-    align-items: center;
-    border: 0;
-    border-radius: 0;
-  }
-  .c-choice-list .c-choice + .c-choice {
-    border-top: 1px solid var(--ctl);
-  }
-  .c-choice-list .c-choice:focus-within {
-    outline-offset: -2px;
-  }
-  .c-choice-list .c-choice .c-radio {
-    margin-top: 0;
-  }
   .c-area {
     display: block;
     width: 100%;
@@ -896,6 +876,63 @@ body {
     margin: 0 -1px;
     vertical-align: -0.2em;
     background: var(--accent);
+  }
+  /* A button that reads as a link in running text. */
+  .c-textlink {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--ink2);
+    text-decoration: underline;
+    text-decoration-color: var(--sep);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .c-textlink:hover {
+    color: var(--ink);
+    text-decoration-color: var(--ink2);
+  }
+  /* The date tokens' table: what to type, what it stands for, what it makes now. */
+  .c-tokens {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .c-tokens td {
+    padding: 3px 0;
+    vertical-align: baseline;
+    white-space: nowrap;
+  }
+  .c-tokens tr + tr {
+    border-top: 1px solid var(--rule);
+  }
+  .c-tokens td:first-child {
+    padding-right: 14px;
+    font-family: var(--font-mono);
+    color: var(--ink);
+  }
+  .c-tokens td:last-child {
+    width: 100%;
+    text-align: right;
+    font-family: var(--font-mono);
+    color: var(--muted);
+  }
+  /* By what they stand for: the name, then each token and what it makes. */
+  .c-tokens-grouped td:first-child {
+    font-family: inherit;
+    color: var(--ink2);
+  }
+  .c-tokens-grouped td:last-child {
+    text-align: left;
+    white-space: normal;
+  }
+  .c-token {
+    display: inline-block;
+    margin-right: 12px;
+    white-space: nowrap;
   }
 
   /* A field set into a popover or a page. */

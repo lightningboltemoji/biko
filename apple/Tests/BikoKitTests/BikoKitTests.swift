@@ -139,6 +139,18 @@ final class MarkdownTests: XCTestCase {
         XCTAssertEqual((decodeJSON([Template].self, noteTemplates()) ?? []).map(\.name), ["Meeting notes", "Plan", "Checklist"])
     }
 
+    /// A template editor's placeholders and date tokens come from biko-core,
+    /// filled in on the clock given: Thursday 26 November 2026, 14:05 at UTC+1.
+    func testTemplateGuide() throws {
+        let json = templateGuide(folder: "Diary", workspace: "Notes", nowMs: 1_795_698_300_000, offsetMinutes: 60)
+        let g = try XCTUnwrap(decodeJSON(TemplateGuide.self, json))
+        XCTAssertEqual(g.placeholders.map(\.text), ["{date}", "{time}", "{weekday}", "{folder}", "{workspace}", "{cursor}"])
+        XCTAssertEqual(g.placeholders.first?.example, "2026-11-26")
+        XCTAssertEqual(g.formats.first { $0.text == "{dddd, MMMM Do}" }?.example, "Thursday, November 26th")
+        let month = try XCTUnwrap(g.tokens.first { $0.meaning == "Month" })
+        XCTAssertEqual(month.tokens.map(\.example), ["November", "Nov", "11", "11"])
+    }
+
     func testSharedHelpers() {
         let e = decodeJSON(Edit.self, mdEnter(text: "- milk", from: 6, to: 6) ?? "")
         XCTAssertEqual(e?.changes, [TextChange(from: 6, to: 6, insert: "\n- ")])

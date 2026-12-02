@@ -520,8 +520,8 @@ function Column({
 
 /**
  * The folder the columns are on, after the path: how many things are in it,
- * its sort (whose menu ends with its settings), and, where nothing else does,
- * New note and New folder in it.
+ * its sort, its settings, and, where nothing else does, New note and New
+ * folder in it.
  */
 function Here({
   space,
@@ -575,10 +575,6 @@ function Here({
         onSelect: () => act.setSort(folder, s.id),
       });
     }
-    out.push("separator", {
-      label: folder ? "Folder settings…" : "Workspace settings…",
-      onSelect: () => act.folderSettings(folder),
-    });
     return out;
   };
 
@@ -598,6 +594,16 @@ function Here({
       >
         <Icon name="sort" size={12} />
         {!compact && <span>{sortLabel(sort)}</span>}
+      </button>
+      <button
+        type="button"
+        className="c-ib h-6 gap-1 px-1.5"
+        aria-label={folder ? `${title} settings` : "Workspace settings"}
+        title={folder ? "Folder settings" : "Workspace settings"}
+        onClick={() => act.folderSettings(folder)}
+      >
+        <Icon name="settings" size={12} />
+        {!compact && <span>Settings</span>}
       </button>
       {act.canWrite && makes && (
         <>

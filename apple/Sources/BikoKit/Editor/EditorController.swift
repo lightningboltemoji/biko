@@ -86,7 +86,8 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         textView.textContainerInset = NSSize(width: 0, height: 16)
         paintChrome()
         overlay.textView = textView
-        overlay.numbered = mode == .raw
+        overlay.mode = mode
+        overlay.titleHint = ownsNote
         overlay.frame = textView.bounds
         overlay.autoresizingMask = [.width, .height]
         textView.addSubview(overlay)
@@ -159,7 +160,7 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
     public func setMode(_ m: ViewMode) {
         guard m != mode else { return }
         mode = m
-        overlay.numbered = m == .raw
+        overlay.mode = m
         restyle()
     }
 

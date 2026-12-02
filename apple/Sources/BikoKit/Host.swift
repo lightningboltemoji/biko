@@ -54,7 +54,7 @@ public final class BikoHost: ObservableObject {
 
     public let engine: BikoEngine
     private let store: Store
-    private let writes = DispatchQueue(label: "app.biko.store")
+    private let writes = DispatchQueue(label: "zip.tanner.biko.store")
     private var network: NetworkTransport!
     /// The server inside the app, once opened.
     private var embedded: EmbeddedTransport?

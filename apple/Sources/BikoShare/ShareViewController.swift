@@ -5,7 +5,7 @@
 import AppKit
 import os
 
-private let log = Logger(subsystem: "app.biko.Biko", category: "share")
+private let log = Logger(subsystem: "zip.tanner.biko", category: "share")
 
 final class ShareViewController: NSViewController {
     override func loadView() {

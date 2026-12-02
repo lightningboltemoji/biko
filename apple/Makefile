@@ -30,7 +30,7 @@ ifeq ($(CODESIGN_IDENTITY),-)
 else
   SIGN_FLAGS := --options runtime $(TIMESTAMP)
 endif
-BUNDLE_ID     ?= app.biko.Biko
+BUNDLE_ID     ?= zip.tanner.biko
 # The oldest macOS the app runs on, for the core, the asset catalog and both
 # Info.plists. Package.swift's platforms says the same.
 MACOS_MIN     := 26.0

@@ -717,6 +717,37 @@ async fn restore_an_old_version() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_emptied_title_is_untitled_and_a_removed_one_stays() {
+    use biko_core::doc::text::TextChange;
+    let server = TestServer::new(true);
+    let mut a = Device::new("a", &server);
+    assert!(is_ok(&sign_up(&mut a, "alice", "pw", None).await));
+    let space = a.first_space();
+    let (_, note) = a.engine.create_note(&space, None, None).unwrap();
+    a.engine.open_note(&space, &note).unwrap();
+    let title = |a: &Device| a.engine.tree(&space)[0].title.clone();
+    let edit = |a: &mut Device, from: usize, to: usize, insert: &str| {
+        a.engine
+            .apply_local(&space, &note, &[TextChange { from, to, insert: insert.into() }])
+            .unwrap();
+    };
+    // As New note makes it: an empty title line.
+    a.type_text(&space, &note, 0, "# ");
+    assert_eq!(title(&a), "Untitled");
+    a.type_text(&space, &note, 2, "U");
+    assert_eq!(title(&a), "U");
+    // Typed and taken back: Untitled again, not "U".
+    edit(&mut a, 2, 3, "");
+    assert_eq!(title(&a), "Untitled");
+    // The title line deleted outright: the note keeps its title.
+    a.type_text(&space, &note, 2, "Groceries");
+    assert_eq!(title(&a), "Groceries");
+    edit(&mut a, 0, 11, "");
+    assert_eq!(a.text(&space, &note), "");
+    assert_eq!(title(&a), "Groceries");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn trash_purges_after_30_days_and_blobs_are_collected() {
     let server = TestServer::new(true);
     let mut a = Device::new("a", &server);

@@ -92,7 +92,7 @@ test("a new note starts at its title, and one closed empty goes away", async ({ 
   await a.context.close();
 });
 
-test("a folder's settings: its sort order, and a dated template for new notes", async ({
+test("a folder's sort order, and its settings: a dated template for new notes", async ({
   browser,
 }) => {
   const a = await profile(browser);
@@ -103,11 +103,17 @@ test("a folder's settings: its sort order, and a dated template for new notes", 
   await page.keyboard.press("Enter");
   await goTo(page, "Diary");
 
-  // Its settings: newest first, and new notes titled with the date.
+  // Newest first, from the Sort menu, which holds the sort orders and nothing else.
+  await page.getByRole("button", { name: /^Sort/ }).click();
+  await expect(page.getByRole("menuitem", { name: /settings/i })).toHaveCount(0);
+  await page.getByRole("menuitem", { name: "Newest first" }).click();
+  await expect(page.getByRole("button", { name: /^Sort/ })).toContainText("Newest");
+
+  // Its settings: new notes titled with the date. Sorting isn't one of them.
   await page.getByRole("button", { name: "More folder actions" }).click();
   await page.getByRole("menuitem", { name: "Folder settings…" }).click();
   const dialog = page.getByRole("dialog", { name: "Diary · settings" });
-  await dialog.getByRole("radio", { name: /^Newest first/ }).check({ force: true });
+  await expect(dialog.getByRole("radio", { name: /^Newest first/ })).toHaveCount(0);
   await dialog.getByRole("radio", { name: /^A template/ }).check({ force: true });
   await dialog.getByRole("textbox", { name: "Title" }).fill("{YYYY}-{MM}-{DD}");
   await dialog.getByRole("textbox", { name: "Body" }).fill("## Notes\n\n{cursor}");
@@ -117,8 +123,18 @@ test("a folder's settings: its sort order, and a dated template for new notes", 
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   });
   await expect(dialog.locator("pre")).toContainText(`# ${today}`);
+
+  // Every date token, listed by "See all" with what it makes now; Esc closes
+  // the list, not the dialog.
+  await dialog.getByRole("button", { name: "See all" }).click();
+  const tokens = page.getByRole("dialog", { name: "Date tokens" });
+  await expect(tokens.getByRole("row", { name: /YYYY-MM-DD/ })).toContainText(today);
+  await expect(tokens.getByRole("row", { name: /^Month/ })).toContainText("MMMM");
+  await page.keyboard.press("Escape");
+  await expect(tokens).toBeHidden();
+  await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("button", { name: /^Sort/ })).toContainText("Newest");
+  await expect(dialog).toBeHidden();
 
   // A new note starts from it, the caret at {cursor}; closed unchanged, it goes away.
   await page
@@ -176,6 +192,13 @@ test("Home: the workspace two levels at a time", async ({ browser }) => {
   await expect(browse.getByRole("listbox").last()).toHaveAccessibleName("Launch");
   // The columns' heads don't make anything: the buttons above do.
   await expect(browse.getByRole("button", { name: /^New note in/ })).toHaveCount(0);
+
+  // Settings, beside Sort, opens the settings of the folder the columns are on.
+  await browse.getByRole("button", { name: "Launch settings" }).click();
+  const settings = page.getByRole("dialog", { name: "Launch · settings" });
+  await expect(settings.getByRole("radio", { name: /^A template/ })).toHaveCount(1);
+  await settings.getByRole("button", { name: "Cancel" }).click();
+  await expect(settings).toBeHidden();
 
   // New note makes it in the folder the columns are on.
   await browse.getByRole("button", { name: /^New note/ }).click();
@@ -283,6 +306,18 @@ test("tabs, pins and a pinned folder's launcher", async ({ browser }) => {
 test("history: a named version, and restore adds a version on top", async ({ browser }) => {
   const a = await profile(browser);
   const page = a.page;
+  const timeline = page.getByRole("region", { name: "Version timeline" });
+  // History lists the versions recorded when it opens, and a saved edit is
+  // recorded when the server's copy comes back, just after "synced": reopen
+  // it until it shows what the next step needs.
+  const openHistory = (ready: () => Promise<void>) =>
+    expect(async () => {
+      if (await timeline.isVisible())
+        await page.getByRole("button", { name: "Close history" }).click();
+      await page.keyboard.press("ControlOrMeta+Alt+KeyY");
+      await ready();
+    }).toPass({ timeout: 15_000 });
+
   await signUp(page, uniqueName("hist"), PW);
   await newNote(page);
   await page.keyboard.type("Plan");
@@ -291,7 +326,12 @@ test("history: a named version, and restore adds a version on top", async ({ bro
   await save(page);
 
   // Name the version, then change the note.
-  await page.keyboard.press("ControlOrMeta+Alt+KeyY");
+  await openHistory(async () => {
+    await expect(timeline.getByRole("button", { name: / · you · / }).first()).toBeVisible({
+      timeout: 1000,
+    });
+    await expect(page.locator(".cm-content")).toContainText("first draft", { timeout: 1000 });
+  });
   await page.getByRole("button", { name: "Name version" }).click();
   await page.getByRole("textbox", { name: "Name" }).fill("Before edits");
   await page.getByRole("button", { name: "Save" }).click();
@@ -304,9 +344,11 @@ test("history: a named version, and restore adds a version on top", async ({ bro
   await page.keyboard.type(" rewritten");
   await save(page);
 
-  // Back to the named version and restore it.
-  await page.keyboard.press("ControlOrMeta+Alt+KeyY");
-  await page.getByRole("button", { name: /named Before edits/ }).click();
+  // Back to the named version and restore it, once the edit after it is listed.
+  await openHistory(async () => {
+    await page.getByRole("button", { name: /named Before edits/ }).click({ timeout: 1000 });
+    await expect(page.getByRole("button", { name: "Restore…" })).toBeEnabled({ timeout: 1000 });
+  });
   await expect(page.getByText(/^VIEWING/)).toBeVisible();
   await page.getByRole("button", { name: "Restore…" }).click();
   await page.keyboard.press("Enter");

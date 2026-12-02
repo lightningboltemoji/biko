@@ -27,7 +27,7 @@ pub use account::Account;
 pub use activity::{LineAuthor, person_color};
 pub use organize::{
     Clock, FolderSettingsView, NoteStats, SettingSource, Template, arrange, natural_cmp,
-    preview_template, template_tokens, templates,
+    preview_template, template_guide, templates,
 };
 pub use types::*;
 

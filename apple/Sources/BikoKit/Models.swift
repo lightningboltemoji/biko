@@ -215,6 +215,37 @@ public struct FolderSettings: Codable, Equatable, Sendable {
     public var template_from: String?
 }
 
+/// Something to type in a template, and what it makes right now.
+public struct TemplateSample: Codable, Equatable, Identifiable, Sendable {
+    public var text: String
+    public var example: String
+    public var id: String { text }
+}
+
+/// A placeholder, as its button explains it; `{cursor}` makes nothing.
+public struct TemplatePlaceholder: Codable, Equatable, Identifiable, Sendable {
+    public var text: String
+    public var meaning: String
+    public var example: String
+    public var id: String { text }
+}
+
+/// The date tokens for one thing: the month's, say.
+public struct TokenGroup: Codable, Equatable, Identifiable, Sendable {
+    public var meaning: String
+    public var tokens: [TemplateSample]
+    public var id: String { meaning }
+}
+
+/// What a template editor explains, from biko-core so both apps say the same:
+/// the placeholders offered as buttons, tokens together as examples, and every
+/// date token by what it stands for.
+public struct TemplateGuide: Codable, Equatable, Sendable {
+    public var placeholders: [TemplatePlaceholder]
+    public var formats: [TemplateSample]
+    public var tokens: [TokenGroup]
+}
+
 /// A new note's text from a template, and where its caret starts (UTF-16).
 public struct NewNoteText: Codable, Equatable, Sendable {
     public var text: String
