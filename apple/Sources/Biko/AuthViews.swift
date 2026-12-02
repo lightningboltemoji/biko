@@ -31,13 +31,17 @@ struct RootView: View {
         }
         .background(Color.page)
         .tint(.accent)
+        .preferredColorScheme(Console.dark ? .dark : .light)
         .task { await host.start() }
         .onAppear { model.openMainWindow = { [openWindow] in openWindow(id: "main") } }
         .onChange(of: host.spaces) { _, _ in model.spacesChanged() }
+        // Another device may have chosen a theme.
+        .onChange(of: host.settingsRev) { _, _ in if host.phase == .unlocked { model.loadTheme(force: false) } }
         .onChange(of: host.phase) { _, p in
             if p == .unlocked {
                 signingUp = false
                 if let a = host.accountId { model.signedIn(account: a) }
+                model.loadTheme(force: true)
                 model.spacesChanged()
             } else if p == .signedOut {
                 model.signedOut()

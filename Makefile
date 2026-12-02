@@ -1,7 +1,7 @@
 # Entry points for the whole repository. Each part also builds on its own:
 # rust/ is a Cargo workspace, web/ a Bun package, apple/ has its own Makefile.
 
-.PHONY: all web server serve image app icon test e2e check
+.PHONY: all web server serve image app install icon test e2e check
 
 all: server
 
@@ -51,6 +51,11 @@ image: web
 # apple/build/Biko.app (see apple/Makefile for release and signing options).
 app:
 	$(MAKE) -C apple app
+
+# A release build of the Mac app into /Applications, quitting and reopening a
+# running one.
+install:
+	$(MAKE) -C apple install
 
 # The mark: apple/Resources/AppIcon.icon and web/public/favicon.svg, drawn by
 # apple/scripts/make-icon.py.

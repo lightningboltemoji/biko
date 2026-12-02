@@ -90,7 +90,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
           toolchain: "1.98.1"
-          targets: aarch64-apple-darwin, x86_64-apple-darwin
+          targets: aarch64-apple-darwin
       # Only runs on main and tags can save to the cache main and tags read.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -102,7 +102,7 @@ jobs:
           key: cargo-release-mac-${{ runner.arch }}-1.98.1-${{ hashFiles('rust/Cargo.lock') }}
           restore-keys: cargo-release-mac-${{ runner.arch }}-1.98.1-
       - name: Build
-        run: make -C apple universal VERSION="$VERSION" BUILD="$BUILD" CODESIGN_IDENTITY=-
+        run: make -C apple app CONFIG=release VERSION="$VERSION" BUILD="$BUILD" CODESIGN_IDENTITY=-
         env:
           VERSION: ${{ needs.version.outputs.version }}
           BUILD: ${{ needs.version.outputs.build }}
@@ -117,14 +117,19 @@ jobs:
           retention-days: 1
 
   # The image's binaries, built here with a warm cache; Docker only packages
-  # them. Same toolchain as the Dockerfile's build stage.
+  # them. Same toolchain as the Dockerfile's build stage. Runs alongside CI and
+  # builds the web app itself; `image` checks it matches CI's reproducible build.
   server:
     name: Build the server
-    needs: [version, ci]
+    needs: version
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      web_build: ${{ steps.web.outputs.hash }}
     env:
+      WASM_BINDGEN_VERSION: 0.2.130
+      WASM_BINDGEN_SHA256: 9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f
       ZIG_VERSION: 0.16.0
       ZIG_SHA256: 70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00
       CARGO_ZIGBUILD_VERSION: 0.24.1
@@ -133,19 +138,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The reproducible web build from CI, which the server embeds.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: web-build-${{ github.sha }}
-          path: web-build
-      - run: |
-          set -euo pipefail
-          mv web-build/dist web/dist
-          test -f web/dist/index.html
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
           toolchain: "1.98.1"
-          targets: x86_64-unknown-linux-musl, aarch64-unknown-linux-musl
+          targets: wasm32-unknown-unknown, x86_64-unknown-linux-musl, aarch64-unknown-linux-musl
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: web/package.json
+          no-cache: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26.13.1"
+          package-manager-cache: false
+      - name: Install wasm-bindgen
+        run: |
+          set -euo pipefail
+          name="wasm-bindgen-$WASM_BINDGEN_VERSION-x86_64-unknown-linux-musl"
+          curl -fsSL -o "$RUNNER_TEMP/$name.tar.gz" \
+            "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$WASM_BINDGEN_VERSION/$name.tar.gz"
+          echo "$WASM_BINDGEN_SHA256  $RUNNER_TEMP/$name.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$name.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
       # ziglang.org is slow and asks CI not to download on every run. The
       # checksum is checked either way.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -175,6 +188,14 @@ jobs:
             rust/target
           key: cargo-release-server-1.98.1-${{ hashFiles('rust/Cargo.lock') }}
           restore-keys: cargo-release-server-1.98.1-
+      - name: Build the web app
+        id: web
+        working-directory: web
+        run: |
+          set -euo pipefail
+          bun install --frozen-lockfile
+          bun run build | tee build.log
+          echo "hash=$(grep -o '[0-9a-f]\{64\}' build.log | tail -1)" >> "$GITHUB_OUTPUT"
       # One after the other, sharing build scripts and proc macros.
       - name: Build
         working-directory: rust
@@ -201,13 +222,21 @@ jobs:
 
   image:
     name: Publish the image
-    needs: [version, server]
+    needs: [version, ci, server]
     runs-on: ubuntu-latest
     environment: production
     permissions:
       contents: read
       packages: write
     steps:
+      - name: Check the server embeds CI's reproducible web build
+        env:
+          CI_WEB_BUILD: ${{ needs.ci.outputs.web_build }}
+          SERVER_WEB_BUILD: ${{ needs.server.outputs.web_build }}
+        run: |
+          echo "CI:     $CI_WEB_BUILD"
+          echo "server: $SERVER_WEB_BUILD"
+          test -n "$CI_WEB_BUILD" && test "$CI_WEB_BUILD" = "$SERVER_WEB_BUILD"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

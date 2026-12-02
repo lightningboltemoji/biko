@@ -53,7 +53,6 @@ When two goals collide, these decide.
 - Password reset. A forgotten password means lost notes, and signup says so.
 - Server-side search, previews or anything else that needs plaintext on the server.
 - Rendering raw HTML found in markdown.
-- A light theme, for now. The look is dark, but every colour is a token, so one can come later.
 
 ## 3. Stages
 
@@ -127,7 +126,7 @@ Web:
 - [x] A TextKit 2 editor following the same rules (§12), checked against the shared markdown fixtures.
 - [x] Keychain storage of the account key behind Touch ID after the first password sign-in.
 - [x] Background sync; a share extension for saving into bikō.
-- [ ] Signed and notarized builds. *Signed: `make -C apple app` signs with the project's self-signed "Biko" certificate (in the login keychain since 2026-11-21), so the designated requirement stays the same across rebuilds, and the release build meets notarization's requirements (hardened runtime, no debug entitlements, strict signature). Not notarized: that needs a Developer ID certificate and a notarytool profile, then `make -C apple universal CODESIGN_IDENTITY=<hash> && make -C apple notarize NOTARY_PROFILE=<profile>`.*
+- [ ] Signed and notarized builds. *Signed: `make -C apple app` signs with the project's self-signed "Biko" certificate (in the login keychain since 2026-11-21), so the designated requirement stays the same across rebuilds, and the release build meets notarization's requirements (hardened runtime, no debug entitlements, strict signature). Not notarized: that needs a Developer ID certificate and a notarytool profile, then `make -C apple app CONFIG=release CODESIGN_IDENTITY=<hash> && make -C apple notarize NOTARY_PROFILE=<profile>`.*
 
 ### Stage 4: Sharing and multiplayer
 
@@ -732,11 +731,11 @@ Pinned in `spec/markdown.md`, with shared fixtures that both editors must pass:
 
 ## 13. Interface
 
-The interface is called **Console**: dark, dense and keyboard-first. One window: a tab strip on top, the note in the middle with its outline beside it, a status bar at the foot. There is no sidebar; the tree is reached through pins, Go to, the path in the status bar and folder tabs. [decisions/biko.md](decisions/biko.md) §2 is the full specification, with the tokens; this section is its summary.
+The interface is called **Console**: dense and keyboard-first, in the account's theme. One window: a tab strip on top, the note in the middle with its outline beside it, a status bar at the foot. There is no sidebar; the tree is reached through pins, Go to, the path in the status bar and folder tabs. [decisions/biko.md](decisions/biko.md) §2 is the full specification, with the tokens; this section is its summary.
 
 ### 13.1 Look
 
-- **Ink:** a near-black page (#0F1012), five steps of grey ink from #F2F3F4 (headings) to #7D828B (markers), and one accent, amber (#F5B544), for the caret, focus, the active view, checked tasks, heading markers in the raw view, pins and primary buttons. Green says synced; coral says danger. People wear one of seven colours chosen by account ID in biko-core, so a person looks the same on every device; you are always amber.
+- **Ink:** a theme of six colours (page, ink, muted ink, accent, success, danger) from which every other colour is mixed, the same in both apps ([spec/themes.md](../spec/themes.md)): ten presets named for places in Japan, Tokyo the default, or a custom theme copied and pasted as a 25-letter code, synced with the account's settings. The accent marks the caret, focus, the active view, checked tasks, heading markers in the raw view, pins and primary buttons. People wear one of seven colours chosen by account ID in biko-core, darker on a light page; you are always the accent. The original palette, a near-black page (#0F1012) with grey ink and an amber accent (#F5B544), is what the mixes were fitted to.
 - **Type:** Inter for the interface and the note (15/25.5 px; H1 30 px, H2 18 px, H3 15 px, all 600), IBM Plex Mono for labels, metadata, the status bar, the raw view and code. Both ship with the apps (§14).
 - **Measure:** a 680 px column (600 px of text), the outline 240–300 px beside it.
 
@@ -878,6 +877,7 @@ Everything else named in this plan is MIT, or dual MIT/Apache-2.0. TLS lives in 
 | 2026-11-29 | Built: the Mac app keeps notes on *This Mac* or on *A server*, chosen at sign-in. biko-server gained an `embedded` module and a `web` feature, and its WebSocket loop runs over any frame stream. Sessions on the app's server never expire. Moving to a server (Phase 5) is still to come ([decisions/embedded.md](decisions/embedded.md) §5). |
 | 2026-11-30 | bikō is AGPL-3.0-only, so modified servers and web apps offered to others stay open (§14). |
 | 2026-11-30 | Getting back, so every control does something: the Start page is called Home, and Go to has it; on the web the browser's Back and Forward step the active tab (a step within a tab adds a browser entry, numbered, so popstate knows which way it went); closing the last tab leaves a fresh Home instead of reopening the note just closed; the workspace in Browse's path goes to the top, and ← and Up a level reach it. Home dropped its folder-settings button, and the columns their heads, which repeated the path and the controls beside them: the path now ends with the folder the columns are on, with its count and its one Sort menu beside it, and in Browse New note and New folder (§13.3). |
+| 2026-12-01 | Themes ([spec/themes.md](../spec/themes.md), [decisions/biko.md](decisions/biko.md) §2.1): six colours, every other mixed from them as fitted to the original palette; ten presets named for places in Japan, Tokyo the default; a custom theme, copied and pasted as a 25-letter code with a check; synced in the settings document (`theme`, `theme.custom`), shared by both apps through `spec/fixtures/themes.json`. Picked from the account menu, which the Mac gained, with a preview on hover and a 0.3 s ease. |
 
 **Defaults chosen without discussion** (change freely): Bun and Biome; no Secret Key unless chosen at signup or in Settings; "Stay unlocked" off by default; sessions expire after 30 days unused; trash kept 30 days; blob cleanup after a 7-day grace period; snapshot after 500 entries or 256 KiB; 5 GiB default quota; username rules in §10.5; changing the password signs out other devices.
 

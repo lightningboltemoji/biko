@@ -1,4 +1,14 @@
-import { editorText, expect, goTo, newNote, profile, signUp, test, uniqueName } from "./helpers";
+import {
+  editorText,
+  expect,
+  goTo,
+  newNote,
+  profile,
+  save,
+  signUp,
+  test,
+  uniqueName,
+} from "./helpers";
 
 const PW = "correct horse battery staple";
 
@@ -278,7 +288,7 @@ test("history: a named version, and restore adds a version on top", async ({ bro
   await page.keyboard.type("Plan");
   await page.keyboard.press("Enter");
   await page.keyboard.type("first draft");
-  await page.waitForTimeout(2500);
+  await save(page);
 
   // Name the version, then change the note.
   await page.keyboard.press("ControlOrMeta+Alt+KeyY");
@@ -292,7 +302,7 @@ test("history: a named version, and restore adds a version on top", async ({ bro
   await page.locator(".cm-content").click();
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.type(" rewritten");
-  await page.waitForTimeout(2500);
+  await save(page);
 
   // Back to the named version and restore it.
   await page.keyboard.press("ControlOrMeta+Alt+KeyY");

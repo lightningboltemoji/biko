@@ -30,6 +30,9 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
     private var undoing = false
     private var hidden: [NSRange] = []
     private var listener: UUID?
+    private var themeObserver: NSObjectProtocol?
+    /// The authors last shown, to colour again in a new theme.
+    private var lastAuthors: [LineAuthor]?
     private var images: [String: NSImage] = [:]
     private var loading: Set<String> = []
     private var restyleQueued = false
@@ -81,8 +84,7 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         textView.isEditable = canWrite
         textView.drawsBackground = false
         textView.textContainerInset = NSSize(width: 0, height: 16)
-        textView.insertionPointColor = Console.accent
-        textView.selectedTextAttributes = [.backgroundColor: Console.accent.withAlphaComponent(0.24)]
+        paintChrome()
         overlay.textView = textView
         overlay.numbered = mode == .raw
         overlay.frame = textView.bounds
@@ -90,7 +92,35 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         textView.addSubview(overlay)
         textView.registerForDraggedTypes([.fileURL, .png, .tiff])
         textView.setAccessibilityIdentifier("editor")
+        themeObserver = NotificationCenter.default.addObserver(forName: Appearance.didChange, object: nil, queue: .main) { [weak self] note in
+            let animated = note.userInfo?["animated"] as? Bool ?? false
+            MainActor.assumeIsolated { self?.themeChanged(animated: animated) }
+        }
         open()
+    }
+
+    /// The caret and the selection, in the theme's accent.
+    private func paintChrome() {
+        textView.insertionPointColor = Console.accent
+        textView.selectedTextAttributes = [.backgroundColor: Console.accent.withAlphaComponent(0.24)]
+    }
+
+    /// A new theme: the text is styled again in its colours, crossfading
+    /// from the old ones as the rest of the window eases.
+    private func themeChanged(animated: Bool) {
+        if animated, !Console.reduceMotion, let scroll = textView.enclosingScrollView {
+            scroll.wantsLayer = true
+            let fade = CATransition()
+            fade.type = .fade
+            fade.duration = 0.3
+            fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            scroll.layer?.add(fade, forKey: "theme")
+        }
+        paintChrome()
+        restyle()
+        if let authors = lastAuthors { showAuthors(authors) }
+        overlay.needsDisplay = true
+        textView.needsDisplay = true
     }
 
     private func open() {
@@ -121,6 +151,8 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
     public func close() {
         if let listener { host.unlisten(listener) }
         listener = nil
+        if let themeObserver { NotificationCenter.default.removeObserver(themeObserver) }
+        themeObserver = nil
         if ownsNote { try? host.call { try $0.closeNote(spaceId: space, note: note) } }
     }
 
@@ -134,6 +166,7 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
     /// Authors in the raw view: per line, the colour of whoever last wrote it,
     /// or nil to take them away.
     public func showAuthors(_ lines: [LineAuthor]?) {
+        lastAuthors = lines
         overlay.authors = (lines ?? []).map { $0.account.map { Console.color(for: $0, me: overlay.me) } }
     }
 

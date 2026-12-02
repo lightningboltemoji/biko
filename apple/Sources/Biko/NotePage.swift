@@ -241,7 +241,7 @@ struct FocusMarks: View {
         let len = max(1, (editor.controller?.textView.string as NSString?)?.length ?? 1)
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
-                Rectangle().fill(Color(nsColor: Console.hex(0x1A1B1E))).frame(height: 2)
+                Rectangle().fill(Color.track).frame(height: 2)
                 Rectangle().fill(Color.accent).frame(width: geo.size.width * editor.progress, height: 2)
                 ForEach(people, id: \.account) { p in
                     let pos = CGFloat(p.selection?[1] ?? 0) / CGFloat(len)

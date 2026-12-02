@@ -3,35 +3,58 @@
 // icon buttons, mono labels, fields, popover cards), and window plumbing.
 
 import AppKit
+import BikoCore
 import BikoKit
 import SwiftUI
 
 extension Color {
-    static let page = Color(nsColor: Console.page)
-    static let pop = Color(nsColor: Console.pop)
-    static let raise = Color(nsColor: Console.raise)
-    static let press = Color(nsColor: Console.press)
-    static let menuGround = Color(nsColor: Console.menu)
-    static let selectedRow = Color(nsColor: Console.selected)
-    static let chrome = Color(nsColor: Console.chrome)
-    static let rule = Color(nsColor: Console.rule)
-    static let control = Color(nsColor: Console.control)
-    static let head = Color(nsColor: Console.head)
-    static let ink = Color(nsColor: Console.ink)
-    static let bodyInk = Color(nsColor: Console.bodyInk)
-    static let ink2 = Color(nsColor: Console.ink2)
-    static let muted = Color(nsColor: Console.muted)
-    static let faint = Color(nsColor: Console.faint)
-    static let separatorInk = Color(nsColor: Console.separator)
-    static let accent = Color(nsColor: Console.accent)
-    static let accentTint = Color(nsColor: Console.accentTint)
-    static let ok = Color(nsColor: Console.ok)
-    static let danger = Color(nsColor: Console.danger)
+    /// A colour of the theme on screen (BikoKit/Theme.swift). A view that reads
+    /// one redraws when the theme changes, and eases into it when the change
+    /// is animated.
+    static func token(_ name: String, opacity: Double = 1) -> Color {
+        rgb(Appearance.shared.tokens[name], opacity: opacity)
+    }
+
+    private static func rgb(_ c: ThemeRGB, opacity: Double = 1) -> Color {
+        Color(.sRGB, red: c.r / 255, green: c.g / 255, blue: c.b / 255, opacity: opacity)
+    }
+
+    static var page: Color { token("page") }
+    static var well: Color { token("well") }
+    static var wash: Color { token("wash") }
+    static var pop: Color { token("pop") }
+    static var raise: Color { token("raise") }
+    static var track: Color { token("track") }
+    static var press: Color { token("press") }
+    static var menuGround: Color { token("menu") }
+    static var hover: Color { token("hover") }
+    static var selectedRow: Color { token("sel") }
+    static var chrome: Color { token("chrome") }
+    static var rule: Color { token("rule") }
+    static var control: Color { token("ctl") }
+    static var menuLine: Color { token("menu-line") }
+    static var controlHover: Color { token("ctl-hover") }
+    static var head: Color { token("head") }
+    static var ink: Color { token("ink") }
+    static var bodyInk: Color { token("body") }
+    static var ink2: Color { token("ink2") }
+    static var muted: Color { token("muted") }
+    static var faint: Color { token("faint") }
+    static var separatorInk: Color { token("sep") }
+    static var accent: Color { token("accent") }
+    static var accentTint: Color { token("accent", opacity: 0.12) }
+    static var accentHover: Color { token("accent-hover") }
+    static var ok: Color { token("ok") }
+    static var danger: Color { token("danger") }
+    /// Behind a dialog or palette.
+    static var scrim: Color { Color(nsColor: Console.scrim) }
 
     /// The colour an account wears; you are the accent.
     static func person(_ account: String?, me: String?) -> Color {
         guard let account else { return .muted }
-        return Color(nsColor: Console.color(for: account, me: me))
+        if let me, account == me { return .accent }
+        let people = Appearance.shared.tokens.people
+        return rgb(people[Int(personColor(accountId: account)) % people.count])
     }
 }
 
@@ -97,7 +120,7 @@ struct ConsoleButtonStyle: ButtonStyle {
                 .background(background(pressed), in: RoundedRectangle(cornerRadius: 6))
                 .overlay {
                     if kind == .bordered || kind == .danger {
-                        RoundedRectangle(cornerRadius: 6).strokeBorder(hover ? Color(nsColor: Console.hex(0x3A3C41)) : .control, lineWidth: 1)
+                        RoundedRectangle(cornerRadius: 6).strokeBorder(hover ? Color.controlHover : .control, lineWidth: 1)
                     }
                 }
                 .opacity(enabled ? 1 : 0.4)
@@ -116,7 +139,7 @@ struct ConsoleButtonStyle: ButtonStyle {
 
         private func background(_ pressed: Bool) -> Color {
             switch kind {
-            case .primary: Color.accent.opacity(pressed ? 0.85 : hover ? 0.92 : 1)
+            case .primary: (hover || pressed ? Color.accentHover : Color.accent).opacity(pressed ? 0.9 : 1)
             case .quiet, .bordered, .danger: (hover || pressed) ? .press : .clear
             }
         }
@@ -163,7 +186,7 @@ struct HoverRow<Content: View>: View {
                 .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
                 .background(
-                    selected ? Color.selectedRow : (hover || active) ? Color(nsColor: Console.hex(0x1E2023)) : .clear,
+                    selected ? Color.selectedRow : (hover || active) ? Color.hover : .clear,
                     in: RoundedRectangle(cornerRadius: 6)
                 )
                 .contentShape(Rectangle())
@@ -181,7 +204,7 @@ struct PopoverCard: ViewModifier {
             .background(Color.pop, in: RoundedRectangle(cornerRadius: radius))
             .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(Color.control, lineWidth: 1))
             .clipShape(RoundedRectangle(cornerRadius: radius))
-            .shadow(color: .black.opacity(0.5), radius: 24, y: 16)
+            .shadow(color: .black.opacity(Console.dark ? 0.5 : 0.14), radius: 24, y: 16)
     }
 }
 
@@ -330,22 +353,28 @@ struct WindowDragArea: NSViewRepresentable {
     func updateNSView(_ nsView: NSView, context: Context) {}
 }
 
-/// Sets up the window once it exists: dark, and told about mouse moves, so
-/// Focus can bring the bars back at an edge.
+/// Sets up the window once it exists: in the theme's ground and appearance
+/// (light or dark), and told about mouse moves, so Focus can bring the bars
+/// back at an edge.
 struct WindowHook: NSViewRepresentable {
     let moved: (NSPoint, CGFloat) -> Void
 
     final class HookView: NSView {
         var moved: ((NSPoint, CGFloat) -> Void)?
         private var monitor: Any?
+        private var themeObserver: NSObjectProtocol?
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             guard let window else { return }
-            window.backgroundColor = Console.page
-            window.appearance = NSAppearance(named: .darkAqua)
+            paint(window)
             window.acceptsMouseMovedEvents = true
             window.isMovableByWindowBackground = false
+            if themeObserver == nil {
+                themeObserver = NotificationCenter.default.addObserver(forName: Appearance.didChange, object: nil, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { if let w = self?.window { self?.paint(w) } }
+                }
+            }
             if monitor == nil {
                 monitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved]) { [weak self] e in
                     if let w = self?.window, e.window === w {
@@ -357,8 +386,14 @@ struct WindowHook: NSViewRepresentable {
             }
         }
 
+        private func paint(_ window: NSWindow) {
+            window.backgroundColor = Console.page
+            window.appearance = NSAppearance(named: Console.dark ? .darkAqua : .aqua)
+        }
+
         deinit {
             if let monitor { NSEvent.removeMonitor(monitor) }
+            if let themeObserver { NotificationCenter.default.removeObserver(themeObserver) }
         }
     }
 

@@ -2,11 +2,13 @@ import {
   editorText,
   expect,
   filesUnder,
+  flush,
   goTo,
   lock,
   newNote,
   profile,
   read,
+  save,
   signIn,
   signUp,
   test,
@@ -38,7 +40,9 @@ test("two browsers edit one note offline, reconnect, and converge", async ({ bro
   await b.page.locator(".cm-content").click();
   await b.page.keyboard.press("ControlOrMeta+End");
   await b.page.keyboard.insertText("from b\n");
-  await a.page.waitForTimeout(700);
+  // Into each outbox while still offline.
+  await flush(a.page);
+  await flush(b.page);
 
   await a.context.setOffline(false);
   await b.context.setOffline(false);
@@ -61,7 +65,7 @@ test("stay unlocked survives a reload; lock wipes it", async ({ browser }) => {
   await newNote(a.page);
   await a.page.keyboard.insertText("# Kept\n");
   await expect(a.page.getByTestId("note-title")).toHaveText("Kept");
-  await a.page.waitForTimeout(1500);
+  await save(a.page);
   await a.page.reload();
   await expect(a.page.getByTestId("note-title")).toHaveText("Kept");
   await lock(a.page);
@@ -88,7 +92,7 @@ test("plaintext canary never reaches the server's data folder", async ({ browser
   await a.page.getByRole("textbox", { name: "Name" }).fill(`${canary} space`);
   await a.page.getByRole("button", { name: "Create workspace" }).click();
   await expect(a.page.getByTestId("space-switcher")).toContainText(canary);
-  await a.page.waitForTimeout(2500);
+  await save(a.page);
 
   const data = process.env.BIKO_E2E_DATA as string;
   const encodings = [

@@ -314,12 +314,12 @@ struct Columns: View {
         .padding(.horizontal, 9)
         .frame(height: rowHeight)
         .background(
-            t == .into ? Color.accentTint : isPicked ? Color.selectedRow : isActive ? Color(nsColor: Console.hex(0x1E2023)) : .clear,
+            t == .into ? Color.accentTint : isPicked ? Color.selectedRow : isActive ? Color.hover : .clear,
             in: RoundedRectangle(cornerRadius: 6)
         )
         .overlay {
             if t == .into { RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accent, lineWidth: 1) }
-            if isActive && focused && t == nil { RoundedRectangle(cornerRadius: 6).strokeBorder(Color(nsColor: Console.hex(0x3A3C41)), lineWidth: 1) }
+            if isActive && focused && t == nil { RoundedRectangle(cornerRadius: 6).strokeBorder(Color.controlHover, lineWidth: 1) }
         }
         .overlay(alignment: t == .after ? .bottom : .top) {
             if t == .before || t == .after { Rectangle().fill(Color.accent).frame(height: 2).padding(.horizontal, 2).offset(y: t == .before ? -1 : 1) }

@@ -20,7 +20,9 @@ export default defineConfig({
   testDir: "e2e",
   timeout: 60_000,
   fullyParallel: false,
-  workers: 1,
+  // Tests don't share state (each signs up its own account, from its own
+  // client address), so two files at a time.
+  workers: 2,
   use: { baseURL: web },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },

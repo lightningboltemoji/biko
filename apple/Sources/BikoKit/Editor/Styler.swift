@@ -57,16 +57,17 @@ public struct Fonts {
 }
 
 /// The editor's colours (docs/decisions/biko.md §2.1).
+/// Read as the note is styled, so a restyle picks up a new theme.
 public enum Palette {
     /// Body text, and headings and strong text above it.
-    public static let text = Console.bodyInk
-    public static let head = Console.head
-    public static let muted = Console.muted
-    public static let marker = Console.faint
-    public static let faint = Console.muted
-    public static let accent = Console.accent
-    public static let rule = Console.rule
-    public static let link = Console.separator
+    public static var text: NSColor { Console.bodyInk }
+    public static var head: NSColor { Console.head }
+    public static var muted: NSColor { Console.muted }
+    public static var marker: NSColor { Console.faint }
+    public static var faint: NSColor { Console.muted }
+    public static var accent: NSColor { Console.accent }
+    public static var rule: NSColor { Console.rule }
+    public static var link: NSColor { Console.separator }
 }
 
 /// A paragraph on a fixed line, its glyphs in the middle of the line as on

@@ -715,7 +715,7 @@ struct HistoryPage: View {
             Timeline(sessions: list, pick: pickSeq, me: model.me) { pickSeq = $0; confirm = false }
                 .frame(height: 108)
         }
-        .background(Color(nsColor: Console.hex(0x121315)))
+        .background(Color.well)
         .hairline(.top)
     }
 
@@ -810,7 +810,7 @@ struct Timeline: View {
                         Text(day.label).font(.mono(10.5)).tracking(0.6).foregroundStyle(Color.muted)
                             .padding(.leading, 8).padding(.top, 6)
                             .frame(width: 72, height: 96, alignment: .topLeading)
-                            .background(Color(nsColor: Console.hex(0x141517)))
+                            .background(Color.wash)
                             .hairline(.leading, .selectedRow)
                     } else {
                         column(day).frame(width: max(220, CGFloat(day.sessions.count) * 60), height: 96).hairline(.leading, .selectedRow)

@@ -4,7 +4,7 @@
 
 # bikō
 
-End-to-end encrypted markdown notes: a Rust server that stores only sealed data, a web app, and a native macOS app. Notes are CRDT edit logs (Loro), sealed on the device before they leave it; the server sees random IDs, padded sizes and timing, and nothing else. [docs/plan.md](docs/plan.md) is the design; [`spec/`](spec/) pins the formats. Both apps share one interface, Console: tabs and synced pins over a dark page, Go to on ⌘K, and a status bar for everything else ([§13](docs/plan.md#13-interface), [docs/decisions/biko.md](docs/decisions/biko.md)).
+End-to-end encrypted markdown notes: a Rust server that stores only sealed data, a web app, and a native macOS app. Notes are CRDT edit logs (Loro), sealed on the device before they leave it; the server sees random IDs, padded sizes and timing, and nothing else. [docs/plan.md](docs/plan.md) is the design; [`spec/`](spec/) pins the formats. Both apps share one interface, Console: tabs and synced pins in a theme you pick or make, Go to on ⌘K, and a status bar for everything else ([§13](docs/plan.md#13-interface), [docs/decisions/biko.md](docs/decisions/biko.md)).
 
 ## Layout
 
@@ -29,6 +29,7 @@ make web       # the web app, into web/dist (prints its hash)
 make server    # the web app, then rust/target/release/biko-server with web/dist embedded
 make serve     # for development: Vite with hot reload on :5173, against a local server
 make app       # apple/build/Biko.app
+make install   # a release build of it into /Applications, replacing a running one
 make icon      # the app icon and the web favicon, from apple/scripts/make-icon.py
 ```
 
@@ -59,7 +60,7 @@ make e2e       # Playwright in Chromium and WebKit: the server serving the web a
 
 ## Signing the Mac app
 
-`make -C apple app` signs with a self-signed certificate named "Biko" when one is in your login keychain, so permissions survive rebuilds, and ad hoc otherwise. Bump `BUILD=<n>` (the bundle version) for each build you hand out. Releases take a Developer ID: `make -C apple universal CODESIGN_IDENTITY=<certificate hash>`, then `make -C apple notarize NOTARY_PROFILE=<profile>`. Without a Team ID the Keychain asks once per build before it hands over the kept session.
+`make -C apple app` signs with a self-signed certificate named "Biko" when one is in your login keychain, so permissions survive rebuilds, and ad hoc otherwise. Bump `BUILD=<n>` (the bundle version) for each build you hand out. Releases take a Developer ID: `make -C apple app CONFIG=release CODESIGN_IDENTITY=<certificate hash>`, then `make -C apple notarize NOTARY_PROFILE=<profile>`. Without a Team ID the Keychain asks once per build before it hands over the kept session.
 
 ## Verifying a web build
 

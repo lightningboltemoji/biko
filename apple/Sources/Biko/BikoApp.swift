@@ -116,6 +116,8 @@ enum Overlay: Equatable {
     case nameVersion(note: String, seq: UInt64, current: String)
     case confirm(Question)
     case folderSettings(String?)
+    case account
+    case theme
 }
 
 /// What the window shows, shared with the menu commands.
@@ -138,6 +140,8 @@ final class AppModel: ObservableObject {
     @Published var follow: Follow?
     @Published var overlay: Overlay?
     @Published var line: StatusLine?
+    /// The account's theme (ThemeViews.swift).
+    @Published var theme = ThemeChoice.standard
     /// The row picked in the columns while they have the keyboard: Pin and
     /// Move to Trash act on it rather than the page.
     var picked: TreeItem?
@@ -541,7 +545,7 @@ final class AppModel: ObservableObject {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         Console.registerFonts()
-        NSApp.appearance = NSAppearance(named: .darkAqua)
+        MainActor.assumeIsolated { AppModel.showCachedTheme() }
     }
 
     /// Keep syncing with no window open; the Dock icon brings it back.
@@ -580,7 +584,6 @@ struct BikoApp: App {
                 .environmentObject(model.tabs)
                 .environmentObject(model.editor)
                 .frame(minWidth: 720, minHeight: 460)
-                .preferredColorScheme(.dark)
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1440, height: 900)

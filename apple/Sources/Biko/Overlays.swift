@@ -53,6 +53,11 @@ struct OverlayHost: View {
                     Dimmed(center: true) { ConfirmDialog(question: q) }
                 case .folderSettings(let folder):
                     Dimmed(center: true) { FolderSettingsSheet(folder: folder) }
+                case .account:
+                    Backdrop()
+                    HStack { Spacer(); AccountMenu().padding(.trailing, 8).padding(.top, 38) }
+                case .theme:
+                    Dimmed(center: true) { ThemeDialog(start: model.theme.custom ?? model.theme.seeds) }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -76,7 +81,7 @@ private struct Dimmed<Content: View>: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            Color(nsColor: Console.hex(0x050506, 0.45)).onTapGesture { model.overlay = nil }
+            Color.scrim.onTapGesture { model.overlay = nil }
             content().padding(.top, center ? 140 : 108)
         }
     }

@@ -1,6 +1,6 @@
-// Console's type and ink (docs/decisions/biko.md §2.1): dark, one amber
-// accent, Inter for the interface and the note, IBM Plex Mono for labels, the
-// raw view and code. Both families ship in the app bundle
+// Console's type and ink (docs/decisions/biko.md §2.1): the theme's colours
+// (Theme.swift), Inter for the interface and the note, IBM Plex Mono for
+// labels, the raw view and code. Both families ship in the app bundle
 // (Contents/Resources/Fonts) and are registered for the process at launch.
 
 import AppKit
@@ -14,43 +14,61 @@ public enum Console {
         NSColor(srgbRed: CGFloat((v >> 16) & 0xff) / 255, green: CGFloat((v >> 8) & 0xff) / 255, blue: CGFloat(v & 0xff) / 255, alpha: alpha)
     }
 
+    /// A colour of the theme on screen, by its name in styles.css (Theme.swift).
+    public static func token(_ name: String, alpha: Double = 1) -> NSColor {
+        Appearance.shared.tokens[name].nsColor(alpha: alpha)
+    }
+
     /// Grounds, back to front.
-    public static let page = hex(0x0F1012)
-    public static let pop = hex(0x161719)
-    public static let raise = hex(0x18191C)
-    public static let press = hex(0x1C1D20)
-    public static let menu = hex(0x1E1F22)
-    public static let selected = hex(0x222428)
+    public static var page: NSColor { token("page") }
+    public static var well: NSColor { token("well") }
+    public static var wash: NSColor { token("wash") }
+    public static var pop: NSColor { token("pop") }
+    public static var raise: NSColor { token("raise") }
+    public static var track: NSColor { token("track") }
+    public static var press: NSColor { token("press") }
+    public static var menu: NSColor { token("menu") }
+    public static var hover: NSColor { token("hover") }
+    public static var selected: NSColor { token("sel") }
     /// Lines: the chrome's hairlines, rules, control borders.
-    public static let chrome = hex(0x1F2023)
-    public static let rule = hex(0x26282C)
-    public static let control = hex(0x2A2C30)
+    public static var chrome: NSColor { token("chrome") }
+    public static var rule: NSColor { token("rule") }
+    public static var control: NSColor { token("ctl") }
+    public static var menuLine: NSColor { token("menu-line") }
+    public static var controlHover: NSColor { token("ctl-hover") }
 
     /// Ink, brightest first.
-    public static let head = hex(0xF2F3F4)
-    public static let ink = hex(0xECEDEE)
-    public static let bodyInk = hex(0xC5C8CE)
-    public static let ink2 = hex(0xB4B7BD)
-    public static let muted = hex(0x8B9099)
+    public static var head: NSColor { token("head") }
+    public static var ink: NSColor { token("ink") }
+    public static var bodyInk: NSColor { token("body") }
+    public static var ink2: NSColor { token("ink2") }
+    public static var muted: NSColor { token("muted") }
     /// Markdown markers and line numbers: only ever on the page or a popover.
-    public static let faint = hex(0x7D828B)
-    public static let separator = hex(0x4A4D53)
+    public static var faint: NSColor { token("faint") }
+    public static var separator: NSColor { token("sep") }
 
     /// The one accent: the caret, focus, the active view, checked tasks,
     /// heading markers in the raw view, pins, primary buttons.
-    public static let accent = hex(0xF5B544)
-    public static let accentTint = hex(0xF5B544, 0.12)
-    public static let ok = hex(0x3DD68C)
-    public static let danger = hex(0xFF7B72)
+    public static var accent: NSColor { token("accent") }
+    public static var accentTint: NSColor { token("accent", alpha: 0.12) }
+    public static var accentHover: NSColor { token("accent-hover") }
+    public static var ok: NSColor { token("ok") }
+    public static var danger: NSColor { token("danger") }
+
+    /// A light page, or a dark one.
+    public static var dark: Bool { Appearance.shared.tokens.dark }
+    /// Behind a dialog or palette: deeper on a dark page.
+    public static var scrim: NSColor { hex(0x050506, dark ? 0.45 : 0.2) }
 
     /// People, in the order biko-core indexes them (`personColor`). You are
     /// always the accent.
-    public static let people: [NSColor] = [0x7C9CFF, 0xFF7A9A, 0x4FD1B5, 0xC792EA, 0xF78C6C, 0xC3E88D, 0x89DDFF].map { hex($0) }
+    public static var people: [NSColor] { Appearance.shared.tokens.people.map { $0.nsColor() } }
 
     /// The colour an account wears, the same on every device.
     public static func color(for account: String, me: String? = nil) -> NSColor {
         if let me, account == me { return accent }
-        return people[Int(personColor(accountId: account)) % people.count]
+        let people = Appearance.shared.tokens.people
+        return people[Int(personColor(accountId: account)) % people.count].nsColor()
     }
 
     // ------------------------------------------------------------ fonts

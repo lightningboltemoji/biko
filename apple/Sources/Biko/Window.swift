@@ -102,6 +102,7 @@ struct TabStrip: View {
                 .foregroundStyle(Color.muted)
             }
             .buttonStyle(ConsoleButtonStyle())
+            AccountButton()
         }
         .padding(.leading, 6)
         .padding(.trailing, 10)
@@ -183,7 +184,7 @@ extension WorkspaceMenu {
         }
         .frame(maxWidth: 220)
         .fixedSize()
-        let r = ImageRenderer(content: face.environment(\.colorScheme, .dark))
+        let r = ImageRenderer(content: face.environment(\.colorScheme, Console.dark ? .dark : .light))
         r.scale = NSScreen.main?.backingScaleFactor ?? 2
         return r.nsImage
     }

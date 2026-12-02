@@ -3,10 +3,10 @@
 #
 #   make app                                    # debug: build/Biko.app
 #   make app CONFIG=release                     # release
-#   make universal                              # arm64 + x86_64 core, release
+#   make install                                # release, into /Applications (CONFIG= for another)
 #   make test                                   # Swift tests
 #   make icon                                   # Resources/AppIcon.icon and the web favicon
-#   make universal CODESIGN_IDENTITY=<Developer ID hash> && make notarize NOTARY_PROFILE=<profile>
+#   make app CONFIG=release CODESIGN_IDENTITY=<Developer ID hash> && make notarize NOTARY_PROFILE=<profile>
 #
 # Signing: a self-signed certificate named "Biko" in the login keychain is used
 # when present (found by its hash); otherwise the build is ad-hoc. Either way,
@@ -40,7 +40,7 @@ BUILD         ?= 1
 SWIFT_CONFIG  := $(if $(filter release,$(CONFIG)),release,debug)
 FIRST_ARCH    := $(firstword $(ARCHS))
 
-.PHONY: all core bindings xcframework app test universal sign notarize clean run icon
+.PHONY: all core bindings xcframework app test sign notarize clean run icon install uninstall
 
 all: app
 
@@ -76,9 +76,6 @@ xcframework: bindings
 	@rm -rf BikoCore.xcframework
 	@xcodebuild -create-xcframework -library build/lib/libbiko_swift.a -headers build/headers -output BikoCore.xcframework >/dev/null
 	@echo "built BikoCore.xcframework for $(ARCHS)"
-
-universal:
-	$(MAKE) app ARCHS="aarch64 x86_64" CONFIG=release
 
 PLIST_SUBST   := -e 's/__BUNDLE_ID__/$(BUNDLE_ID)/g' -e 's/__VERSION__/$(VERSION)/g' -e 's/__BUILD__/$(BUILD)/g' -e 's/__MACOS_MIN__/$(MACOS_MIN)/g'
 
@@ -133,6 +130,34 @@ test: xcframework
 
 run: app
 	open build/Biko.app
+
+# Into /Applications, a release build unless CONFIG says otherwise. bikō keeps
+# syncing with no window open, so a running copy is quit first (as ⌘Q would,
+# so it sends its edits and stops the server inside it cleanly; the first time,
+# macOS asks whether the terminal may control bikō), then the new one opens.
+# The copy in build/ is unregistered, so its share extension doesn't shadow
+# the installed one's.
+INSTALLED     := /Applications/Biko.app
+LSREGISTER    := /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+INSTALL_CONFIG = $(if $(filter command line,$(origin CONFIG)),$(CONFIG),release)
+QUIT_BIKO      = if pgrep -qx Biko; then \
+	  osascript -e 'tell application id "$(BUNDLE_ID)" to quit' >/dev/null || exit 1; \
+	  for i in $$(seq 75); do pgrep -qx Biko || exit 0; sleep 0.2; done; \
+	  echo "bikō didn't quit; quit it and run this again"; exit 1; \
+	fi
+
+install:
+	$(MAKE) app CONFIG=$(INSTALL_CONFIG)
+	@$(QUIT_BIKO)
+	rm -rf $(INSTALLED)
+	ditto build/Biko.app $(INSTALLED)
+	@$(LSREGISTER) -u $(CURDIR)/build/Biko.app 2>/dev/null || true
+	open $(INSTALLED)
+	@echo "installed $(INSTALLED)"
+
+uninstall:
+	@$(QUIT_BIKO)
+	rm -rf $(INSTALLED)
 
 # The mark, drawn by scripts/make-icon.py: Resources/AppIcon.icon and
 # ../web/public/favicon.svg. RENDERS=<dir> also renders every appearance.

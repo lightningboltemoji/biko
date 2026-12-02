@@ -84,6 +84,23 @@ export async function goTo(page: Page, title: string) {
     .click();
 }
 
+/**
+ * ⌘S: flushes the open edits into the outbox at once, rather than 300 ms
+ * after the last keystroke. Works offline too.
+ */
+export async function flush(page: Page) {
+  await page.keyboard.press("ControlOrMeta+KeyS");
+}
+
+/**
+ * ⌘S, then waits for the server to have every edit. The flush and the status
+ * update happen within the keypress, so "synced" can't be the stale one.
+ */
+export async function save(page: Page) {
+  await flush(page);
+  await expect(page.getByRole("status").filter({ hasText: /^synced$/ })).toBeVisible();
+}
+
 /** The account menu's Lock. */
 export async function lock(page: Page) {
   await page.getByRole("button", { name: "Your account" }).click();
@@ -100,12 +117,14 @@ export function editorText(page: Page): Promise<string> {
   });
 }
 
+/** Skips files that vanish while listing: tests in other workers write here too. */
 export function filesUnder(dir: string): string[] {
   const out: string[] = [];
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
-    if (statSync(p).isDirectory()) out.push(...filesUnder(p));
-    else out.push(p);
+    const st = statSync(p, { throwIfNoEntry: false });
+    if (st?.isDirectory()) out.push(...filesUnder(p));
+    else if (st) out.push(p);
   }
   return out;
 }

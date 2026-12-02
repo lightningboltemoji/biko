@@ -159,13 +159,38 @@ function rgb(hex: string): number[] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-describe("styles.css", () => {
-  const css = readFileSync(join(process.cwd(), "src/styles.css"), "utf8");
-  const vars: Record<string, number[]> = {};
-  for (const [k, v] of Object.entries(themeVars(CONSOLE_SEEDS)))
-    if (/^#[0-9a-f]{6}$/i.test(v)) vars[k.slice(2)] = rgb(v);
-  vars.hi = [255, 255, 255];
+function hex(c: number[]): string {
+  return `#${c
+    .map((x) => Math.round(x).toString(16).padStart(2, "0"))
+    .join("")
+    .toUpperCase()}`;
+}
 
+const css = readFileSync(join(process.cwd(), "src/styles.css"), "utf8");
+
+/** Every token styles.css mixes for these colours, worked out as the browser does. */
+function mixed(s: Seeds): Record<string, number[]> {
+  const vars: Record<string, number[]> = {};
+  for (const [k, v] of Object.entries(themeVars(s))) {
+    const h = normalizeHex(v);
+    if (h) vars[k.slice(2)] = rgb(h);
+  }
+  const mix =
+    /--([\w-]+): color-mix\(in srgb, var\(--([\w-]+)\)(?: (\d+(?:\.\d+)?)%)?, var\(--([\w-]+)\)(?: (\d+(?:\.\d+)?)%)?\);/g;
+  const out: Record<string, number[]> = {};
+  for (const m of css.matchAll(mix)) {
+    const [, name, a, pa, b, pb] = m as unknown as string[];
+    const wb = pb ? Number(pb) / 100 : pa ? 1 - Number(pa) / 100 : 0.5;
+    const ca = vars[a as string];
+    const cb = vars[b as string];
+    if (!ca || !cb || !name) continue;
+    vars[name] = ca.map((x, i) => x * (1 - wb) + (cb[i] as number) * wb);
+    out[name] = vars[name];
+  }
+  return out;
+}
+
+describe("styles.css", () => {
   it("paints the first frame in the default theme", () => {
     const root = css.slice(css.indexOf(":root {"));
     for (const k of SEEDS) {
@@ -175,26 +200,63 @@ describe("styles.css", () => {
   });
 
   it("mixes the original palette from Console's six colours", () => {
-    const mix =
-      /--([\w-]+): color-mix\(in srgb, var\(--([\w-]+)\)(?: (\d+(?:\.\d+)?)%)?, var\(--([\w-]+)\)(?: (\d+(?:\.\d+)?)%)?\);/g;
-    const seen: string[] = [];
-    for (const m of css.matchAll(mix)) {
-      const [, name, a, pa, b, pb] = m as unknown as string[];
-      const wb = pb ? Number(pb) / 100 : pa ? 1 - Number(pa) / 100 : 0.5;
-      const ca = vars[a as string];
-      const cb = vars[b as string];
-      if (!ca || !cb || !name) continue;
-      vars[name] = ca.map((x, i) => x * (1 - wb) + (cb[i] as number) * wb);
-      seen.push(name);
-    }
-    for (const [name, hex] of Object.entries(ORIGINAL)) {
-      expect(seen, name).toContain(name);
-      const got = vars[name] as number[];
-      rgb(hex).forEach((want, i) => {
-        expect(Math.abs(Math.round(got[i] as number) - want), `${name} ${hex}`).toBeLessThanOrEqual(
+    const got = mixed(CONSOLE_SEEDS);
+    for (const [name, want] of Object.entries(ORIGINAL)) {
+      const c = got[name];
+      expect(c, name).toBeDefined();
+      rgb(want).forEach((w, i) => {
+        expect(Math.abs(Math.round(c?.[i] as number) - w), `${name} ${want}`).toBeLessThanOrEqual(
           2,
         );
       });
+    }
+  });
+});
+
+/** spec/fixtures/themes.json: what the Mac app checks its themes against. */
+interface Fixture {
+  presets: {
+    id: string;
+    name: string;
+    colors: string[];
+    code: string;
+    dark: boolean;
+    tokens: Record<string, string>;
+    people: string[];
+  }[];
+  codes: { colors: string[]; code: string }[];
+}
+
+describe("spec/fixtures/themes.json", () => {
+  const fixture: Fixture = JSON.parse(
+    readFileSync(join(process.cwd(), "../spec/fixtures/themes.json"), "utf8"),
+  );
+
+  it("lists the presets as they are, with their codes", () => {
+    expect(fixture.presets.map((p) => [p.id, p.name])).toEqual(PRESETS.map((p) => [p.id, p.name]));
+    for (const [i, p] of PRESETS.entries()) {
+      const f = fixture.presets[i];
+      expect(f?.colors, p.id).toEqual(SEEDS.map((k) => p.seeds[k]));
+      expect(f?.code, p.id).toBe(themeCode(p.seeds));
+      expect(f?.dark, p.id).toBe(isDark(p.seeds));
+    }
+  });
+
+  it("has the tokens and people styles.css and theme.ts give each preset", () => {
+    for (const [i, p] of PRESETS.entries()) {
+      const f = fixture.presets[i];
+      const got = Object.fromEntries(Object.entries(mixed(p.seeds)).map(([k, c]) => [k, hex(c)]));
+      expect(f?.tokens, p.id).toEqual(got);
+      const vars = themeVars(p.seeds);
+      expect(f?.people, p.id).toEqual(Array.from({ length: 7 }, (_, j) => vars[`--person-${j}`]));
+    }
+  });
+
+  it("has codes that read back to their colours", () => {
+    for (const v of fixture.codes) {
+      const s = parseTheme(v.colors.join(",")) as Seeds;
+      expect(themeCode(s)).toBe(v.code);
+      expect(parseTheme(v.code)).toEqual(s);
     }
   });
 });
