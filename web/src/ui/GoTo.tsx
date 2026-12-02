@@ -345,7 +345,7 @@ export function GoTo({
   const ref = useRef<HTMLDivElement>(null);
   useDismiss(ref, close);
   return createPortal(
-    <div className="fixed inset-0 z-40 flex justify-center bg-[rgba(5,5,6,0.35)] pt-[12vh]">
+    <div className="fixed inset-0 z-40 flex justify-center bg-[var(--scrim-soft)] pt-[12vh]">
       <div
         ref={ref}
         role="dialog"

@@ -6,6 +6,7 @@ import { loadConfig } from "./core/api";
 import { authAtom, bind, store } from "./state/atoms";
 import { startBiko } from "./state/biko";
 import { forgetTabs, loadTabs } from "./state/tabs";
+import { applyCachedTheme, loadTheme } from "./state/theme";
 import "./styles.css";
 
 /** bikō runs in one tab at a time, so two engines never write the same cache. */
@@ -33,11 +34,13 @@ async function boot(steal = false) {
     store.set(authAtom, { phase: "elsewhere", username: null, accountId: null });
     return;
   }
-  bind(m, { unlocked: loadTabs, signedOut: forgetTabs });
+  bind(m, { unlocked: loadTabs, signedOut: forgetTabs, settings: loadTheme });
   // With "Stay unlocked" material, stay on the splash until the engine answers.
   if (!(await m.resume()))
     store.set(authAtom, { phase: "signedOut", username: null, accountId: null });
 }
+
+applyCachedTheme();
 
 const root = document.getElementById("root");
 if (root) {

@@ -132,15 +132,15 @@ export const markdownKeymap = keymap.of([
 const codeHighlight = HighlightStyle.define([
   {
     tag: [t.keyword, t.controlKeyword, t.definitionKeyword, t.moduleKeyword],
-    color: "#F2F3F4",
+    color: "var(--head)",
     fontWeight: "500",
   },
-  { tag: [t.string, t.special(t.string), t.regexp], color: "#C3E88D" },
-  { tag: [t.number, t.bool, t.null, t.atom], color: "#F78C6C" },
-  { tag: t.comment, color: "#7D828B", fontStyle: "italic" },
-  { tag: [t.typeName, t.className, t.tagName], color: "#89DDFF" },
-  { tag: [t.function(t.variableName), t.function(t.propertyName)], color: "#82AAFF" },
-  { tag: [t.propertyName, t.attributeName, t.operator], color: "#B4B7BD" },
+  { tag: [t.string, t.special(t.string), t.regexp], color: "var(--code-string)" },
+  { tag: [t.number, t.bool, t.null, t.atom], color: "var(--code-number)" },
+  { tag: t.comment, color: "var(--faint)", fontStyle: "italic" },
+  { tag: [t.typeName, t.className, t.tagName], color: "var(--code-type)" },
+  { tag: [t.function(t.variableName), t.function(t.propertyName)], color: "var(--code-fn)" },
+  { tag: [t.propertyName, t.attributeName, t.operator], color: "var(--ink2)" },
 ]);
 
 /**
@@ -153,10 +153,10 @@ const sourceHighlight = HighlightStyle.define([
     class: "cm-md-mk",
   },
   { tag: t.emphasis, fontStyle: "italic" },
-  { tag: t.strong, fontWeight: "600", color: "#F2F3F4" },
+  { tag: t.strong, fontWeight: "600", color: "var(--head)" },
   { tag: t.strikethrough, textDecoration: "line-through" },
-  { tag: t.quote, color: "#8B9099" },
-  { tag: t.monospace, color: "#F2F3F4" },
+  { tag: t.quote, color: "var(--muted)" },
+  { tag: t.monospace, color: "var(--head)" },
 ]);
 
 /** Heading lines in the raw view: their #s in the accent, their text bright. */
@@ -333,17 +333,17 @@ export const theme = EditorView.theme(
     ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--accent)", borderLeftWidth: "2px" },
     ".cm-line": { padding: "0" },
     ".cm-placeholder": { color: "var(--faint)" },
-    ".cm-selectionMatch": { backgroundColor: "rgba(255, 255, 255, 0.06)" },
+    ".cm-selectionMatch": { backgroundColor: "color-mix(in srgb, var(--ink) 6%, transparent)" },
     ".cm-searchMatch": {
-      backgroundColor: "rgba(245, 181, 68, 0.14)",
-      outline: "1px solid rgba(245, 181, 68, 0.45)",
+      backgroundColor: "color-mix(in srgb, var(--accent) 14%, transparent)",
+      outline: "1px solid color-mix(in srgb, var(--accent) 45%, transparent)",
     },
     ".cm-searchMatch.cm-searchMatch-selected": {
       backgroundColor: "var(--accent)",
       color: "var(--page)",
     },
     "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection":
-      { backgroundColor: "rgba(245, 181, 68, 0.24)" },
+      { backgroundColor: "color-mix(in srgb, var(--accent) 24%, transparent)" },
     ".cm-panels": {
       backgroundColor: "var(--page)",
       color: "var(--ink)",

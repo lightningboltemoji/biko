@@ -70,22 +70,26 @@ struct ConsoleButtonStyle: ButtonStyle {
     enum Kind { case bordered, primary, danger, quiet }
     var kind: Kind = .bordered
     var height: CGFloat = 28
+    /// Inter 12.5 unless given. The style sets the label's font, so a `.font`
+    /// outside the button doesn't reach it: the status bar passes its mono here.
+    var font: Font?
 
     func makeBody(configuration: Configuration) -> some View {
-        Styled(configuration: configuration, kind: kind, height: height)
+        Styled(configuration: configuration, kind: kind, height: height, font: font)
     }
 
     struct Styled: View {
         let configuration: Configuration
         let kind: Kind
         let height: CGFloat
+        let font: Font?
         @Environment(\.isEnabled) private var enabled
         @State private var hover = false
 
         var body: some View {
             let pressed = configuration.isPressed
             configuration.label
-                .font(.sans(12.5, weight: kind == .primary ? 600 : 400))
+                .font(font ?? .sans(12.5, weight: kind == .primary ? 600 : 400))
                 .lineLimit(1)
                 .padding(.horizontal, kind == .quiet ? 7 : 10)
                 .frame(height: height)

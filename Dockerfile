@@ -18,10 +18,13 @@
 # or pass --user to match the folder's owner. Arguments after the image
 # replace the default `serve` command line (add --trust-proxy behind a proxy).
 
+# CI builds the binaries outside Docker and replaces this stage with
+# --build-context build=<dir>, holding out/{amd64,arm64}/biko-server, out/tmp
+# and out/data.
 FROM --platform=$BUILDPLATFORM rust:1.98-alpine AS build
-ARG TARGETARCH
 RUN apk add --no-cache musl-dev zig \
- && cargo install cargo-zigbuild --locked
+ && cargo install cargo-zigbuild --version 0.24.1 --locked
+ARG TARGETARCH
 RUN case "$TARGETARCH" in \
       amd64) echo x86_64-unknown-linux-musl ;; \
       arm64) echo aarch64-unknown-linux-musl ;; \
@@ -32,18 +35,21 @@ RUN case "$TARGETARCH" in \
 COPY rust /src/rust
 COPY web/dist /src/web/dist
 WORKDIR /src/rust
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
+# Locked: cargo's own registry lock is outside the mount, so two architectures
+# building at once would unpack the same crates over each other.
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,target=/src/rust/target \
     t="$(cat /rust-target)" \
  && cargo zigbuild -p biko-server --release --locked --target "$t" \
- && mkdir -p /out/tmp /out/data \
- && chmod 1777 /out/tmp \
- && cp "target/$t/release/biko-server" /out/biko-server
+ && mkdir -p "/out/$TARGETARCH" /out/tmp /out/data \
+ && cp "target/$t/release/biko-server" "/out/$TARGETARCH/biko-server"
 
 FROM scratch
-COPY --from=build /out/biko-server /biko-server
-# SQLite wants somewhere for temporary files.
-COPY --from=build /out/tmp /tmp
+ARG TARGETARCH
+COPY --from=build /out/${TARGETARCH}/biko-server /biko-server
+# SQLite wants somewhere for temporary files. --chmod, because copying a
+# folder's contents creates /tmp as 755, which the server's user can't write.
+COPY --from=build --chmod=777 /out/tmp /tmp
 COPY --from=build --chown=65532:65532 /out/data /data
 USER 65532:65532
 VOLUME /data

@@ -377,39 +377,46 @@ struct StatusBar: View {
             } else {
                 PathBar()
                 if let line = model.line {
-                    Text("·").foregroundStyle(Color.separatorInk).padding(.leading, 4)
-                    Text(line.text).foregroundStyle(Color.ink2).lineLimit(1)
-                    if let action = line.action, let run = line.run {
-                        Button(action) { model.line = nil; run() }
-                            .buttonStyle(ConsoleButtonStyle(height: 22))
-                            .font(.mono(11))
+                    HStack(spacing: 8) {
+                        Text("·").foregroundStyle(Color.separatorInk)
+                        Text(line.text).foregroundStyle(Color.ink2).lineLimit(1)
+                        if let action = line.action, let run = line.run {
+                            Button(action) { model.line = nil; run() }
+                                .buttonStyle(ConsoleButtonStyle(height: 22, font: .mono(11)))
+                                .tracking(0.44)
+                        }
                     }
+                    .padding(.leading, 4)
                 }
             }
-            Spacer(minLength: 12)
-            if isNote, let node = model.currentNode, !editor.blank, !(node.note.map { model.freshNotes[$0] != nil } == true && editor.unchanged),
-               let who = node.changed_by_name {
-                Button { if let n = node.note { model.history(note: n) } } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "clock").font(.system(size: 10, weight: .semibold))
-                        Text(node.changed_by_me ? "you" : who).foregroundStyle(Color.person(node.changed_by, me: model.me))
-                        Text("· \(ago(node.changed_at))")
+            // The right-hand group, 14 apart, at least 16 from the path (the
+            // web's gap-3.5 and pl-3 beside the bar's own 4).
+            Spacer(minLength: 8)
+            HStack(spacing: 14) {
+                if isNote, let node = model.currentNode, !editor.blank, !(node.note.map { model.freshNotes[$0] != nil } == true && editor.unchanged),
+                   let who = node.changed_by_name {
+                    Button { if let n = node.note { model.history(note: n) } } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "clock").font(.system(size: 10, weight: .semibold))
+                            Text(node.changed_by_me ? "you" : who).foregroundStyle(Color.person(node.changed_by, me: model.me))
+                            Text("· \(ago(node.changed_at))")
+                        }
                     }
+                    .buttonStyle(ConsoleButtonStyle(kind: .quiet, height: 24, font: .mono(11.5)))
+                    .help("History  ⌘Y")
                 }
-                .buttonStyle(ConsoleButtonStyle(kind: .quiet, height: 24))
-                .help("History  ⌘Y")
+                if isNote, case let .note(n, _) = place, model.freshNotes[n] != nil, editor.blank || editor.unchanged {
+                    Text("\(editor.blank ? "empty" : "unchanged") · discarded on close")
+                }
+                if isNote { Text("\(editor.words.formatted()) \(editor.words == 1 ? "word" : "words")").monospacedDigit() }
+                if case .folder(let f) = place {
+                    let n = model.items.filter { $0.note != nil && isUnder($0, f) }.count
+                    Text("\(n) \(n == 1 ? "note" : "notes")")
+                }
+                SyncState()
+                if isNote { ViewSwitch() }
+                if isNote { IconButton(symbol: "arrow.up.left.and.arrow.down.right", label: "Focus (⌘.)") { model.focus = true } }
             }
-            if isNote, case let .note(n, _) = place, model.freshNotes[n] != nil, editor.blank || editor.unchanged {
-                Text("\(editor.blank ? "empty" : "unchanged") · discarded on close")
-            }
-            if isNote { Text("\(editor.words.formatted()) \(editor.words == 1 ? "word" : "words")").monospacedDigit() }
-            if case .folder(let f) = place {
-                let n = model.items.filter { $0.note != nil && isUnder($0, f) }.count
-                Text("\(n) \(n == 1 ? "note" : "notes")")
-            }
-            SyncState()
-            if isNote { ViewSwitch() }
-            if isNote { IconButton(symbol: "arrow.up.left.and.arrow.down.right", label: "Focus (⌘.)") { model.focus = true } }
         }
         .font(.mono(11.5))
         .foregroundStyle(Color.muted)
@@ -432,7 +439,7 @@ struct StatusBar: View {
         return HStack(spacing: 10) {
             Circle().fill(c).frame(width: 6, height: 6)
             Text("FOLLOWING \(f.name.uppercased())").tracking(0.7).foregroundStyle(c)
-            Button("STOP") { model.follow = nil }.buttonStyle(ConsoleButtonStyle(height: 22)).font(.mono(11))
+            Button("STOP") { model.follow = nil }.buttonStyle(ConsoleButtonStyle(height: 22, font: .mono(11))).tracking(0.44)
         }
         .padding(.leading, 4)
     }
@@ -464,7 +471,7 @@ struct PathBar: View {
                         if i == segs.count - 1 { Image(systemName: "chevron.up").font(.system(size: 7, weight: .bold)) }
                     }
                 }
-                .buttonStyle(ConsoleButtonStyle(kind: .quiet, height: 24))
+                .buttonStyle(ConsoleButtonStyle(kind: .quiet, height: 24, font: .mono(11.5)))
                 .dropDestination(for: String.self) { ids, _ in
                     model.move(ids.flatMap { $0.split(separator: ",").map(String.init) }, to: s.0)
                     return true

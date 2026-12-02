@@ -75,7 +75,11 @@ function Outline({ space, note }: { space: string; note: string }) {
             key={`${h.slug}-${h.from}`}
             href={`#${h.slug}`}
             aria-current={i === section ? "true" : undefined}
-            style={{ background: followed ? `${followed.color}1A` : undefined }}
+            style={{
+              background: followed
+                ? `color-mix(in srgb, ${followed.color} 10%, transparent)`
+                : undefined,
+            }}
             onClick={(e) => {
               e.preventDefault();
               setOver(false);
@@ -244,7 +248,7 @@ function FocusMarks({ space, note }: { space: string; note: string }) {
   const people = (presence[`${space}/${note}`] ?? []).filter((p) => p.selection);
   return (
     <>
-      <div aria-hidden="true" className="absolute top-0 right-0 left-0 z-10 h-0.5 bg-[#1a1b1e]">
+      <div aria-hidden="true" className="absolute top-0 right-0 left-0 z-10 h-0.5 bg-track">
         <div className="h-0.5 bg-accent" style={{ width: `${Math.round(progress * 100)}%` }} />
       </div>
       <div className="pointer-events-none absolute top-[8%] right-0 bottom-[8%] z-10 w-4">

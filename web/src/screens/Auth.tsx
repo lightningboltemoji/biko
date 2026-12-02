@@ -289,7 +289,7 @@ export function SignUp() {
             </label>
           </>
         )}
-        <div className="rounded-lg border border-[rgba(245,181,68,0.35)] bg-[rgba(245,181,68,0.07)] p-3 text-[13px] leading-[1.55] text-ink2">
+        <div className="rounded-lg border border-accent/35 bg-accent/7 p-3 text-[13px] leading-[1.55] text-ink2">
           <p>
             There's no password reset. Forget it{withKey ? " or lose your Secret Key" : ""} and your
             notes are gone.

@@ -19,7 +19,97 @@ export interface MenuItem {
   onSelect: () => void;
 }
 
-export type MenuEntry = MenuItem | "separator";
+/** One of a picker's choices: a round swatch, named only when pointed at. */
+export interface MenuChoice {
+  label: string;
+  /** What the swatch shows (Bubble). */
+  colors: string[];
+  checked?: boolean;
+  /** Pointed at, by the pointer or the keyboard: show it without choosing it. */
+  onPoint?: () => void;
+  onSelect: () => void;
+}
+
+/**
+ * A title over a grid of swatches. At the title's right is the name of the
+ * choice pointed at, or else of the chosen one; the title is an item too.
+ */
+export interface MenuPicker {
+  title: string;
+  /** At the right while the title itself is pointed at: what it does. */
+  titleHint?: string;
+  /** At the right when no choice is checked: a value set some other way. */
+  otherwise?: string;
+  onTitle: () => void;
+  /**
+   * Nothing in the grid is pointed at any more (the pointer left it, the
+   * keyboard moved on, the menu closed): end what `onPoint` showed.
+   */
+  onUnpoint?: () => void;
+  choices: MenuChoice[];
+  columns: number;
+}
+
+export type MenuEntry = MenuItem | MenuPicker | "separator";
+
+function isPicker(e: MenuEntry | undefined): e is MenuPicker {
+  return typeof e === "object" && "choices" in e;
+}
+
+/** Where the pointer or the keyboard can rest: an item, a picker's title, or a choice. */
+interface Stop {
+  entry: number;
+  choice?: number;
+}
+
+function stopsOf(items: MenuEntry[]): Stop[] {
+  const out: Stop[] = [];
+  items.forEach((it, i) => {
+    if (isPicker(it)) {
+      out.push({ entry: i });
+      it.choices.forEach((_, j) => {
+        out.push({ entry: i, choice: j });
+      });
+    } else if (it !== "separator" && !it.disabled) out.push({ entry: i });
+  });
+  return out;
+}
+
+/** The stop an arrow key goes to: down the list, or around a picker's grid. */
+function step(items: MenuEntry[], stops: Stop[], active: number, key: string): number {
+  const n = stops.length;
+  const at = stops[active];
+  const picker = at && items[at.entry];
+  if (at?.choice !== undefined && isPicker(picker)) {
+    const { columns, choices } = picker;
+    const first = active - at.choice;
+    const last = first + choices.length - 1;
+    const row = Math.floor(at.choice / columns);
+    const lastRow = Math.floor((choices.length - 1) / columns);
+    switch (key) {
+      case "ArrowLeft":
+        return Math.max(first, active - 1);
+      case "ArrowRight":
+        return Math.min(last, active + 1);
+      case "ArrowUp":
+        return row > 0 ? active - columns : first - 1;
+      case "ArrowDown":
+        if (row < lastRow) return Math.min(last, active + columns);
+        return (last + 1) % n;
+    }
+  }
+  if (key === "ArrowLeft" || key === "ArrowRight") return active;
+  if (active < 0) return key === "ArrowDown" ? 0 : n - 1;
+  return (active + (key === "ArrowDown" ? 1 : -1) + n) % n;
+}
+
+function activate(items: MenuEntry[], stop: Stop | undefined) {
+  const it = stop && items[stop.entry];
+  if (isPicker(it)) {
+    if (stop?.choice === undefined) it.onTitle();
+    else it.choices[stop.choice]?.onSelect();
+  } else if (it && it !== "separator") it.onSelect();
+}
 
 function hintText(h: Shortcut | string): string {
   return typeof h === "string" ? h : label(h);
@@ -72,10 +162,35 @@ export function Menu({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: at.x, top: at.y });
-  const selectable = items
-    .map((it, i) => (it !== "separator" && !it.disabled ? i : -1))
-    .filter((i) => i >= 0);
+  const stops = stopsOf(items);
+  /** An index into `stops`, or -1; the ref is what key handlers read. */
   const [active, setActive] = useState(-1);
+  const activeRef = useRef(-1);
+  /** The picker whose choice is being shown, until something else is pointed at. */
+  const showing = useRef<MenuPicker | null>(null);
+  const go = (i: number) => {
+    activeRef.current = i;
+    setActive(i);
+    const s = stops[i];
+    const it = s && items[s.entry];
+    if (s?.choice !== undefined && isPicker(it)) {
+      if (showing.current && showing.current !== it) showing.current.onUnpoint?.();
+      showing.current = it;
+      it.choices[s.choice]?.onPoint?.();
+    } else if (showing.current) {
+      showing.current.onUnpoint?.();
+      showing.current = null;
+    }
+  };
+  const point = (entry: number, choice?: number) =>
+    go(stops.findIndex((s) => s.entry === entry && s.choice === choice));
+  const unpoint = () => go(-1);
+  const pick = (entry: number, choice?: number) => {
+    onClose();
+    activate(items, { entry, choice });
+  };
+  // Closing ends a preview; after a pick, it shows what was picked.
+  useEffect(() => () => showing.current?.onUnpoint?.(), []);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -99,20 +214,15 @@ export function Menu({
         e.preventDefault();
         e.stopPropagation();
         onClose();
-      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      } else if (e.key.startsWith("Arrow")) {
         e.preventDefault();
         e.stopPropagation();
-        const idx = selectable.indexOf(active);
-        const next = e.key === "ArrowDown" ? idx + 1 : idx - 1;
-        setActive(selectable[(next + selectable.length) % selectable.length] ?? -1);
-      } else if (e.key === "Enter" && active >= 0) {
+        if (stops.length) go(step(items, stops, activeRef.current, e.key));
+      } else if (e.key === "Enter" && activeRef.current >= 0) {
         e.preventDefault();
         e.stopPropagation();
-        const it = items[active];
-        if (it && it !== "separator") {
-          onClose();
-          it.onSelect();
-        }
+        onClose();
+        activate(items, stops[activeRef.current]);
       }
     };
     window.addEventListener("mousedown", down, true);
@@ -121,8 +231,9 @@ export function Menu({
       window.removeEventListener("mousedown", down, true);
       window.removeEventListener("keydown", key, true);
     };
-  }, [onClose, active, items, selectable]);
+  });
 
+  const on = stops[active];
   return createPortal(
     <div
       ref={ref}
@@ -133,19 +244,25 @@ export function Menu({
       {items.map((it, i) =>
         it === "separator" ? (
           <div key={`sep-${i}`} className="c-menu-sep" />
+        ) : isPicker(it) ? (
+          <PickerRows
+            key={`${i}-${it.title}`}
+            picker={it}
+            pointed={on?.entry === i ? (on.choice ?? "title") : null}
+            point={(choice) => point(i, choice)}
+            unpoint={unpoint}
+            pick={(choice) => pick(i, choice)}
+          />
         ) : (
           <button
             type="button"
             role="menuitem"
             key={`${i}-${it.label}`}
             disabled={it.disabled}
-            onMouseEnter={() => setActive(i)}
-            onMouseLeave={() => setActive(-1)}
-            onClick={() => {
-              onClose();
-              it.onSelect();
-            }}
-            className={`c-menu-item ${active === i ? "is-active" : ""} ${it.danger ? "is-danger" : ""}`}
+            onMouseEnter={() => point(i)}
+            onMouseLeave={unpoint}
+            onClick={() => pick(i)}
+            className={`c-menu-item ${on?.entry === i ? "is-active" : ""} ${it.danger ? "is-danger" : ""}`}
           >
             {it.checked !== undefined && (
               <span className="w-3.5 text-accent">
@@ -164,6 +281,83 @@ export function Menu({
       )}
     </div>,
     document.body,
+  );
+}
+
+/** A picker's title row and its grid of choices. */
+function PickerRows({
+  picker,
+  pointed,
+  point,
+  unpoint,
+  pick,
+}: {
+  picker: MenuPicker;
+  pointed: "title" | number | null;
+  point: (choice?: number) => void;
+  unpoint: () => void;
+  pick: (choice?: number) => void;
+}) {
+  const chosen = picker.choices.find((c) => c.checked)?.label ?? picker.otherwise;
+  const right =
+    pointed === "title"
+      ? (picker.titleHint ?? chosen)
+      : pointed === null
+        ? chosen
+        : picker.choices[pointed]?.label;
+  return (
+    <>
+      <button
+        type="button"
+        role="menuitem"
+        className={`c-menu-item ${pointed === "title" ? "is-active" : ""}`}
+        onMouseEnter={() => point()}
+        onMouseLeave={unpoint}
+        onClick={() => pick()}
+      >
+        <span className="min-w-0 flex-1 truncate">{picker.title}</span>
+        {right && <span className="truncate text-muted">{right}</span>}
+      </button>
+      <fieldset
+        aria-label={picker.title}
+        className="c-picker"
+        onMouseLeave={unpoint}
+        style={{ gridTemplateColumns: `repeat(${picker.columns}, max-content)` }}
+      >
+        {picker.choices.map((c, j) => (
+          <button
+            key={`${j}-${c.label}`}
+            type="button"
+            role="menuitemradio"
+            aria-checked={Boolean(c.checked)}
+            aria-label={c.label}
+            className={`c-bubble-button ${c.checked ? "is-on" : ""} ${pointed === j ? "is-active" : ""}`}
+            onMouseEnter={() => point(j)}
+            onClick={() => pick(j)}
+          >
+            <Bubble colors={c.colors} />
+          </button>
+        ))}
+      </fieldset>
+    </>
+  );
+}
+
+/** A theme in small: a round swatch of its ground with a dot of its accent. */
+export function Bubble({ colors }: { colors: string[] }) {
+  const [ground, ink, accent] = colors;
+  return (
+    <span
+      aria-hidden="true"
+      className="c-bubble"
+      style={
+        {
+          "--b-ground": ground,
+          "--b-ink": ink ?? ground,
+          "--b-accent": accent ?? ink ?? ground,
+        } as React.CSSProperties
+      }
+    />
   );
 }
 
@@ -280,7 +474,7 @@ export function Dialog({
   }, [onClose]);
   return createPortal(
     <div
-      className="fixed inset-0 z-40 flex items-start justify-center bg-[rgba(5,5,6,0.55)] pt-[14vh]"
+      className="fixed inset-0 z-40 flex items-start justify-center bg-[var(--scrim)] pt-[14vh]"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div

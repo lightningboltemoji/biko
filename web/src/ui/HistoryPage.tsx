@@ -187,7 +187,7 @@ function Timeline({
                           />
                           <span
                             aria-hidden="true"
-                            className="absolute top-[18px] -ml-[4.5px] h-[9px] w-[9px] rounded-full bg-accent shadow-[0_0_0_3px_#121315]"
+                            className="absolute top-[18px] -ml-[4.5px] h-[9px] w-[9px] rounded-full bg-accent shadow-[0_0_0_3px_var(--well)]"
                             style={{ left: `${left}%` }}
                           />
                         </>
@@ -431,7 +431,7 @@ export function HistoryPage({
         {confirm && pick && (
           <section
             aria-label="Confirm restore"
-            className="flex flex-none flex-wrap items-center gap-x-3.5 gap-y-2.5 border-t border-[rgba(245,181,68,0.35)] bg-[rgba(245,181,68,0.07)] py-2.5 pr-3.5 pl-6"
+            className="flex flex-none flex-wrap items-center gap-x-3.5 gap-y-2.5 border-t border-accent/35 bg-accent/7 py-2.5 pr-3.5 pl-6"
           >
             <Icon name="restore" size={16} className="text-accent" />
             <span className="min-w-0 text-[13px] text-ink2">
@@ -440,7 +440,7 @@ export function HistoryPage({
             </span>
             <div className="ml-auto flex items-center gap-2 text-[12.5px]">
               <button type="button" className="c-btn c-btn-primary pr-2.5 pl-3" onClick={restore}>
-                Restore <kbd className="text-[11px] font-medium text-[#4a3a17]">↵</kbd>
+                Restore <kbd className="text-[11px] font-medium text-page/75">↵</kbd>
               </button>
               <button
                 type="button"
@@ -463,10 +463,7 @@ export function HistoryPage({
           </section>
         )}
 
-        <section
-          aria-label="Version timeline"
-          className="flex-none border-t border-chrome bg-[#121315]"
-        >
+        <section aria-label="Version timeline" className="flex-none border-t border-chrome bg-well">
           <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 pt-2.5 pr-3.5 pb-1.5 pl-6 font-mono text-[11.5px]">
             {pick && (
               <span className="flex items-center gap-2 text-ink">

@@ -24,12 +24,14 @@ import {
   showSpace,
   tabsAtom,
 } from "../state/tabs";
+import { chooseTheme, previewTheme, themeAtom } from "../state/theme";
 import type { Actions } from "./actions";
 import { notesUnder } from "./data";
 import { Icon } from "./icons";
 import { keys, label, spaceKey } from "./keys";
 import { colorOf, initial } from "./people";
 import { menuAtButton, useMenu } from "./primitives";
+import { PRESETS, type Seeds } from "./theme";
 import { exportSpace, importFolder } from "./transfer";
 
 /** The drag payload for a tab or row being moved onto a folder. */
@@ -342,11 +344,15 @@ function People({ space, note }: { space: string; note: string | null }) {
   );
 }
 
+/** A theme's bubble: its page, ink and accent. */
+const bubble = (s: Seeds) => [s.page, s.ink, s.accent];
+
 function Account() {
   const auth = useAtomValue(authAtom);
   const menu = useMenu();
   const setOverlay = useSetAtom(overlayAtom);
   const tabs = useAtomValue(tabsAtom);
+  const theme = useAtomValue(themeAtom);
   const name = auth.username ?? "";
   return (
     <>
@@ -366,6 +372,23 @@ function Account() {
               onSelect: () =>
                 tabs.space && open({ kind: "settings", space: tabs.space }, { newTab: true }),
             },
+            "separator",
+            {
+              title: "Theme",
+              titleHint: "Customize…",
+              otherwise: theme.id === "custom" ? "Custom" : undefined,
+              onTitle: () => setOverlay({ kind: "theme" }),
+              onUnpoint: () => previewTheme(null),
+              columns: 5,
+              choices: PRESETS.map((p) => ({
+                label: p.name,
+                colors: bubble(p.seeds),
+                checked: theme.id === p.id,
+                onPoint: () => previewTheme(p.seeds),
+                onSelect: () => chooseTheme({ id: p.id, custom: theme.custom }),
+              })),
+            },
+            "separator",
             { label: "Lock", onSelect: () => biko().call((e) => e.lock()) },
             {
               label: "Sign out…",

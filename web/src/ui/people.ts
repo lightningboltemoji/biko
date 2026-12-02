@@ -1,25 +1,13 @@
 // People: one colour per account, the same on every device (biko-core picks
-// the index), and the accent for you.
+// the index), and the accent for you. The colours themselves come from the
+// theme (theme.ts), so these are CSS variables, not values.
 
 import { personColor } from "../wasm/pkg/biko_wasm";
 
-/** decisions/biko.md §2.1, in the order biko-core indexes them. */
-export const PERSON_COLORS = [
-  "#7C9CFF",
-  "#FF7A9A",
-  "#4FD1B5",
-  "#C792EA",
-  "#F78C6C",
-  "#C3E88D",
-  "#89DDFF",
-] as const;
-
-export const YOU = "#F5B544";
-
 export function colorOf(account: string | null | undefined, me?: string | null): string {
-  if (!account) return "#8B9099";
-  if (me && account === me) return YOU;
-  return PERSON_COLORS[personColor(account)] ?? PERSON_COLORS[0];
+  if (!account) return "var(--muted)";
+  if (me && account === me) return "var(--accent)";
+  return `var(--person-${personColor(account)})`;
 }
 
 export function initial(name: string): string {

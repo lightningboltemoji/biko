@@ -120,7 +120,9 @@ export const peersField = StateField.define<DecorationSet>({
           ranges.push(
             Decoration.mark({
               class: "cm-peer-sel",
-              attributes: { style: `background-color: ${color}33` },
+              attributes: {
+                style: `background-color: color-mix(in srgb, ${color} 20%, transparent)`,
+              },
             }).range(Math.min(a, h), Math.max(a, h)),
           );
         }

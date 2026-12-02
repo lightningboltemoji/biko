@@ -58,6 +58,7 @@ import { Settings } from "./Settings";
 import { currentSlug, Share } from "./Share";
 import { StatusBar, setViewMode } from "./StatusBar";
 import { TabStrip } from "./TabStrip";
+import { ThemeDialog } from "./ThemeDialog";
 import { TrashPage } from "./TrashPage";
 
 /** Overlays that take the keyboard: the app's shortcuts wait until they close. */
@@ -427,6 +428,7 @@ export function Shell() {
           onClose={close}
         />
       )}
+      {overlay?.kind === "theme" && <ThemeDialog />}
       {overlay?.kind === "newSpace" && <NewSpace />}
       {overlay?.kind === "renameSpace" && (
         <RenameSpace space={overlay.space} current={space.name} />

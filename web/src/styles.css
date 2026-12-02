@@ -111,61 +111,101 @@
     U+A720-A7FF;
 }
 
-/* Every colour is a token (decisions/biko.md §2.1), so a light theme can come
-   later without touching components. */
-@theme {
+/* Every colour is a token (decisions/biko.md §2.1). Tailwind's colours are the
+   variables below, so a theme only sets those. */
+@theme inline {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-page: #0f1012;
-  --color-pop: #161719;
-  --color-raise: #18191c;
-  --color-press: #1c1d20;
-  --color-menu: #1e1f22;
-  --color-sel: #222428;
-  --color-chrome: #1f2023;
-  --color-rule: #26282c;
-  --color-ctl: #2a2c30;
-  --color-menu-line: #2e3034;
-  --color-ctl-hover: #3a3c41;
+  --color-page: var(--page);
+  --color-well: var(--well);
+  --color-wash: var(--wash);
+  --color-pop: var(--pop);
+  --color-raise: var(--raise);
+  --color-track: var(--track);
+  --color-press: var(--press);
+  --color-menu: var(--menu);
+  --color-hover: var(--hover);
+  --color-sel: var(--sel);
+  --color-chrome: var(--chrome);
+  --color-rule: var(--rule);
+  --color-ctl: var(--ctl);
+  --color-menu-line: var(--menu-line);
+  --color-ctl-hover: var(--ctl-hover);
 
-  --color-head: #f2f3f4;
-  --color-ink: #ecedee;
-  --color-body: #c5c8ce;
-  --color-ink2: #b4b7bd;
-  --color-muted: #8b9099;
-  --color-faint: #7d828b;
-  --color-sep: #4a4d53;
+  --color-head: var(--head);
+  --color-ink: var(--ink);
+  --color-body: var(--body);
+  --color-ink2: var(--ink2);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-sep: var(--sep);
 
-  --color-accent: #f5b544;
-  --color-ok: #3dd68c;
-  --color-danger: #ff7b72;
+  --color-accent: var(--accent);
+  --color-accent-tint: var(--accent-tint);
+  --color-ok: var(--ok);
+  --color-danger: var(--danger);
 }
 
+/* A theme is six colours (src/ui/theme.ts): the page, ink, muted ink, the
+   accent, ok and danger. The rest is mixed from them here. Each mix was
+   fitted to the original Console palette, which it reproduces to within 1/255,
+   so a light page gets the same steps in the other direction. theme.ts also
+   sets the variables that depend on which way that is: --hi, the shadows and
+   scrims, the people and the code colours. */
 :root {
-  --page: #0f1012;
-  --pop: #161719;
-  --raise: #18191c;
-  --press: #1c1d20;
-  --menu: #1e1f22;
-  --sel: #222428;
-  --chrome: #1f2023;
-  --rule: #26282c;
-  --ctl: #2a2c30;
-  --menu-line: #2e3034;
-  --ctl-hover: #3a3c41;
-  --head: #f2f3f4;
-  --ink: #ecedee;
-  --body: #c5c8ce;
-  --ink2: #b4b7bd;
-  --muted: #8b9099;
-  --faint: #7d828b;
-  --sep: #4a4d53;
-  --accent: #f5b544;
-  --accent-tint: rgba(245, 181, 68, 0.12);
-  --ok: #3dd68c;
-  --danger: #ff7b72;
+  /* The default theme's (Tokyo), for the first frame; theme.ts takes over. */
+  --page: #0b0b17;
+  --ink: #eeedfb;
+  --muted: #8e8bb0;
+  --accent: #ff3ea5;
+  --ok: #2ee6c5;
+  --danger: #ff6a4d;
+
+  /* Grounds and lines, back to front: from the page toward muted ink. */
+  --well: color-mix(in srgb, var(--page), var(--muted) 2.32%);
+  --wash: color-mix(in srgb, var(--page), var(--muted) 4%);
+  --pop: color-mix(in srgb, var(--page), var(--muted) 5.42%);
+  --raise: color-mix(in srgb, var(--page), var(--muted) 7.24%);
+  --track: color-mix(in srgb, var(--page), var(--muted) 8.79%);
+  --press: color-mix(in srgb, var(--page), var(--muted) 10.34%);
+  --menu: color-mix(in srgb, var(--page), var(--muted) 11.88%);
+  --hover: color-mix(in srgb, var(--page), var(--muted) 12.41%);
+  --chrome: color-mix(in srgb, var(--page), var(--muted) 12.66%);
+  --sel: color-mix(in srgb, var(--page), var(--muted) 15.78%);
+  --rule: color-mix(in srgb, var(--page), var(--muted) 18.87%);
+  --ctl: color-mix(in srgb, var(--page), var(--muted) 21.97%);
+  --menu-line: color-mix(in srgb, var(--page), var(--muted) 25.07%);
+  --ctl-hover: color-mix(in srgb, var(--page), var(--muted) 34.63%);
+  --sep: color-mix(in srgb, var(--page), var(--muted) 47.81%);
+  --faint: color-mix(in srgb, var(--page), var(--muted) 89.16%);
+
+  /* Ink, from muted toward the brightest. --hi is white on a dark page and
+     black on a light one. */
+  --ink2: color-mix(in srgb, var(--muted), var(--ink) 42.18%);
+  --body: color-mix(in srgb, var(--muted), var(--ink) 60.67%);
+  --head: color-mix(in srgb, var(--ink), var(--hi) 33%);
+  --hi: #fff;
+
+  --accent-tint: color-mix(in srgb, var(--accent) 12%, transparent);
+  --accent-hover: color-mix(in srgb, var(--accent) 85%, var(--hi));
   --shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+  --scrim: rgba(5, 5, 6, 0.55);
+  --scrim-soft: rgba(5, 5, 6, 0.35);
+
+  /* People, in the order biko-core indexes them (people.ts), and code. */
+  --person-0: #7c9cff;
+  --person-1: #ff7a9a;
+  --person-2: #4fd1b5;
+  --person-3: #c792ea;
+  --person-4: #f78c6c;
+  --person-5: #c3e88d;
+  --person-6: #89ddff;
+  --code-string: #c3e88d;
+  --code-number: #f78c6c;
+  --code-type: #89ddff;
+  --code-fn: #82aaff;
+
   --font-ui: var(--font-sans);
   color-scheme: dark;
 }
@@ -174,6 +214,24 @@ html,
 body,
 #root {
   height: 100%;
+}
+
+/* While the theme changes (state/theme.ts), every colour eases to the new
+   one. The tokens are variables, so even the mixed ones move. */
+html.theme-fade,
+html.theme-fade *,
+html.theme-fade *::before,
+html.theme-fade *::after {
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease,
+    border-color 0.3s ease,
+    outline-color 0.3s ease,
+    text-decoration-color 0.3s ease,
+    caret-color 0.3s ease,
+    box-shadow 0.3s ease,
+    fill 0.3s ease,
+    stroke 0.3s ease !important;
 }
 
 body {
@@ -188,7 +246,7 @@ body {
 
 @layer base {
   ::selection {
-    background: rgba(245, 181, 68, 0.28);
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
     color: var(--head);
   }
 
@@ -307,8 +365,8 @@ body {
     font-weight: 600;
   }
   .c-btn-primary:hover {
-    background: #f7c160;
-    border-color: #f7c160;
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
   }
   .c-btn-danger {
     color: var(--danger);
@@ -465,7 +523,7 @@ body {
   .c-pop-row:hover,
   .c-pop-row[aria-selected="true"],
   .c-pop-row.is-active {
-    background: #1e2023;
+    background: var(--hover);
     color: var(--ink);
   }
   .c-pop-row.is-current {
@@ -511,6 +569,43 @@ body {
     height: 1px;
     margin: 4px 0;
     background: var(--menu-line);
+  }
+  /* A picker's grid of themes (primitives.tsx), under its title row. */
+  /* Spread to the row's edges: the first swatch lines up with the title, the
+     last with the name at its right. */
+  .c-picker {
+    display: grid;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 2px 6px 6px;
+  }
+  .c-bubble-button {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+  }
+  .c-bubble-button:hover,
+  .c-bubble-button.is-active {
+    box-shadow: inset 0 0 0 1.5px var(--sep);
+  }
+  .c-bubble-button.is-on {
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+  }
+  /* A theme in small: its ground with a dot of its accent. */
+  .c-bubble {
+    display: block;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle closest-side,
+      var(--b-accent) 0 40%,
+      var(--b-ground) calc(40% + 0.75px)
+    );
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent);
   }
 
   /* ------------------------------------------------------------ columns */
@@ -601,7 +696,7 @@ body {
   }
   .c-col-row:hover,
   .c-col-row.is-active {
-    background: #1e2023;
+    background: var(--hover);
     color: var(--ink);
   }
   .c-col-row.is-picked {
@@ -721,7 +816,7 @@ body {
     color: var(--ink);
   }
   .c-choice.is-on {
-    border-color: rgba(245, 181, 68, 0.55);
+    border-color: color-mix(in srgb, var(--accent) 55%, transparent);
     background: var(--accent-tint);
     color: var(--head);
   }
@@ -817,6 +912,31 @@ body {
   }
   .c-field:focus-within {
     border-color: var(--ctl-hover);
+  }
+  /* The system colour picker's button, as a chip beside a field. */
+  .c-color {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid var(--ctl);
+    border-radius: 6px;
+    background: none;
+    cursor: pointer;
+  }
+  .c-color:hover {
+    border-color: var(--ctl-hover);
+  }
+  .c-color::-webkit-color-swatch-wrapper {
+    padding: 3px;
+  }
+  .c-color::-webkit-color-swatch {
+    border: none;
+    border-radius: 3px;
+  }
+  .c-color::-moz-color-swatch {
+    border: none;
+    border-radius: 3px;
   }
   .c-field input,
   .c-input {
@@ -1000,7 +1120,7 @@ body {
     background: var(--raise);
   }
   .c-table tr:hover {
-    background: #141518;
+    background: var(--wash);
   }
 
   /* ------------------------------------------------------------ narrow windows */
@@ -1259,10 +1379,19 @@ body {
   border-color: var(--muted);
 }
 .cm-md-checkbox.is-checked {
+  position: relative;
   background: var(--accent);
   border-color: var(--accent);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.2 8.3l2.5 2.4L11.8 5.6' fill='none' stroke='%230F1012' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-size: 100%;
+}
+/* The tick, in the page's colour as button text on the accent is. */
+.cm-md-checkbox.is-checked::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--page);
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.2 8.3l2.5 2.4L11.8 5.6' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 100% no-repeat;
 }
 .cm-md-rendered .cm-md-done {
   color: var(--muted);
@@ -1478,7 +1607,7 @@ body {
   font-weight: 600;
 }
 .cm-md-source .cm-activeLine {
-  background: rgba(255, 255, 255, 0.025);
+  background: color-mix(in srgb, var(--ink) 2.5%, transparent);
 }
 .cm-md-source .cm-gutters {
   background: transparent;
@@ -1530,5 +1659,5 @@ body {
   white-space: pre-wrap;
 }
 .c-hatch {
-  background: repeating-linear-gradient(135deg, #141517 0 5px, #121315 5px 10px);
+  background: repeating-linear-gradient(135deg, var(--wash) 0 5px, var(--well) 5px 10px);
 }

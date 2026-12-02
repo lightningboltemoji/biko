@@ -76,6 +76,7 @@ export type Overlay =
   | { kind: "browse"; folder: string | null; x: number; y: number }
   | { kind: "folderSettings"; folder: string | null }
   | { kind: "share" }
+  | { kind: "theme" }
   | { kind: "newSpace" }
   | { kind: "renameSpace"; space: string }
   | { kind: "rename"; node: string }
@@ -121,7 +122,12 @@ let bound = false;
 /** Keeps the atoms in step with the engine. */
 export function bind(
   m: Biko,
-  hooks: { unlocked: (accountId: string) => void; signedOut: () => void },
+  hooks: {
+    unlocked: (accountId: string) => void;
+    signedOut: () => void;
+    /** The settings document changed; `unlocked` when it's newly readable. */
+    settings: (unlocked: boolean) => void;
+  },
 ) {
   if (bound) return;
   bound = true;
@@ -129,6 +135,7 @@ export function bind(
   m.on((ev) => {
     if (ev === "SpacesChanged") {
       refreshSpaces();
+      hooks.settings(false);
       store.set(settingsRevAtom, (n) => n + 1);
       store.set(treeRevAtom, (n) => n + 1);
       return;
@@ -153,6 +160,7 @@ export function bind(
         const view = m.engine.pref("view");
         if (view === "raw" || view === "rendered" || view === "split")
           store.set(viewModeAtom, view);
+        hooks.settings(true);
         refreshSpaces();
       } else {
         store.set(authAtom, {
