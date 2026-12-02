@@ -1,3 +1,7 @@
+<p align="center">
+  <img width="190" height="190" alt="image" src="https://github.com/user-attachments/assets/7819c1c2-a1c2-4fae-9fbc-ec1d3acad419" />
+</p>
+
 # bikō
 
 End-to-end encrypted markdown notes: a Rust server that stores only sealed data, a web app, and a native macOS app. Notes are CRDT edit logs (Loro), sealed on the device before they leave it; the server sees random IDs, padded sizes and timing, and nothing else. [docs/plan.md](docs/plan.md) is the design; [`spec/`](spec/) pins the formats. Both apps share one interface, Console: tabs and synced pins over a dark page, Go to on ⌘K, and a status bar for everything else ([§13](docs/plan.md#13-interface), [docs/decisions/biko.md](docs/decisions/biko.md)).
