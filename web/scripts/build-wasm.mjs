@@ -25,7 +25,13 @@ const rustflags = [
   `--remap-path-prefix=${cargoHome}=/cargo`,
   `--remap-path-prefix=${root}=/biko`,
 ];
-const env = { ...process.env, CARGO_ENCODED_RUSTFLAGS: rustflags.join("\x1f") };
+// The host Cargo runs on would also end up in the wasm, through the symbol
+// hashes; rustc-host.sh has every machine report the same one.
+const env = {
+  ...process.env,
+  CARGO_ENCODED_RUSTFLAGS: rustflags.join("\x1f"),
+  RUSTC_WRAPPER: join(here, "rustc-host.sh"),
+};
 const run = (cmd, args) => execFileSync(cmd, args, { stdio: "inherit", cwd: workspace, env });
 const which = (name) => {
   const local = join(homedir(), ".cargo", "bin", name);
