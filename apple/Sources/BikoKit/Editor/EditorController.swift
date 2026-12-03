@@ -543,6 +543,8 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         }
     }
 
+    /// True whenever the pasteboard held files, even if adding them failed, so
+    /// they're never pasted as text instead.
     func pasteAttachments(from pb: NSPasteboard, at pos: Int) -> Bool {
         guard canWrite else { return false }
         var files: [(name: String, mime: String, data: Data)] = []

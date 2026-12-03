@@ -61,6 +61,14 @@ fn unicode_to_utf16(text: &str, pos: usize) -> usize {
     text.chars().take(pos).map(char::len_utf16).sum()
 }
 
+/// What this account saw first for a contact, against the keys offered now.
+#[derive(Default)]
+struct ContactCheck {
+    known: bool,
+    key_changed: bool,
+    verified: bool,
+}
+
 impl Account {
     fn my_code_with(&self, other: &AccountId, x: &[u8], ed: &[u8]) -> String {
         safety_code(
@@ -70,10 +78,14 @@ impl Account {
     }
 
     /// Compares keys with what we saw first for this account.
-    fn check_contact(&self, id: &AccountId, x: &[u8], ed: &[u8]) -> (bool, bool, bool) {
+    fn check_contact(&self, id: &AccountId, x: &[u8], ed: &[u8]) -> ContactCheck {
         match self.settings().and_then(|s| s.contact(id)) {
-            None => (false, false, false),
-            Some(c) => (true, c.x25519_public != x || c.ed25519_public != ed, c.verified),
+            None => ContactCheck::default(),
+            Some(c) => ContactCheck {
+                known: true,
+                key_changed: c.x25519_public != x || c.ed25519_public != ed,
+                verified: c.verified,
+            },
         }
     }
 
@@ -118,8 +130,7 @@ impl Account {
             .iter()
             .map(|m| {
                 let is_me = m.account_id == self.id;
-                let (_, changed, verified) =
-                    self.check_contact(&m.account_id, &m.x25519_public, &m.ed25519_public);
+                let check = self.check_contact(&m.account_id, &m.x25519_public, &m.ed25519_public);
                 Member {
                     account_id: m.account_id,
                     username: m.username.clone(),
@@ -130,8 +141,8 @@ impl Account {
                     } else {
                         self.my_code_with(&m.account_id, &m.x25519_public, &m.ed25519_public)
                     },
-                    verified,
-                    key_changed: changed,
+                    verified: check.verified,
+                    key_changed: check.key_changed,
                 }
             })
             .collect()
@@ -286,7 +297,7 @@ impl Account {
                 if k.account_id == self.id {
                     return io.done(op, OpResult::err("bad_request", "That's you."));
                 }
-                let (known, mut key_changed, _) =
+                let ContactCheck { known, mut key_changed, .. } =
                     self.check_contact(&k.account_id, &k.x25519_public, &k.ed25519_public);
                 // The same name under another account is a change too.
                 if let Some(s) = self.settings() {

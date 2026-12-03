@@ -1,7 +1,6 @@
 // React never re-renders the editor: the view lives in a ref, and every change
 // goes through a transaction.
 
-import { syntaxTree } from "@codemirror/language";
 import { EditorState, type Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { useAtomValue, useSetAtom } from "jotai";
@@ -338,9 +337,7 @@ function readings(note: string) {
   let timer = 0;
   return EditorView.updateListener.of((u) => {
     if (u.geometryChanged || u.viewportChanged) window.dispatchEvent(new Event(GEOMETRY));
-    // The parser reaching further down a long note changes nothing we read,
-    // since the outline comes from biko-core.
-    if (!u.docChanged && syntaxTree(u.startState) === syntaxTree(u.state)) return;
+    // Only edits matter: the outline comes from biko-core, not the parser.
     if (!u.docChanged) return;
     if (editorView.current === u.view)
       noteBlank(note, u.state.doc.length, () => u.state.doc.toString());

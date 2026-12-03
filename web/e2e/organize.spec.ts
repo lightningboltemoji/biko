@@ -116,7 +116,7 @@ test("a folder's sort order, and its settings: a dated template for new notes", 
     const p = (n: number) => String(n).padStart(2, "0");
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   });
-  await expect(dialog.locator("pre")).toContainText(`# ${today}`);
+  await expect(dialog.locator(".c-tpl-preview")).toContainText(today);
 
   await dialog.getByRole("button", { name: "See all" }).click();
   const tokens = page.getByRole("dialog", { name: "Date tokens" });
@@ -271,7 +271,8 @@ test("tabs, pins and a pinned folder's launcher", async ({ browser }) => {
   await expect(launcher).toContainText("open");
   await page.keyboard.press("Escape");
 
-  // A pinned note is a tab that doesn't close; Back returns in a tab.
+  // A pinned note opens from its pin, not in a second tab: the only tab that
+  // can close is the one it was written in.
   await page.keyboard.press("ControlOrMeta+KeyP");
   await expect(pinned).toContainText("Lisbon");
   const tabs = page.getByRole("navigation", { name: "Open tabs" });
