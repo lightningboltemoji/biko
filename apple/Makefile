@@ -34,7 +34,8 @@ BUNDLE_ID     ?= zip.tanner.biko
 # The oldest macOS the app runs on, for the core, the asset catalog and both
 # Info.plists. Package.swift's platforms says the same.
 MACOS_MIN     := 26.0
-VERSION       ?= 0.1.0
+# CFBundleShortVersionString: rust/Cargo.toml's, which `make release` sets.
+VERSION       ?= $(shell sed -n '/^\[workspace\.package\]/,/^\[/ s/^version = "\(.*\)"$$/\1/p' $(RUST)/Cargo.toml)
 # CFBundleVersion: bump it for each build you hand out (caches key on it).
 BUILD         ?= 1
 SWIFT_CONFIG  := $(if $(filter release,$(CONFIG)),release,debug)

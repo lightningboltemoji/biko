@@ -1,7 +1,7 @@
 # Entry points for the whole repository. Each part also builds on its own:
 # rust/ is a Cargo workspace, web/ a Bun package, apple/ has its own Makefile.
 
-.PHONY: all web server serve image app install icon test e2e check
+.PHONY: all web server serve image app install icon test e2e check release
 
 all: server
 
@@ -75,3 +75,8 @@ e2e: server
 check:
 	cd rust && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo deny check
 	cd web && bun run typecheck && bun run lint && bun run licenses
+
+# `make release VERSION=0.1.1`: sets the version, commits, tags v0.1.1 and pushes
+# main and the tag, which runs the Release workflow (scripts/release.sh).
+release:
+	scripts/release.sh "$(VERSION)"
