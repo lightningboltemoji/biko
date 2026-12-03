@@ -83,6 +83,52 @@ final class MarkdownTests: XCTestCase {
         XCTAssertTrue(shown.allSatisfy { $0.code != nil })
     }
 
+    /// A list item's text starts in the same place whether its marker shows
+    /// or not, whatever the marker, and each level of nesting steps in by one
+    /// marker column (the web's --md-mark).
+    func testListTextStaysPutWhenMarkersShow() {
+        func textX(_ doc: String, caret: Int?, at index: Int) -> CGFloat {
+            let storage = NSTextStorage(string: doc)
+            let sel = caret.map { [NSRange(location: $0, length: 0)] } ?? []
+            Styler.style(text: doc as NSString, spans: Styler.spans(doc), selection: sel, mode: .rendered).apply(to: storage)
+            let lm = NSLayoutManager()
+            let tc = NSTextContainer(size: CGSize(width: 2000, height: 10000))
+            tc.lineFragmentPadding = 0
+            lm.addTextContainer(tc)
+            storage.addLayoutManager(lm)
+            lm.ensureLayout(for: tc)
+            let g = lm.glyphIndexForCharacter(at: index)
+            return lm.lineFragmentRect(forGlyphAt: g, effectiveRange: nil).minX + lm.location(forGlyphAt: g).x
+        }
+        for doc in ["- milk", "* milk", "+ milk", "- [ ] milk", "- [x] milk", "1. milk", "10. milk", "-   milk"] {
+            let i = (doc as NSString).range(of: "milk").location
+            let hidden = textX(doc, caret: nil, at: i)
+            XCTAssertEqual(hidden, Console.hang + Console.listMark, accuracy: 0.5, doc)
+            XCTAssertEqual(textX(doc, caret: 0, at: i), hidden, accuracy: 0.5, "\(doc), marker shown")
+            XCTAssertEqual(textX(doc, caret: i, at: i), hidden, accuracy: 0.5, "\(doc), caret at the text")
+        }
+        let nested = "- a\n  - b\n    1. c\n> - d"
+        for (word, depth) in [("b", 2), ("c", 3)] {
+            let i = (nested as NSString).range(of: word).location
+            XCTAssertEqual(textX(nested, caret: nil, at: i), Console.hang + CGFloat(depth) * Console.listMark, accuracy: 0.5, word)
+            XCTAssertEqual(textX(nested, caret: i, at: i), Console.hang + CGFloat(depth) * Console.listMark, accuracy: 0.5, word)
+        }
+        // In a quote, after the quote's own indent, and its ">" hangs too.
+        let d = (nested as NSString).range(of: "d").location
+        let quoted = textX(nested, caret: nil, at: d)
+        XCTAssertEqual(textX(nested, caret: d - 4, at: d), quoted, accuracy: 0.5)
+    }
+
+    /// Bare URLs are links, as on the web.
+    func testBareURLsAreLinks() {
+        let text = "see https://example.com/a and www.loro.dev."
+        let storage = NSTextStorage(string: text)
+        Styler.style(text: text as NSString, spans: Styler.spans(text), selection: [], mode: .rendered).apply(to: storage)
+        XCTAssertEqual(storage.attribute(.bikoURL, at: 6, effectiveRange: nil) as? String, "https://example.com/a")
+        XCTAssertEqual(storage.attribute(.bikoURL, at: 34, effectiveRange: nil) as? String, "https://www.loro.dev")
+        XCTAssertNil(storage.attribute(.bikoURL, at: 42, effectiveRange: nil))
+    }
+
     /// A note that is nothing but a link keeps the body font.
     func testWholeTextRunAddsToTheBase() {
         let text = "<https://example.com>"

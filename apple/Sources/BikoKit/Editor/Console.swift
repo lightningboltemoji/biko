@@ -145,6 +145,10 @@ public enum Console {
     public static let hang: CGFloat = 64
     /// A blank line between blocks in the rendered view.
     public static let blankLine: CGFloat = 14
+    /// A list marker's column in the rendered view (a bullet, a number or a
+    /// checkbox), and how far each level of nesting steps in: the web's
+    /// --md-mark.
+    public static let listMark: CGFloat = 22
 
     public static var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 }

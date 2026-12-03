@@ -468,6 +468,8 @@ struct StatusBar: View {
 
 struct PathBar: View {
     @EnvironmentObject var model: AppModel
+    /// Observed so a note's title here follows the tree as it's typed.
+    @EnvironmentObject var host: BikoHost
 
     var body: some View {
         let node = model.currentNode

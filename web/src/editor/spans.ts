@@ -34,6 +34,22 @@ function trimEnd(text: string, from: number, to: number): number {
   return t;
 }
 
+/** How deeply a list item is nested: 1 in a top-level list. */
+export function listDepth(item: SyntaxNode): number {
+  let depth = 0;
+  for (let p = item.parent; p; p = p.parent) {
+    if (p.name === "BulletList" || p.name === "OrderedList") depth++;
+  }
+  return depth;
+}
+
+/** Where a bare URL points: `www.` gets https, an email address mailto. */
+export function bareUrlTarget(text: string): string {
+  if (/^[\w.+-]+@[\w-]+\.[\w.-]+$/.test(text)) return `mailto:${text}`;
+  if (/^www\./i.test(text)) return `https://${text}`;
+  return text;
+}
+
 export function spans(text: string): Span[] {
   const out: Span[] = [];
   const tree = parser.parse(text);
@@ -134,9 +150,23 @@ export function spans(text: string): Span[] {
           });
           return false;
         }
+        case "URL": {
+          // A bare URL (GFM's extended autolinks); one in a link is the link's.
+          const p = n.parent?.name;
+          if (p === "Link" || p === "Image" || p === "Autolink" || p === "LinkReference") return;
+          out.push({
+            kind: "url",
+            from: n.from,
+            to: n.to,
+            url: bareUrlTarget(text.slice(n.from, n.to)),
+            marks: [],
+          });
+          return;
+        }
         case "ListItem": {
           const mark = kids(n, "ListMark")[0];
           if (!mark) return;
+          const level = listDepth(n);
           const end = trimEnd(text, n.from, lineEnd(text, n.from));
           const task = kids(n, "Task")[0];
           const box = task ? kids(task, "TaskMarker")[0] : undefined;
@@ -146,6 +176,7 @@ export function spans(text: string): Span[] {
             out.push({
               kind: "task",
               checked: /x/i.test(text.slice(box.from, box.to)),
+              level,
               from: mark.from,
               to: end,
               marks: [[mark.from, markEnd]],
@@ -154,6 +185,7 @@ export function spans(text: string): Span[] {
           }
           out.push({
             kind: n.parent?.name === "OrderedList" ? "ordered" : "bullet",
+            level,
             from: mark.from,
             to: end,
             marks: [[mark.from, markEnd]],
@@ -212,6 +244,7 @@ export function spans(text: string): Span[] {
     "link",
     "image",
     "autolink",
+    "url",
     "bullet",
     "ordered",
     "task",

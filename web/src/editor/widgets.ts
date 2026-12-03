@@ -43,9 +43,10 @@ export class BulletWidget extends WidgetType {
     return true;
   }
   toDOM() {
+    // The list marker's column, its dot drawn by CSS.
     const s = document.createElement("span");
     s.className = "cm-md-bullet";
-    s.textContent = "•";
+    s.setAttribute("aria-hidden", "true");
     return s;
   }
 }

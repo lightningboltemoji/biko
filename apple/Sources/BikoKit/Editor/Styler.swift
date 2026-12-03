@@ -39,8 +39,12 @@ public final class BlockInfo: NSObject {
     public var textStart = 0
     /// Where a quote's `>` sits, from the paragraph start.
     public var quoteAt = 0
-    /// Where a bullet's or task's marker starts, from the paragraph start.
-    public var markStart = 0
+    /// A list item's first line, nested this deep (0 at the top level): its
+    /// text starts one marker column further in per level.
+    public var listDepth: Int?
+    /// How wide what shows before the text on the first line is (a revealed
+    /// marker), so the text starts in the same place shown or hidden.
+    public var lead: CGFloat = 0
 }
 
 public struct Fonts {
@@ -67,7 +71,8 @@ public enum Palette {
     public static var faint: NSColor { Console.muted }
     public static var accent: NSColor { Console.accent }
     public static var rule: NSColor { Console.rule }
-    public static var link: NSColor { Console.separator }
+    /// A link's underline: the accent, so links read as links in every theme.
+    public static var link: NSColor { Console.token("accent", alpha: 0.55) }
 }
 
 /// A paragraph on a fixed line, its glyphs in the middle of the line as on
@@ -303,6 +308,74 @@ public enum Styler {
             out.hidden.append(r(a, b))
             out.runs.append((r(a, b), [.font: NSFont.systemFont(ofSize: 0.01), .foregroundColor: NSColor.clear, .bikoHidden: true, .kern: 0]))
         }
+        func width(_ s: String, _ font: NSFont) -> CGFloat {
+            (s as NSString).size(withAttributes: [.font: font]).width
+        }
+        /// Where a line's quote marks end, so a list item inside a quote
+        /// hides only its own indentation.
+        var quoteEnds: [Int: Int] = [:]
+        /// A list item's first line hangs, as on the web: its marker sits in a
+        /// column `Console.listMark` wide, the text starts after it, wrapped
+        /// lines line up with the text, and each level of nesting steps in by
+        /// one column. The source's indentation and the spaces after the
+        /// marker are hidden. A revealed marker hangs left of the text (a
+        /// bullet's dash where its dot was), so the text never moves.
+        func listItem(_ s: Span) {
+            guard let m = s.marks.first, m.count == 2 else { return }
+            let start = lineStart(s.from)
+            let lineEnd = NSMaxRange(text.lineRange(for: NSRange(location: start, length: 0)))
+            let b = block(at: s.from)
+            b.listDepth = max(0, (s.level ?? 1) - 1)
+            let indentFrom = max(start, quoteEnds[start] ?? start)
+            if indentFrom < m[0], text.substring(with: r(indentFrom, m[0])).allSatisfy({ $0 == " " || $0 == "\t" }) {
+                hide(indentFrom, m[0])
+            }
+            // The marker's glyphs, and the spaces after it, to the text.
+            var glyphs = m[1]
+            while glyphs > m[0], text.character(at: glyphs - 1) == 32 { glyphs -= 1 }
+            var end = m[1]
+            while end < lineEnd, text.character(at: end) == 32 { end += 1 }
+            b.textStart = end - start
+            let shown = touches(selection, indentFrom, end)
+            let mono = fonts.monospace(13)
+            switch s.kind {
+            case "task":
+                if s.checked == true {
+                    add(end, s.to, [.foregroundColor: Palette.faint, .strikethroughStyle: NSUnderlineStyle.single.rawValue, .strikethroughColor: Console.separator])
+                }
+                if shown {
+                    let gap: CGFloat = 6
+                    add(m[0], glyphs, [.foregroundColor: Palette.marker, .font: mono])
+                    add(glyphs - 1, glyphs, [.kern: gap])
+                    hide(glyphs, end)
+                    b.lead += width(text.substring(with: r(m[0], glyphs)), mono) + gap
+                } else {
+                    hide(m[0], end)
+                    b.task = s.checked ?? false
+                    b.taskPos = m[0]
+                }
+            case "ordered":
+                // The number ends a gap short of the text, and hangs left if wide.
+                let gap: CGFloat = 6
+                add(m[0], glyphs, [.foregroundColor: Palette.marker])
+                add(glyphs - 1, glyphs, [.kern: gap])
+                hide(glyphs, end)
+                b.lead += width(text.substring(with: r(m[0], glyphs)), bodyFont) + gap
+            default:
+                if shown {
+                    // The dash where the bullet's dot was.
+                    let lead = Console.listMark - 4
+                    let dash = width(text.substring(with: r(m[0], glyphs)), mono)
+                    add(m[0], glyphs, [.foregroundColor: Palette.marker, .font: mono])
+                    add(glyphs - 1, glyphs, [.kern: lead - dash])
+                    hide(glyphs, end)
+                    b.lead += lead
+                } else {
+                    hide(m[0], end)
+                    b.bullet = true
+                }
+            }
+        }
 
         for s in spans {
             switch s.kind {
@@ -331,6 +404,8 @@ public enum Styler {
                     linkStyle(textFrom, textTo, url: s.url)
                 }
                 markers(s)
+            case "url":
+                linkStyle(s.from, s.to, url: s.url)
             case "image":
                 if touches(selection, s.from, s.to) {
                     add(s.from, s.to, [.foregroundColor: Palette.muted])
@@ -340,33 +415,8 @@ public enum Styler {
                     b.image = (s.url ?? "", alt)
                     hide(s.from, s.to)
                 }
-            case "bullet":
-                let b = block(at: s.from)
-                if let m = s.marks.first, m.count == 2, !touches(selection, m[0], m[1]) {
-                    clear(m[0], m[1])
-                    // Room for the bullet: the text starts 26 points in, as on the web.
-                    add(m[1] - 1, m[1], [.kern: 14])
-                    b.bullet = true
-                    b.textStart = m[1] - lineStart(m[0])
-                    b.markStart = m[0] - lineStart(m[0])
-                } else {
-                    markers(s, faintOnly: true)
-                }
-            case "ordered":
-                markers(s, faintOnly: true)
-            case "task":
-                let b = block(at: s.from)
-                if s.checked == true { add(s.to > s.from ? (s.marks.first?.last ?? s.from) : s.from, s.to, [.foregroundColor: Palette.faint]) }
-                if let m = s.marks.first, m.count == 2, !touches(selection, m[0], m[1]) {
-                    // `- [ ] ` at 13 points is about a checkbox and a gap wide.
-                    clear(m[0], m[1], size: 13)
-                    b.task = s.checked ?? false
-                    b.taskPos = m[0]
-                    b.textStart = m[1] - lineStart(m[0])
-                    b.markStart = m[0] - lineStart(m[0])
-                } else {
-                    markers(s, faintOnly: true)
-                }
+            case "bullet", "ordered", "task":
+                listItem(s)
             case "quote":
                 add(s.from, s.to, [.font: fonts.text(italic: true)])
                 for (i, m) in s.marks.enumerated() where m.count == 2 {
@@ -375,8 +425,13 @@ public enum Styler {
                     b.quoteFirst = i == 0
                     b.indent = max(b.indent, 26)
                     b.quoteAt = m[0] - lineStart(m[0])
+                    quoteEnds[lineStart(m[0])] = max(quoteEnds[lineStart(m[0])] ?? 0, m[1])
                     if touches(selection, m[0], m[1]) {
-                        add(m[0], m[1], [.foregroundColor: Palette.marker])
+                        // The ">" hangs left of the text, so the text stays put.
+                        let gap: CGFloat = 5
+                        add(m[0], m[0] + 1, [.foregroundColor: Palette.marker, .kern: gap])
+                        hide(m[0] + 1, m[1])
+                        b.lead += width(text.substring(with: r(m[0], m[0] + 1)), fonts.text(italic: true)) + gap
                     } else {
                         hide(m[0], m[1])
                     }
@@ -445,6 +500,11 @@ public enum Styler {
             } else {
                 p = paragraph(line: Console.line, font: bodyFont, indent: b.indent)
             }
+            // The text starts past the list's marker columns; what shows
+            // before it on the first line hangs left of that.
+            let textX = Console.hang + b.indent + (b.listDepth.map { CGFloat($0 + 1) * Console.listMark } ?? 0)
+            p.headIndent = textX
+            p.firstLineHeadIndent = textX - b.lead
             if b.image != nil {
                 // Room for the image below the (hidden) source line.
                 p.paragraphSpacing = 220

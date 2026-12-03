@@ -154,13 +154,13 @@
    sets the variables that depend on which way that is: --hi, the shadows and
    scrims, the people and the code colours. */
 :root {
-  /* The default theme's (Tokyo), for the first frame; theme.ts takes over. */
-  --page: #0b0b17;
-  --ink: #eeedfb;
-  --muted: #8e8bb0;
-  --accent: #ff3ea5;
-  --ok: #2ee6c5;
-  --danger: #ff6a4d;
+  /* The default theme's (Matsuyama), for the first frame; theme.ts takes over. */
+  --page: #fff7ea;
+  --ink: #2c1c10;
+  --muted: #7b6553;
+  --accent: #d25b05;
+  --ok: #3b7d2b;
+  --danger: #b4264e;
 
   /* Grounds and lines, back to front: from the page toward muted ink. */
   --well: color-mix(in srgb, var(--page), var(--muted) 2.32%);
@@ -185,29 +185,29 @@
   --ink2: color-mix(in srgb, var(--muted), var(--ink) 42.18%);
   --body: color-mix(in srgb, var(--muted), var(--ink) 60.67%);
   --head: color-mix(in srgb, var(--ink), var(--hi) 33%);
-  --hi: #fff;
+  --hi: #000;
 
   --accent-tint: color-mix(in srgb, var(--accent) 12%, transparent);
   --accent-hover: color-mix(in srgb, var(--accent) 85%, var(--hi));
-  --shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
-  --scrim: rgba(5, 5, 6, 0.55);
-  --scrim-soft: rgba(5, 5, 6, 0.35);
+  --shadow: 0 12px 36px rgba(0, 0, 0, 0.14);
+  --scrim: rgba(5, 5, 6, 0.24);
+  --scrim-soft: rgba(5, 5, 6, 0.14);
 
   /* People, in the order biko-core indexes them (people.ts), and code. */
-  --person-0: #7c9cff;
-  --person-1: #ff7a9a;
-  --person-2: #4fd1b5;
-  --person-3: #c792ea;
-  --person-4: #f78c6c;
-  --person-5: #c3e88d;
-  --person-6: #89ddff;
-  --code-string: #c3e88d;
-  --code-number: #f78c6c;
-  --code-type: #89ddff;
-  --code-fn: #82aaff;
+  --person-0: #4661be;
+  --person-1: #b13359;
+  --person-2: #017b67;
+  --person-3: #824fa1;
+  --person-4: #a94627;
+  --person-5: #567516;
+  --person-6: #137392;
+  --code-string: #506f0c;
+  --code-number: #a24021;
+  --code-type: #056e8c;
+  --code-fn: #3c5fad;
 
   --font-ui: var(--font-sans);
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 html,
@@ -1270,16 +1270,17 @@ body {
   font-size: 13px;
   color: var(--head);
 }
+/* Links: underlined in the accent, so they read as links in every theme. */
 .cm-md-link {
   color: var(--ink);
   text-decoration: underline;
-  text-decoration-color: var(--sep);
+  text-decoration-color: color-mix(in srgb, var(--accent) 55%, transparent);
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
   cursor: pointer;
 }
 .cm-md-link:hover {
-  text-decoration-color: var(--ink2);
+  text-decoration-color: var(--accent);
 }
 .cm-md-source .cm-md-link {
   cursor: text;
@@ -1287,9 +1288,28 @@ body {
 }
 
 .cm-md-rendered .cm-md-quote {
+  --md-quote: 16px;
   color: var(--muted);
   padding-left: 16px !important;
   border-left: 2px solid var(--ctl);
+}
+/* A quote's ">", while shown, hangs between the rule and the text, so the
+   text doesn't move. */
+.cm-md-rendered .cm-md-quotemark {
+  position: absolute;
+  transform: translateX(calc(-100% - 5px));
+}
+
+/* List items hang: the marker (a bullet, a number or a checkbox) sits in a
+   column --md-mark wide, revealed or not, the text starts after it and wrapped
+   lines line up with the text. Each level of nesting (--md-depth, set per line)
+   steps in by one column, so a nested marker sits under its parent's text. */
+.cm-md-rendered {
+  --md-mark: 22px;
+}
+.cm-md-rendered .cm-md-li {
+  padding-left: calc(var(--md-quote, 0px) + (var(--md-depth, 0) + 1) * var(--md-mark)) !important;
+  text-indent: calc(-1 * var(--md-mark));
 }
 
 .cm-md-rendered .cm-md-codeblock {
@@ -1374,26 +1394,45 @@ body {
   white-space: nowrap;
 }
 
+/* Inline blocks in a list line set text-indent: 0, or they'd take the line's. */
 .cm-md-bullet {
   display: inline-block;
-  width: 1.15em;
-  color: var(--faint);
-  text-align: left;
+  width: var(--md-mark);
+  text-indent: 0;
 }
+.cm-md-bullet::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-left: 5px;
+  border-radius: 50%;
+  background: var(--faint);
+  vertical-align: middle;
+}
+/* "- ", shown: its dash where the bullet was. */
 .cm-md-rendered .cm-md-bulletmark {
   display: inline-block;
-  width: calc(1.15em * 15 / 13);
+  box-sizing: border-box;
+  width: var(--md-mark);
+  padding-left: 4px;
+  text-indent: 0;
+  white-space: pre;
 }
-.cm-md-rendered .cm-md-taskmark {
+/* "- [ ]" and "12." end a gap short of the column's edge, and hang left of it
+   if wider. */
+.cm-md-rendered .cm-md-taskmark,
+.cm-md-rendered .cm-md-olmark {
   display: inline-flex;
   justify-content: flex-end;
   box-sizing: border-box;
-  width: calc(15px + 12px);
-  padding-right: 0.5em;
+  width: var(--md-mark);
+  padding-right: 6px;
+  text-indent: 0;
   white-space: pre;
   vertical-align: baseline;
 }
-.cm-md-olmark {
+.cm-md-rendered .cm-md-olmark {
   color: var(--faint);
   font-variant-numeric: tabular-nums;
 }
@@ -1403,7 +1442,8 @@ body {
   box-sizing: border-box;
   width: 15px;
   height: 15px;
-  margin-right: 12px;
+  margin-right: calc(var(--md-mark, 27px) - 15px);
+  text-indent: 0;
   vertical-align: -2px;
   border: 1.5px solid var(--sep);
   border-radius: 3px;
@@ -1449,6 +1489,7 @@ body {
 
 .cm-md-image {
   display: inline-block;
+  text-indent: 0;
   max-width: 100%;
   margin: 6px 0;
   overflow: hidden;
@@ -1479,6 +1520,7 @@ body {
 
 .cm-md-file {
   display: inline-flex;
+  text-indent: 0;
   align-items: center;
   gap: 12px;
   padding: 6px 14px 6px 6px;

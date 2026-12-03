@@ -64,10 +64,13 @@ Offsets are UTF-16 code units into `text`. Spans are compared as a set, sorted b
 | `code`          | The code span with its backticks                   | The two backtick runs                      |            |
 | `link`, `image` | The whole construct                                | `[` (or `![`) and `](…)`                   | `url`      |
 | `autolink`      | `<…>`                                              | `<` and `>`                                | `url`      |
-| `bullet`, `ordered`, `task` | The item's first line                  | The marker and the space after it (for a task, through `] `) | `checked` |
+| `url`           | A bare URL or email address (GFM's extended autolinks, as Lezer's GFM extension finds them) | none | `url`: `https://` added before `www.`, `mailto:` before an email address |
+| `bullet`, `ordered`, `task` | The item's first line                  | The marker and the space after it (for a task, through `] `) | `level` (1 in a top-level list, 2 in a list inside it…), `checked` |
 | `quote`         | The blockquote                                     | Each line's `>` and the space after it     |            |
 | `codeblock`     | Opening fence to closing fence                     | The two fence lines                        | `lang`     |
 | `rule`          | The rule line                                      | The same range                             |            |
 | `table`         | The table                                          | none                                       |            |
+
+An empty bullet nested under an item's text (`- a\n  - `, as Return then Tab leaves it) is an item one level in, as Lezer has it, though CommonMark won't let an empty item interrupt a paragraph; biko-core adds it to what pulldown-cmark finds.
 
 The web suite (`web/tests/markdown.test.ts`) checks Lezer's tree against these. biko-core's (`markdown::tests`) checks pulldown-cmark's events, which drive the Mac editor. A case both parsers can't agree on doesn't belong in the fixtures; it belongs in this page as a known difference.

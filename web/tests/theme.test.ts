@@ -121,7 +121,7 @@ describe("contrast", () => {
 
   it("tells light pages from dark", () => {
     const light = PRESETS.filter((p) => !isDark(p.seeds)).map((p) => p.id);
-    expect(light).toEqual(["nara", "matsuyama", "arita"]);
+    expect(light).toEqual(["matsuyama", "nara", "arita"]);
     for (const p of PRESETS) {
       const vars = themeVars(p.seeds);
       expect(vars["--hi"], p.id).toBe(light.includes(p.id) ? "#000" : "#fff");

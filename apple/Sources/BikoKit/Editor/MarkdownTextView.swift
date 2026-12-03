@@ -24,8 +24,9 @@ final class BlockFragment: NSTextLayoutFragment {
 
     static let imageHeight: CGFloat = 210
 
-    /// Clicks left of here (from the fragment origin) hit the checkbox.
-    var checkboxRight: CGFloat { textX - 4 }
+    /// Clicks in here (from the fragment origin) hit the checkbox: the
+    /// marker's column, a little either side.
+    var checkboxHits: ClosedRange<CGFloat> { (markX - 4)...(textX - 2) }
 
     private var firstLine: CGRect {
         textLineFragments.first?.typographicBounds ?? CGRect(x: 0, y: 0, width: 10, height: 20)
@@ -41,6 +42,9 @@ final class BlockFragment: NSTextLayoutFragment {
 
     /// The x of the paragraph's first visible character.
     private var textX: CGFloat { x(at: info.textStart) }
+
+    /// Where a list item's marker column starts: a column's width before the text.
+    private var markX: CGFloat { textX - Console.listMark }
 
     /// The text column, from the fragment origin: a fragment's frame is only
     /// as wide as its text and starts at its indent.
@@ -113,11 +117,11 @@ final class BlockFragment: NSTextLayoutFragment {
         if info.bullet {
             NSGraphicsContext.saveGraphicsState()
             Console.faint.setFill()
-            NSBezierPath(ovalIn: CGRect(x: point.x + x(at: info.markStart) + 3, y: mid - 2.5, width: 5, height: 5)).fill()
+            NSBezierPath(ovalIn: CGRect(x: point.x + markX + 5, y: mid - 2.5, width: 5, height: 5)).fill()
             NSGraphicsContext.restoreGraphicsState()
         }
         if let checked = info.task {
-            let box = CGRect(x: point.x + x(at: info.markStart) + 1, y: mid - 7.5, width: 15, height: 15)
+            let box = CGRect(x: point.x + markX, y: mid - 7.5, width: 15, height: 15)
             NSGraphicsContext.saveGraphicsState()
             if checked {
                 Console.accent.setFill()
@@ -382,7 +386,7 @@ public final class MarkdownTextView: NSTextView {
            let frag = tlm.textLayoutFragment(for: containerPoint) as? BlockFragment,
            frag.info.task != nil {
             let x = containerPoint.x - frag.layoutFragmentFrame.minX
-            if x < frag.checkboxRight {
+            if frag.checkboxHits.contains(x) {
                 controller?.toggleTask(at: frag.info.taskPos)
                 return
             }

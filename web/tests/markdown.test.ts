@@ -21,6 +21,7 @@ const order = [
   "link",
   "image",
   "autolink",
+  "url",
   "bullet",
   "ordered",
   "task",

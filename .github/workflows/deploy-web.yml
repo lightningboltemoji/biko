@@ -97,6 +97,8 @@ jobs:
           node-version: "26.13.1"
           package-manager-cache: false
       - name: Assemble the upload (files, then _headers and config.json)
+        # `shell: bash` adds pipefail, so a failure isn't hidden by tee's exit code.
+        shell: bash
         run: node web/scripts/pages.mjs --dist dist --out upload --api "$BIKO_API_ORIGIN" | tee -a "$GITHUB_STEP_SUMMARY"
         env:
           BIKO_API_ORIGIN: ${{ vars.BIKO_API_ORIGIN }}

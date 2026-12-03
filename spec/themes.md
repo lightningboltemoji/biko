@@ -81,18 +81,18 @@ Each device also keeps the last colours it showed (the web in `localStorage`, `b
 
 ## 5. Presets
 
-Ten, named for places in Japan, in the order the theme menu shows them, two rows of five. The first is the default.
+Ten, named for places in Japan, in the order the theme menu shows them, two rows of five: the three light ones, then the seven dark. The first is the default.
 
 | ID          | Name      | Colours |
 | ----------- | --------- | ------- |
+| `matsuyama` | Matsuyama | `#FFF7EA #2C1C10 #7B6553 #D25B05 #3B7D2B #B4264E` |
+| `nara`      | Nara      | `#EEF0E3 #1E2418 #646F57 #8B5A2B #2F7A3A #B33A2D` |
+| `arita`     | Arita     | `#F5F7FB #111A35 #5C6886 #2142B5 #1A7D4D #C0352A` |
 | `tokyo`     | Tokyo     | `#0B0B17 #EEEDFB #8E8BB0 #FF3EA5 #2EE6C5 #FF6A4D` |
 | `kurashiki` | Kurashiki | `#141D44 #EEEAE0 #8E97BC #F5A33F #6ED7A9 #FF7D88` |
 | `kagoshima` | Kagoshima | `#171413 #F2ECE8 #A0958F #FF6B2E #7FD69A #FF4D8D` |
 | `okinawa`   | Okinawa   | `#04222A #E2F5F3 #7CA5A6 #FF8466 #59E0B5 #FF5E7E` |
 | `osaka`     | Osaka     | `#1A0F21 #F6EDF4 #A291A8 #FF9139 #A7E56E #FF557F` |
-| `nara`      | Nara      | `#EEF0E3 #1E2418 #646F57 #8B5A2B #2F7A3A #B33A2D` |
-| `matsuyama` | Matsuyama | `#FFF7EA #2C1C10 #7B6553 #D25B05 #3B7D2B #B4264E` |
-| `arita`     | Arita     | `#F5F7FB #111A35 #5C6886 #2142B5 #1A7D4D #C0352A` |
 | `uji`       | Uji       | `#0E140D #EEF1E3 #939B83 #B8D85C #5CD3C0 #FF7C61` |
 | `kamakura`  | Kamakura  | `#15132C #ECEAF8 #9592B8 #A3AEFF #73DDB0 #FF7FA0` |
 

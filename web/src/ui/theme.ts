@@ -34,6 +34,12 @@ function preset(id: string, name: string, list: string): Preset {
  * of five. The first is the default.
  */
 export const PRESETS: Preset[] = [
+  // Mikan season.
+  preset("matsuyama", "Matsuyama", "#FFF7EA,#2C1C10,#7B6553,#D25B05,#3B7D2B,#B4264E"),
+  // Moss, deer and old cedar.
+  preset("nara", "Nara", "#EEF0E3,#1E2418,#646F57,#8B5A2B,#2F7A3A,#B33A2D"),
+  // Cobalt on white porcelain.
+  preset("arita", "Arita", "#F5F7FB,#111A35,#5C6886,#2142B5,#1A7D4D,#C0352A"),
   // Neon after the last train.
   preset("tokyo", "Tokyo", "#0B0B17,#EEEDFB,#8E8BB0,#FF3EA5,#2EE6C5,#FF6A4D"),
   // Indigo denim, orange stitching.
@@ -44,12 +50,6 @@ export const PRESETS: Preset[] = [
   preset("okinawa", "Okinawa", "#04222A,#E2F5F3,#7CA5A6,#FF8466,#59E0B5,#FF5E7E"),
   // Dotonbori: eat until you drop.
   preset("osaka", "Osaka", "#1A0F21,#F6EDF4,#A291A8,#FF9139,#A7E56E,#FF557F"),
-  // Moss, deer and old cedar.
-  preset("nara", "Nara", "#EEF0E3,#1E2418,#646F57,#8B5A2B,#2F7A3A,#B33A2D"),
-  // Mikan season.
-  preset("matsuyama", "Matsuyama", "#FFF7EA,#2C1C10,#7B6553,#D25B05,#3B7D2B,#B4264E"),
-  // Cobalt on white porcelain.
-  preset("arita", "Arita", "#F5F7FB,#111A35,#5C6886,#2142B5,#1A7D4D,#C0352A"),
   // Matcha, freshly whisked.
   preset("uji", "Uji", "#0E140D,#EEF1E3,#939B83,#B8D85C,#5CD3C0,#FF7C61"),
   // Hydrangeas in the June rain.

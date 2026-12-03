@@ -19,6 +19,7 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
+import { listDepth } from "./spans";
 import {
   BulletWidget,
   CheckboxWidget,
@@ -167,6 +168,10 @@ function build(view: EditorView, ctx: WidgetContext): Built {
         switch (name) {
           case "SetextHeading1":
           case "SetextHeading2": {
+            // A lone "-" under a line is a list being started, not a heading:
+            // the line above stays as it is for the keystroke it takes.
+            const underline = children(node, "HeaderMark")[0];
+            if (underline && state.sliceDoc(underline.from, underline.to) === "-") return;
             line(node.from, `cm-md-h cm-md-h${name.endsWith("1") ? 1 : 2}`);
             return;
           }
@@ -259,41 +264,59 @@ function build(view: EditorView, ctx: WidgetContext): Built {
             return false;
           }
           case "ListItem": {
+            // Each item hangs: its marker sits in a column of its own, the same
+            // width revealed or not, so the text never moves and wrapped lines
+            // line up under it. Nesting steps in by that column's width,
+            // whatever the source's indentation, which is hidden. The spaces
+            // after a marker are hidden too: the column keeps the gap.
             const mark = children(node, "ListMark")[0];
             if (!mark) return;
-            const lineEnd = state.doc.lineAt(mark.from).to;
-            const after = skipSpaces(state, mark.to, lineEnd);
+            const l = state.doc.lineAt(mark.from);
+            const indented = /^[ \t]+$/.test(state.sliceDoc(l.from, mark.from));
+            if (indented) addHidden(l.from, mark.from);
+            // A caret at the line's start, before the hidden indentation, is on the marker.
+            const lead = indented ? l.from : mark.from;
+            const listLine = (cls: string) =>
+              items.push({
+                from: l.from,
+                to: l.from,
+                deco: Decoration.line({
+                  class: cls,
+                  attributes: { style: `--md-depth: ${listDepth(node) - 1}` },
+                }),
+              });
             const task = children(node, "Task")[0];
             const taskMarker = task ? children(task, "TaskMarker")[0] : undefined;
             if (taskMarker) {
               const checked = /\[[xX]\]/.test(state.sliceDoc(taskMarker.from, taskMarker.to));
               if (checked) line(mark.from, "cm-md-done");
-              const end = skipSpaces(state, taskMarker.to, lineEnd);
-              const range: Range = [mark.from, end];
-              if (!touched(...range)) {
+              const end = skipSpaces(state, taskMarker.to, l.to);
+              if (!touched(lead, end)) {
                 addWidget(
-                  range[0],
-                  range[1],
+                  mark.from,
+                  end,
                   Decoration.replace({ widget: new CheckboxWidget(checked, taskMarker.from) }),
                 );
               } else {
-                // Shown, "- [ ] " takes the checkbox's width and hangs left into
-                // the margin, so the task's text stays where it was.
-                add(range[0], range[1], markCls("cm-md-marker cm-md-taskmark"));
+                // "- [ ]" is wider than the checkbox: it ends where the box
+                // does and hangs left of it.
+                add(mark.from, taskMarker.to, markCls("cm-md-marker cm-md-taskmark"));
+                addHidden(taskMarker.to, end);
               }
-              line(mark.from, "cm-md-li cm-md-task");
+              listLine("cm-md-li cm-md-task");
               return;
             }
-            const ordered = node.parent?.name === "OrderedList";
-            if (ordered) {
+            const after = skipSpaces(state, mark.to, l.to);
+            if (node.parent?.name === "OrderedList") {
               add(mark.from, mark.to, markCls("cm-md-olmark"));
-            } else if (!touched(mark.from, after)) {
-              addWidget(mark.from, mark.to, Decoration.replace({ widget: new BulletWidget() }));
+              addHidden(mark.to, after);
+            } else if (!touched(lead, after)) {
+              addWidget(mark.from, after, Decoration.replace({ widget: new BulletWidget() }));
             } else {
-              // As wide as the bullet it stands for, so the text doesn't move.
               add(mark.from, mark.to, markCls("cm-md-marker cm-md-bulletmark"));
+              addHidden(mark.to, after);
             }
-            line(mark.from, "cm-md-li");
+            listLine("cm-md-li");
             return;
           }
           case "Blockquote": {
@@ -301,8 +324,12 @@ function build(view: EditorView, ctx: WidgetContext): Built {
             return;
           }
           case "QuoteMark": {
-            const lineEnd = state.doc.lineAt(node.from).to;
-            markers([[node.from, skipSpaces(state, node.to, lineEnd)]]);
+            // Shown, ">" hangs left of the text instead of pushing it over.
+            const end = skipSpaces(state, node.to, state.doc.lineAt(node.from).to);
+            if (touched(node.from, end)) {
+              add(node.from, node.to, markCls("cm-md-marker cm-md-quotemark"));
+              addHidden(node.to, end);
+            } else addHidden(node.from, end);
             return;
           }
           case "FencedCode": {

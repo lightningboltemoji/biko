@@ -124,7 +124,8 @@ final class ThemeTests: XCTestCase {
     }
 
     func testWarnings() {
-        var s = Themes.defaultPreset.seeds
+        // Console's colours, a dark page, as the web's test uses.
+        var s = ThemeSeeds(page: 0x0F1012, ink: 0xECEDEE, muted: 0x8B9099, accent: 0xF5B544, ok: 0x3DD68C, danger: 0xFF7B72)
         s.muted = 0x3A3C41
         s.accent = 0x202020
         XCTAssertEqual(Themes.warnings(s).map(\.seed), [2, 3])

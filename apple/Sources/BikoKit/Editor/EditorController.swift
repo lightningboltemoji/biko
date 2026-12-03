@@ -409,6 +409,10 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
     // ------------------------------------------------------------ local edits
 
     public func textView(_ tv: NSTextView, shouldChangeTextInRanges ranges: [NSValue], replacementStrings strings: [String]?) -> Bool {
+        // The hidden ranges are the old text's until the restyle that follows:
+        // a caret set in the meantime (an edit's own, as Tab's) mustn't be
+        // stepped over characters that have moved.
+        hidden = []
         if applyingRemote { return true }
         guard canWrite else { return false }
         let text = tv.string as NSString
@@ -596,6 +600,7 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
 
     private func applyRemote(_ batches: [[TextChange]]) {
         guard let storage = textView.textStorage else { return }
+        hidden = []
         applyingRemote = true
         for batch in batches {
             undoStack.mapRemote(batch)

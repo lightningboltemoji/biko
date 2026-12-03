@@ -10,11 +10,11 @@
   { "name": "link", "text": "see [docs](https://a.b)", "spans": [{ "kind": "link", "from": 4, "to": 23, "url": "https://a.b", "marks": [[4, 5], [9, 23]] }] },
   { "name": "attachment image", "text": "![Sketch](attachment:AAAAAAAAAAAAAAAAAAAAAA)", "spans": [{ "kind": "image", "from": 0, "to": 44, "url": "attachment:AAAAAAAAAAAAAAAAAAAAAA", "marks": [[0, 2], [8, 44]] }] },
   { "name": "autolink", "text": "<https://biko.example>", "spans": [{ "kind": "autolink", "from": 0, "to": 22, "url": "https://biko.example", "marks": [[0, 1], [21, 22]] }] },
-  { "name": "bullet", "text": "- milk", "spans": [{ "kind": "bullet", "from": 0, "to": 6, "marks": [[0, 2]] }] },
-  { "name": "star bullet", "text": "* eggs", "spans": [{ "kind": "bullet", "from": 0, "to": 6, "marks": [[0, 2]] }] },
-  { "name": "ordered", "text": "3. third", "spans": [{ "kind": "ordered", "from": 0, "to": 8, "marks": [[0, 3]] }] },
-  { "name": "task open", "text": "- [ ] buy milk", "spans": [{ "kind": "task", "checked": false, "from": 0, "to": 14, "marks": [[0, 6]] }] },
-  { "name": "task done", "text": "- [x] paid", "spans": [{ "kind": "task", "checked": true, "from": 0, "to": 10, "marks": [[0, 6]] }] },
+  { "name": "bullet", "text": "- milk", "spans": [{ "kind": "bullet", "level": 1, "from": 0, "to": 6, "marks": [[0, 2]] }] },
+  { "name": "star bullet", "text": "* eggs", "spans": [{ "kind": "bullet", "level": 1, "from": 0, "to": 6, "marks": [[0, 2]] }] },
+  { "name": "ordered", "text": "3. third", "spans": [{ "kind": "ordered", "level": 1, "from": 0, "to": 8, "marks": [[0, 3]] }] },
+  { "name": "task open", "text": "- [ ] buy milk", "spans": [{ "kind": "task", "checked": false, "level": 1, "from": 0, "to": 14, "marks": [[0, 6]] }] },
+  { "name": "task done", "text": "- [x] paid", "spans": [{ "kind": "task", "checked": true, "level": 1, "from": 0, "to": 10, "marks": [[0, 6]] }] },
   { "name": "quote", "text": "> one\n> two", "spans": [{ "kind": "quote", "from": 0, "to": 11, "marks": [[0, 2], [6, 8]] }] },
   { "name": "fenced code", "text": "```rust\nfn x() {}\n```", "spans": [{ "kind": "codeblock", "lang": "rust", "from": 0, "to": 21, "marks": [[0, 7], [18, 21]] }] },
   { "name": "rule", "text": "a\n\n---\n\nb", "spans": [{ "kind": "rule", "from": 3, "to": 6, "marks": [[3, 6]] }] },
@@ -26,9 +26,90 @@
     "text": "# Plan\n\n- [ ] ship **it**\n\nSee `code`.",
     "spans": [
       { "kind": "heading", "level": 1, "from": 0, "to": 6, "marks": [[0, 2]] },
-      { "kind": "task", "checked": false, "from": 8, "to": 25, "marks": [[8, 14]] },
+      { "kind": "task", "checked": false, "level": 1, "from": 8, "to": 25, "marks": [[8, 14]] },
       { "kind": "strong", "from": 19, "to": 25, "marks": [[19, 21], [23, 25]] },
       { "kind": "code", "from": 31, "to": 37, "marks": [[31, 32], [36, 37]] }
     ]
-  }
+  },
+  {
+    "name": "bare urls",
+    "text": "See https://biko.example/notes?id=1. Or www.loro.dev, or mail me@biko.example.",
+    "spans": [
+      { "kind": "url", "from": 4, "to": 35, "url": "https://biko.example/notes?id=1", "marks": [] },
+      { "kind": "url", "from": 40, "to": 52, "url": "https://www.loro.dev", "marks": [] },
+      { "kind": "url", "from": 62, "to": 77, "url": "mailto:me@biko.example", "marks": [] }
+    ]
+  },
+  {
+    "name": "bare url punctuation",
+    "text": "(https://a.example/x_(y)) and https://b.example/a_b_. Done: https://c.example/q?a=1&amp;",
+    "spans": [
+      { "kind": "url", "from": 1, "to": 24, "url": "https://a.example/x_(y)", "marks": [] },
+      { "kind": "url", "from": 30, "to": 51, "url": "https://b.example/a_b", "marks": [] },
+      { "kind": "url", "from": 60, "to": 83, "url": "https://c.example/q?a=1", "marks": [] }
+    ]
+  },
+  {
+    "name": "bare url not in links or code",
+    "text": "[site](https://a.example) `https://b.example` <https://c.example> mailto:hi@d.example",
+    "spans": [
+      { "kind": "link", "from": 0, "to": 25, "url": "https://a.example", "marks": [[0, 1], [5, 25]] },
+      { "kind": "code", "from": 26, "to": 45, "marks": [[26, 27], [44, 45]] },
+      { "kind": "autolink", "from": 46, "to": 65, "url": "https://c.example", "marks": [[46, 47], [64, 65]] },
+      { "kind": "url", "from": 66, "to": 85, "url": "mailto:hi@d.example", "marks": [] }
+    ]
+  },
+  {
+    "name": "bare url needs a dot and a boundary",
+    "text": "http://localhost and xhttps://e.example and www.f_g.example and https://h_i.j.example",
+    "spans": [
+      { "kind": "url", "from": 64, "to": 85, "url": "https://h_i.j.example", "marks": [] }
+    ]
+  },
+  {
+    "name": "nested lists",
+    "text": "- one\n  - two\n    1. three\n- [x] four",
+    "spans": [
+      { "kind": "bullet", "level": 1, "from": 0, "to": 5, "marks": [[0, 2]] },
+      { "kind": "bullet", "level": 2, "from": 8, "to": 13, "marks": [[8, 10]] },
+      { "kind": "ordered", "level": 3, "from": 18, "to": 26, "marks": [[18, 21]] },
+      { "kind": "task", "checked": true, "level": 1, "from": 27, "to": 37, "marks": [[27, 33]] }
+    ]
+  },
+  {
+    "name": "list in a quote",
+    "text": "> - quoted\n>   - deeper",
+    "spans": [
+      { "kind": "quote", "from": 0, "to": 23, "marks": [[0, 2], [11, 13]] },
+      { "kind": "bullet", "level": 1, "from": 2, "to": 10, "marks": [[2, 4]] },
+      { "kind": "bullet", "level": 2, "from": 15, "to": 23, "marks": [[15, 17]] }
+    ]
+  },
+  { "name": "empty nested bullet, as typed", "text": "- a\n  - ", "spans": [{ "kind": "bullet", "level": 1, "from": 0, "to": 3, "marks": [[0, 2]] }, { "kind": "bullet", "level": 2, "from": 6, "to": 7, "marks": [[6, 8]] }] },
+  {
+    "name": "empty nested bullets, star and deeper",
+    "text": "* a\n  * b\n    * ",
+    "spans": [
+      { "kind": "bullet", "level": 1, "from": 0, "to": 3, "marks": [[0, 2]] },
+      { "kind": "bullet", "level": 2, "from": 6, "to": 9, "marks": [[6, 8]] },
+      { "kind": "bullet", "level": 3, "from": 14, "to": 15, "marks": [[14, 16]] }
+    ]
+  },
+  {
+    "name": "empty nested bullet under a continued line",
+    "text": "- a\n  b\n  -",
+    "spans": [
+      { "kind": "bullet", "level": 1, "from": 0, "to": 3, "marks": [[0, 2]] },
+      { "kind": "bullet", "level": 2, "from": 10, "to": 11, "marks": [[10, 11]] }
+    ]
+  },
+  {
+    "name": "empty nested task, as typed",
+    "text": "- [ ] a\n  - [ ] ",
+    "spans": [
+      { "kind": "task", "checked": false, "level": 1, "from": 0, "to": 7, "marks": [[0, 6]] },
+      { "kind": "task", "checked": false, "level": 2, "from": 10, "to": 15, "marks": [[10, 16]] }
+    ]
+  },
+  { "name": "item indented less than its list's content", "text": "- a\n - b", "spans": [{ "kind": "bullet", "level": 1, "from": 0, "to": 3, "marks": [[0, 2]] }, { "kind": "bullet", "level": 1, "from": 5, "to": 8, "marks": [[5, 7]] }] }
 ]
