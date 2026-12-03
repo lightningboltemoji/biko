@@ -259,7 +259,7 @@ class TitleHint extends WidgetType {
 }
 
 /** An empty title line ("# ", as New note makes it) says what it's for. */
-const titleHint = ViewPlugin.fromClass(
+export const titleHint = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet;
     constructor(view: EditorView) {

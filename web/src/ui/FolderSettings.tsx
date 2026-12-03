@@ -5,7 +5,7 @@
 // on the folder's page, not here.
 
 import { useSetAtom } from "jotai";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   NewNoteText,
   Placeholder,
@@ -13,6 +13,7 @@ import type {
   TemplateGuide,
   TreeItem,
 } from "../core/types";
+import { mountNotePreview } from "../editor/readOnly";
 import { overlayAtom, toastAtom } from "../state/atoms";
 import { biko } from "../state/biko";
 import { previewTemplate, templateGuide } from "../wasm/pkg/biko_wasm";
@@ -20,6 +21,31 @@ import { useFolderSettings, utcOffset } from "./data";
 import { Button, Dialog, Popover } from "./primitives";
 
 type TemplateMode = "inherit" | "blank" | "custom";
+
+/**
+ * The note a template makes, as it will open: the rendered view itself,
+ * smaller, on the page's ground, so it reads as a note and not a field.
+ */
+function TemplatePreview({ text, cursor, space }: { text: string; cursor: number; space: string }) {
+  const host = useRef<HTMLDivElement>(null);
+  const view = useRef<ReturnType<typeof mountNotePreview> | null>(null);
+  const latest = useRef({ text, cursor });
+  latest.current = { text, cursor };
+  useEffect(() => {
+    if (!host.current) return;
+    const v = mountNotePreview(host.current, { biko: biko(), space });
+    v.show(latest.current.text, latest.current.cursor);
+    view.current = v;
+    return () => {
+      v.destroy();
+      view.current = null;
+    };
+  }, [space]);
+  useEffect(() => {
+    view.current?.show(text, cursor);
+  }, [text, cursor]);
+  return <div ref={host} className="c-tpl-preview" />;
+}
 
 /**
  * The placeholders and date tokens, each with what it makes now. They come
@@ -321,7 +347,7 @@ export function FolderSettingsDialog({
                   <button
                     key={x.text}
                     type="button"
-                    className="c-chip font-mono !text-[11px]"
+                    className="c-chip c-chip-line font-mono !text-[11px]"
                     title={hint(x)}
                     disabled={!canWrite}
                     onClick={() => insert(x.text)}
@@ -356,11 +382,7 @@ export function FolderSettingsDialog({
               {preview && (
                 <div>
                   <div className="c-label mb-1.5">Preview</div>
-                  <pre className="c-tpl-preview">
-                    {preview.text.slice(0, preview.cursor)}
-                    <span aria-hidden="true" className="c-tpl-caret" />
-                    {preview.text.slice(preview.cursor)}
-                  </pre>
+                  <TemplatePreview text={preview.text} cursor={preview.cursor} space={space.id} />
                 </div>
               )}
               {/* Clear of the sticky Save row when scrolled to. */}

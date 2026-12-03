@@ -789,6 +789,19 @@ body {
     background: var(--press);
     color: var(--ink);
   }
+  /* Outlined like the bordered controls, for chips on a card, where a filled
+     one is lost on the card's own ground: a template's placeholders. */
+  .c-chip-line,
+  .c-chip-line:hover {
+    background: none;
+    border: 1px solid var(--ctl);
+  }
+  .c-chip-line:hover {
+    border-color: var(--ctl-hover);
+  }
+  .c-chip-line:active {
+    background: var(--press);
+  }
   .c-home-cols {
     flex: 1;
     min-height: 0;
@@ -857,17 +870,13 @@ body {
   .c-area::placeholder {
     color: var(--faint);
   }
+  /* A template's preview: the rendered note at 0.8 of its size, on the
+     page's ground, as the Mac's sets it. */
   .c-tpl-preview {
-    margin: 0;
-    max-height: 180px;
-    overflow: auto;
-    padding: 10px 12px;
+    padding: 12px 16px 14px;
     border-radius: 6px;
-    background: var(--raise);
-    font: 12.5px / 1.6 var(--font-mono);
-    color: var(--body);
-    white-space: pre-wrap;
-    word-break: break-word;
+    background: var(--page);
+    border: 1px solid var(--rule);
   }
   .c-tpl-caret {
     display: inline-block;
@@ -1202,6 +1211,15 @@ body {
 
 .cm-content {
   tab-size: 4;
+}
+
+/* A template's preview (.c-tpl-preview): out of the components layer, as
+   CodeMirror's own styles are, or they'd win. */
+.c-tpl-preview .cm-editor {
+  zoom: 0.8;
+}
+.c-tpl-preview .cm-editor .cm-content {
+  padding: 0;
 }
 
 /* A blank new note: its hints sit right under the title line. */

@@ -2,11 +2,10 @@
 // insertions tinted, deletions struck through where they were (history,
 // decisions/biko.md §2.5).
 
-import { EditorState, type Extension, RangeSetBuilder } from "@codemirror/state";
+import { type Extension, RangeSetBuilder } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType } from "@codemirror/view";
 import type { Preview } from "../core/types";
-import { rendered } from "./preview";
-import { cspNonce, language, theme } from "./setup";
+import { mountRendered } from "./readOnly";
 import type { WidgetContext } from "./widgets";
 
 class Removed extends WidgetType {
@@ -50,20 +49,5 @@ export function mountVersion(
   p: Preview,
   opts: { compare: boolean; color: string | null; ctx: WidgetContext },
 ): EditorView {
-  return new EditorView({
-    parent,
-    state: EditorState.create({
-      doc: p.text,
-      extensions: [
-        cspNonce(),
-        language(),
-        EditorView.lineWrapping,
-        rendered(opts.ctx),
-        EditorView.editable.of(false),
-        EditorState.readOnly.of(true),
-        opts.compare ? marks(p, opts.color) : [],
-        theme,
-      ],
-    }),
-  });
+  return mountRendered(parent, p.text, opts.ctx, opts.compare ? marks(p, opts.color) : []);
 }

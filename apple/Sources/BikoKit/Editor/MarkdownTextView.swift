@@ -184,9 +184,30 @@ final class PeersOverlay: NSView {
     var authors: [NSColor?] = [] { didSet { needsDisplay = true } }
     /// Your own colour, for presence that's yours on another device.
     var me: String?
+    /// A caret of your own, in the accent and with no name, for a view that
+    /// takes no keyboard (a template's preview: where typing will start).
+    var caret: Int? { didSet { needsDisplay = true } }
 
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    /// A caret's rect at a location (UTF-16), in the text container.
+    private func caretRect(at offset: Int, _ tlm: NSTextLayoutManager, _ tcm: NSTextContentManager) -> CGRect? {
+        guard let loc = tcm.location(tcm.documentRange.location, offsetBy: offset),
+              let range = NSTextRange(location: loc, end: loc) else { return nil }
+        tlm.ensureLayout(for: range)
+        var caret: CGRect?
+        tlm.enumerateTextSegments(in: range, type: .standard, options: [.rangeNotRequired]) { _, rect, _, _ in
+            caret = rect
+            return false
+        }
+        return caret
+    }
+
+    /// A caret's bar: a little shorter than its line.
+    private func caretBar(_ rect: CGRect, _ origin: CGPoint) -> CGRect {
+        CGRect(x: origin.x + rect.minX - 1, y: origin.y + rect.minY + 3, width: 2, height: max(rect.height - 6, 14))
+    }
 
     private func drawGutter(_ tv: MarkdownTextView, _ tlm: NSTextLayoutManager, _ dirty: NSRect) {
         let origin = tv.textContainerOrigin
@@ -227,15 +248,7 @@ final class PeersOverlay: NSView {
         var end = NSMaxRange(text.lineRange(for: NSRange(location: 0, length: 0)))
         if end > 0, text.character(at: end - 1) == 10 { end -= 1 }
         guard end >= 2, text.substring(to: end).range(of: #"^#[ \t]+$"#, options: .regularExpression) != nil,
-              let loc = tcm.location(tcm.documentRange.location, offsetBy: end),
-              let range = NSTextRange(location: loc, end: loc) else { return }
-        tlm.ensureLayout(for: range)
-        var caret: CGRect?
-        tlm.enumerateTextSegments(in: range, type: .standard, options: [.rangeNotRequired]) { _, rect, _, _ in
-            caret = rect
-            return false
-        }
-        guard let rect = caret else { return }
+              let rect = caretRect(at: end, tlm, tcm) else { return }
         // The title's own type: the line's characters are all markers, maybe hidden.
         let (font, kern, line) = Styler.headingType(1, mode)
         let hint = NSAttributedString(string: "Untitled", attributes: [
@@ -251,21 +264,16 @@ final class PeersOverlay: NSView {
         drawTitleHint(tv, tlm, tcm)
         let origin = tv.textContainerOrigin
         let len = (tv.string as NSString).length
+        if let caret, let rect = caretRect(at: min(caret, len), tlm, tcm) {
+            Console.accent.setFill()
+            NSBezierPath(rect: caretBar(rect, origin)).fill()
+        }
         for p in peers {
-            guard let sel = p.selection, sel.count == 2 else { continue }
-            let head = min(sel[1], len)
-            guard let loc = tcm.location(tcm.documentRange.location, offsetBy: head),
-                  let range = NSTextRange(location: loc, end: loc) else { continue }
-            tlm.ensureLayout(for: range)
-            var caret: CGRect?
-            tlm.enumerateTextSegments(in: range, type: .standard, options: [.rangeNotRequired]) { _, rect, _, _ in
-                caret = rect
-                return false
-            }
-            guard let rect = caret else { continue }
+            guard let sel = p.selection, sel.count == 2,
+                  let rect = caretRect(at: min(sel[1], len), tlm, tcm) else { continue }
             let color = Console.color(for: p.account, me: me)
             color.setFill()
-            let bar = CGRect(x: origin.x + rect.minX - 1, y: origin.y + rect.minY + 3, width: 2, height: max(rect.height - 6, 14))
+            let bar = caretBar(rect, origin)
             NSBezierPath(rect: bar).fill()
             let name = NSAttributedString(string: p.name, attributes: [.font: Console.mono(10, weight: 500), .foregroundColor: Console.page])
             let size = name.size()

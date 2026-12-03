@@ -168,6 +168,7 @@ struct FolderSettingsSheet: View {
                 choice(mode == .blank, "A blank note", nil) { mode = .blank }
                 choice(mode == .custom, "A template", nil) { mode = .custom }
             }
+            .fixedSize(horizontal: false, vertical: true)
             if mode == .custom {
                 VStack(alignment: .leading, spacing: 10) {
                     VStack(alignment: .leading, spacing: 6) {
@@ -207,13 +208,9 @@ struct FolderSettingsSheet: View {
                     }
                     FlowLayout(spacing: 4, lineSpacing: 4) {
                         ForEach(guide?.placeholders ?? []) { e in
-                            Button { insert(e.text) } label: {
-                                Text(e.text).font(.mono(11)).foregroundStyle(Color.ink2)
-                                    .padding(.horizontal, 8).frame(height: 22)
-                                    .background(Color.raise, in: Capsule())
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(!model.canWrite)
+                            Button(e.text) { insert(e.text) }
+                                .buttonStyle(TokenChipStyle())
+                                .disabled(!model.canWrite)
                             .help(e.example.isEmpty ? e.meaning : "\(e.meaning): \(e.example)")
                         }
                         Button("See all") { tokens = true }
@@ -237,16 +234,17 @@ struct FolderSettingsSheet: View {
         let c = deviceClock()
         let json = previewTemplate(title: title, body: body_, folder: name, workspace: workspace, nowMs: c.now, offsetMinutes: c.offset)
         if let p = decodeJSON(NewNoteText.self, json) {
-            let ns = p.text as NSString
-            let at = min(max(0, p.cursor), ns.length)
             VStack(alignment: .leading, spacing: 6) {
                 MonoLabel(text: "Preview")
-                (Text(ns.substring(to: at)) + Text("▏").foregroundColor(Color.accent) + Text(ns.substring(from: at)))
-                    .font(.mono(12.5)).foregroundStyle(Color.bodyInk).lineSpacing(3)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 12).padding(.vertical, 10)
-                    .background(Color.raise, in: RoundedRectangle(cornerRadius: 6))
-                    .textSelection(.enabled)
+                // The note as it will open, smaller: the rendered view itself,
+                // on the page's ground, so it reads as a note, not a field.
+                RenderedNote(text: p.text, caret: min(max(0, p.cursor), (p.text as NSString).length), scale: 0.8)
+                    .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 14)
+                    .background(Color.page, in: RoundedRectangle(cornerRadius: 6))
+                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.rule))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Preview")
+                    .accessibilityValue(p.text)
             }
         }
     }
@@ -269,7 +267,8 @@ struct FolderSettingsSheet: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 10).padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: 48, alignment: .topLeading)
+            // As tall as the tallest beside it (the row is fixed to that).
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(on ? Color.accentTint : .clear, in: RoundedRectangle(cornerRadius: 7))
             .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(on ? Color.accent.opacity(0.55) : Color.control))
             .contentShape(Rectangle())
@@ -303,6 +302,51 @@ struct FolderSettingsSheet: View {
         } catch {
             model.say(error.localizedDescription)
         }
+    }
+}
+
+/// A placeholder to insert, as a pill outlined like the bordered controls:
+/// a filled one is lost on the dialog's own ground.
+private struct TokenChipStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Chip(configuration: configuration) }
+
+    struct Chip: View {
+        let configuration: Configuration
+        @Environment(\.isEnabled) private var enabled
+        @State private var hover = false
+
+        var body: some View {
+            configuration.label
+                .font(.mono(11))
+                .foregroundStyle(hover ? Color.ink : Color.ink2)
+                .padding(.horizontal, 8).frame(height: 22)
+                .background(configuration.isPressed ? Color.press : .clear, in: Capsule())
+                .overlay(Capsule().strokeBorder(hover ? Color.controlHover : Color.control))
+                .opacity(enabled ? 1 : 0.4)
+                .contentShape(Capsule())
+                .onHover { hover = $0 }
+        }
+    }
+}
+
+/// A note's text as the rendered view sets it, read-only, at `scale` of its
+/// own size, with a caret in the accent at `caret` (BikoKit's
+/// RenderedNoteView).
+struct RenderedNote: NSViewRepresentable {
+    let text: String
+    var caret: Int?
+    var scale: CGFloat = 1
+
+    func makeNSView(context: Context) -> RenderedNoteView { RenderedNoteView(scale: scale) }
+
+    func updateNSView(_ view: RenderedNoteView, context: Context) {
+        view.text = text
+        view.caret = caret
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: RenderedNoteView, context: Context) -> CGSize? {
+        let width = proposal.width ?? 400
+        return CGSize(width: width, height: nsView.height(forWidth: width))
     }
 }
 
