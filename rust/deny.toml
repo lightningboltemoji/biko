@@ -1,4 +1,4 @@
-# cargo deny check: licenses and advisories (PLAN §14).
+# cargo deny check: licenses and advisories.
 
 [graph]
 targets = ["aarch64-apple-darwin", "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "wasm32-unknown-unknown"]
@@ -6,7 +6,10 @@ targets = ["aarch64-apple-darwin", "x86_64-unknown-linux-gnu", "aarch64-unknown-
 [licenses]
 # Permissive licences, plus MPL-2.0: its copyleft is file by file, so it never
 # constrains how bikō's own code is licensed, and all of them combine with
-# bikō's AGPL-3.0-only (PLAN §14). "MIT OR Apache-2.0" counts as MIT.
+# bikō's AGPL-3.0-only. "MIT OR Apache-2.0" counts as MIT. cargo deny can't see
+# MPL's "Incompatible With Secondary Licenses" notice, so check a new MPL
+# dependency's files for it by hand, and acknowledge it where it ships (the Mac
+# app's are in apple/Resources/Acknowledgements.md).
 allow = [
   "MIT", "ISC", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "Zlib", "Unicode-3.0",
   "CC0-1.0", "Unlicense", "0BSD", "BSL-1.0", "MPL-2.0",

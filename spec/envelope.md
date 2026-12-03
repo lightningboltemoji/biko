@@ -211,7 +211,7 @@ The server checks it against the owner's key when a space is created, a member a
 
 Sharing seals keys only to keys the owner has pinned: adding someone whose keys differ from what the account saw for them (or whose name now belongs to a different account) is refused. Rotation seals the new epoch only to members the owner added (recorded in its settings document) whose keys still match their pins; a member the server slipped into the list, or swapped keys for, makes the rotation fail rather than receive the key. A rotation that hasn't gone through stays pending in the settings document and is tried again, also after a member leaves on their own.
 
-### 8.5 Presence (stage 4)
+### 8.5 Presence
 
 ```
 PresencePayload { v: u8 = 1, name: String, anchor: bytes, head: bytes }
@@ -235,7 +235,7 @@ So a member can't make an edit look like another member's, and the server can't 
 
 ## 9. Login cost
 
-The OPAQUE key-stretching function is Argon2id, version 0x13, with an all-zero 16-byte salt (its input is already a per-user OPRF output), and the parameters chosen in [`.agents/docs/decisions/login-cost.md`](../.agents/docs/decisions/login-cost.md).
+The OPAQUE key-stretching function is Argon2id, version 0x13, with an all-zero 16-byte salt (its input is already a per-user OPRF output), m = 128 MiB, t = 3, p = 1: the most memory that keeps a login under about a second in a browser on a 2020 laptop. Changing them means re-registering, which a password change does.
 
 ## 10. Test vectors
 

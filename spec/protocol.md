@@ -45,10 +45,7 @@ The contract between bikō clients and `biko-server`. Types live once, in `biko_
 | DELETE | `/sessions/{id}`         | → `204`. Signs a device out and closes its sockets.                                                                      |
 | GET    | `/me`                    | → `{account_id, username, used_bytes, quota_bytes?, key_bundle}`. `quota_bytes` null means unlimited.                     |
 
-Differences from PLAN §11, and why:
-
-- The client chooses `account_id` and sends it in `signup/finish`, because the key bundle it uploads is sealed with associated data naming the account. A collision is `409`.
-- Both login responses carry `session_id`, so a device can recognise itself in the device list.
+The client chooses `account_id` and sends it in `signup/finish`, because the key bundle it uploads is sealed with associated data naming the account; a collision is `409`. Both login responses carry `session_id`, so a device can recognise itself in the device list.
 
 A login's server state lives 60 seconds. `login/start` is limited to 10 a minute per username and 30 a minute per address; `signup/*` to 5 an hour per address. Behind a reverse proxy, run the server with `--trust-proxy` so the address comes from `X-Forwarded-For`.
 
@@ -65,8 +62,6 @@ A login's server state lives 60 seconds. `login/start` is limited to 10 a minute
 | PUT    | `/spaces/{s}/members/{a}`       | `{role}` → `204`. Owner only; `editor` or `viewer`.                                                              |
 | DELETE | `/spaces/{s}/members/{a}`       | → `204`. The owner removes a member, or a member leaves. The owner can't leave.                                  |
 | POST   | `/spaces/{s}/keys`              | `{epoch, sealed: [{account_id, sealed, sig}]}` → `204`. Owner only; `epoch` is `current + 1`; sealed to exactly the current members, each signed by the owner. |
-
-`GET /spaces/{s}/members` is an addition to PLAN §11: sharing needs member names and public keys for safety codes and rotation.
 
 ### 2.3 Logs
 

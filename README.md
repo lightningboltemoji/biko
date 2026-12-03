@@ -65,7 +65,7 @@ One Rust crate, `biko-core`, holds the crypto, the documents ([Loro](https://lor
 - `web/`: the web app, in React with CodeMirror 6
 - `apple/`: the Mac app, in SwiftUI with a TextKit 2 editor
 - `spec/`: formats, protocol, threat model and test vectors
-- `.agents/`: notes for working on the code, the [design plan](.agents/docs/plan.md) and decision records
+- `.agents/`: how the code is put together and how we work on it, starting from [OVERVIEW.md](.agents/OVERVIEW.md)
 
 To build it you'll need Rust, Bun and Node, plus Xcode for the Mac app.
 

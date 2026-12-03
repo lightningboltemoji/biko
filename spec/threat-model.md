@@ -1,6 +1,6 @@
 # Threat model
 
-What bikō protects, from whom, and where the edges are. PLAN §6 is the summary; this is the reasoning.
+What bikō protects, from whom, and where the edges are.
 
 ## Assets
 
@@ -14,8 +14,8 @@ What bikō protects, from whom, and where the edges are. PLAN §6 is the summary
 | Adversary | Capabilities | Protected? |
 | --- | --- | --- |
 | Curious server operator | Reads the database, the blob folder and every request | **Yes.** It sees random IDs, sizes rounded to buckets, timing, usernames, roles. Everything else is sealed before it leaves a device (verified by the plaintext canary tests). |
-| Thief of the data folder or a backup | Offline copy of `biko.db`, `blobs/`, `server-setup.key` | **Yes,** down to the password. Each guess costs a full OPAQUE login with Argon2id at 128 MiB (.agents/docs/decisions/login-cost.md), and without `server-setup.key` the record can't be attacked at all. A weak password is still a weak password, unless the account has a Secret Key (envelope.md §4.1): then every guess also needs 128 random bits the server never sees. |
-| Thief of a Mac that keeps its notes on itself | Its disk: the app's server folder (.agents/docs/decisions/embedded.md) and its cache | **The same as a thief of the data folder,** because the folder is one: the OPAQUE record, `server-setup.key` and the wrapped account key, open to offline guessing through Argon2id. FileVault keeps the disk sealed, and a Secret Key makes guessing hopeless; the Mac keeps it in the login keychain, which the Mac's password protects. |
+| Thief of the data folder or a backup | Offline copy of `biko.db`, `blobs/`, `server-setup.key` | **Yes,** down to the password. Each guess costs a full OPAQUE login with Argon2id at 128 MiB (envelope.md §9), and without `server-setup.key` the record can't be attacked at all. A weak password is still a weak password, unless the account has a Secret Key (envelope.md §4.1): then every guess also needs 128 random bits the server never sees. |
+| Thief of a Mac that keeps its notes on itself | Its disk: the app's server folder and its cache | **The same as a thief of the data folder,** because the folder is one: the OPAQUE record, `server-setup.key` and the wrapped account key, open to offline guessing through Argon2id. FileVault keeps the disk sealed, and a Secret Key makes guessing hopeless; the Mac keeps it in the login keychain, which the Mac's password protects. |
 | Network attacker | Reads and changes traffic | **Yes.** TLS at the reverse proxy, and content is sealed anyway. |
 | Malicious server (data) | Reorders, swaps, replays, drops or rolls back sealed objects | **Swaps and reorders:** detected; associated data binds each object to its space, log, position, epoch and kind, and blobs are checked against their BLAKE3 ID before opening. **Rollback:** detected and warned about (§8.5); the device keeps its state and stops sending. **Withholding:** not prevented (availability is out of scope). |
 | Malicious server (keys) | Substitutes public keys when you share a space, or hands members a space key of its own | **Detected by people:** safety codes, compared in person, show a substituted key; keys seen first are pinned, and sharing or rotating to keys that differ from the pins is refused. **Prevented:** a space key is used only if the space's pinned owner signed it (envelope.md §8.4), so a key the server made up is ignored. |
@@ -63,7 +63,7 @@ The browser tests fail on any CSP violation, in both deployments, so the policy 
 ## Residual risks to watch
 
 - Argon2 parameters age; revisit them yearly.
-- An internal review (2026-11-21) found, and these fixes closed: server-chosen space keys (now owner-signed), sharing and rotation ignoring pinned keys, a token alone changing the password, a missing settings space replaced with a fresh key, a crafted chunk length crashing clients, and device labels that could be swapped between sessions. It is not the external review stage 5 calls for.
+- An internal review (2026-11-21) found, and these fixes closed: server-chosen space keys (now owner-signed), sharing and rotation ignoring pinned keys, a token alone changing the password, a missing settings space replaced with a fresh key, a crafted chunk length crashing clients, and device labels that could be swapped between sessions. There has been no external review.
 - Still open, by design or for later:
   - A removed member who works with the server can keep writing under the old epoch they hold, and clients apply it (credited to them). Clients don't check an uploader's role either, so a viewer and the server together can write.
   - Snapshots aren't signed and Loro's per-operation peer IDs aren't authenticated: a member can write a snapshot or an update that misstates which peer wrote an operation, or leaves operations out, which can make devices that start from it differ from those that replayed the log.

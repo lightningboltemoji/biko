@@ -1,4 +1,4 @@
-// Fails if any JS dependency's licence is outside PLAN §14's allowlist.
+// Fails if any JS dependency's licence is outside the policy in rust/deny.toml.
 // Walks the installed dependency graph from package.json the way Node resolves
 // modules, so it reads every package that's installed, dev dependencies too.
 import { existsSync, readFileSync, realpathSync } from "node:fs";
@@ -85,7 +85,7 @@ const bad = [...seen.values()]
   .filter((p) => !allowed(license(p)))
   .map((p) => `${p.name}@${p.version}: ${license(p)}`);
 if (bad.length) {
-  console.error(`Licences outside the allowlist (PLAN §14):\n  ${bad.join("\n  ")}`);
+  console.error(`Licences outside the allowlist (rust/deny.toml):\n  ${bad.join("\n  ")}`);
   process.exit(1);
 }
 console.log(`licenses ok (${seen.size} packages)`);

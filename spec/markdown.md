@@ -16,12 +16,10 @@ The web editor parses with Lezer (`@lezer/markdown`, CommonMark plus its `GFM` e
 
 ## 2. Titles
 
-From PLAN §7.5, made exact:
-
 - The title is the text of an **ATX level-1 heading on the first non-blank line**: up to three spaces of indent, one `#`, then a space, a tab or the end of the line. An optional closing sequence of `#`s, preceded by a space, is not part of it. Setext headings (`Title` over `===`) don't count.
 - Inline markdown in the heading is stripped: emphasis, strong and strikethrough delimiters, code-span backticks, link and image syntax (their text is kept), autolink brackets and backslash escapes. Raw HTML stays as typed.
 - Otherwise the node's `name` is the title, and if that's empty too, "Untitled".
-- Renaming from the sidebar replaces the heading's text when the note has one, escaping characters that would otherwise start inline markup, so the new title reads back exactly as typed. Without a heading it sets `name`.
+- Renaming a note replaces the heading's text when the note has one, escaping characters that would otherwise start inline markup, so the new title reads back exactly as typed. Without a heading it sets `name`.
 - When a local edit removes the heading line, its last text becomes the `name`. When it only empties the heading (`# ` is left, as New note makes it), the `name` is cleared, so the title is "Untitled", as the editor shows it.
 
 `biko_core::doc::title` implements this; both editors call it.
