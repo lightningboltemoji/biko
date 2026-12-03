@@ -397,6 +397,43 @@ async fn server_rollback_is_detected_and_recovers() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_listing_older_than_our_own_edits_is_not_a_rollback() {
+    let server = TestServer::new(true);
+    let mut a = Device::new("a", &server);
+    let op = a.op();
+    a.engine.sign_up(op, "alice", "pw", None, None, true);
+    assert!(is_ok(&wait_op(&mut a, op).await));
+    settle(&mut [&mut a]).await;
+    let space = a.first_space();
+    let (_, old) = a.engine.create_note(&space, None, None).unwrap();
+    a.type_text(&space, &old, 0, "old");
+    settle(&mut [&mut a]).await;
+    a.engine.flush_now();
+    while a.step().await {}
+    let (account, username, token, key) = a.persisted.clone().expect("persisted");
+    let storage = a.storage.clone();
+    drop(a);
+
+    // The new session's full listing is answered now, but arrives only after
+    // this device's next edits, to an old log and a new one, are acknowledged.
+    let mut a = Device::with_storage("a2", &server, storage);
+    a.hold = Some("changes?cursor=0".into());
+    a.engine.resume(account, &username, &token, &key);
+    settle_for(&mut [&mut a], 50).await;
+    assert!(a.held() > 0);
+    a.type_text(&space, &old, 3, ", edited");
+    let (_, new) = a.engine.create_note(&space, None, None).unwrap();
+    a.type_text(&space, &new, 0, "new");
+    settle_for(&mut [&mut a], 50).await;
+    assert_eq!(a.pending(), 0);
+
+    a.release();
+    settle(&mut [&mut a]).await;
+    assert!(!a.engine.spaces().iter().find(|s| s.id == space).unwrap().rollback);
+    assert_eq!(a.pending(), 0);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn sharing_roles_and_rotation() {
     let server = TestServer::new(true);
     let mut a = Device::new("a", &server);

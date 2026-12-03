@@ -13,7 +13,7 @@ use crate::protocol::{
     ChangesResp, ClientMsg, CreateSpaceReq, EntriesResp, KeyringEntry, Me, PutSessionLabelReq,
     Role, ServerMsg, SpaceInfo, limits,
 };
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 impl Account {
     pub(crate) fn start(&mut self, io: &mut Io, now: i64, fresh_login: bool, new_account: bool) {
@@ -155,10 +155,9 @@ impl Account {
                 }
             }
             ServerMsg::Changed { space_id, cursor } => {
-                let Some(sp) = self.spaces.get_mut(&space_id) else { return };
-                if cursor < sp.cursor {
-                    self.rollback(io, space_id, now);
-                } else if cursor > sp.cursor {
+                let Some(sp) = self.spaces.get(&space_id) else { return };
+                // Behind us may only be stale: a catch-up decides.
+                if cursor != sp.cursor {
                     self.start_catchup(io, space_id, false);
                 }
             }
@@ -296,10 +295,12 @@ impl Account {
         sp.sync = SpaceSync::Changes { full };
         sp.retry_at = 0;
         let cursor = if full { 0 } else { sp.cursor };
+        let asked_at =
+            sp.logs.values().filter(|l| l.last_seq > 0).map(|l| (l.id, l.last_seq)).collect();
         self.get(
             io,
             format!("/v1/spaces/{space}/changes?cursor={cursor}"),
-            Pending::Changes { space, full },
+            Pending::Changes { space, full, asked_at },
         );
         self.report_status(io);
     }
@@ -329,7 +330,15 @@ impl Account {
         }
     }
 
-    fn on_changes(&mut self, io: &mut Io, space: SpaceId, full: bool, r: Response, now: i64) {
+    fn on_changes(
+        &mut self,
+        io: &mut Io,
+        space: SpaceId,
+        full: bool,
+        asked_at: HashMap<LogId, u64>,
+        r: Response,
+        now: i64,
+    ) {
         if r.status == 404 || r.status == 403 {
             self.retry_later(space, now);
             return self.refresh_spaces(io, None);
@@ -340,9 +349,7 @@ impl Account {
         let Some(sp) = self.spaces.get_mut(&space) else { return };
         let mut rolled_back = resp.cursor < sp.cursor;
         for h in &resp.logs {
-            if let Some(l) = sp.logs.get(&h.id)
-                && h.head_seq < l.last_seq
-            {
+            if asked_at.get(&h.id).is_some_and(|&seq| h.head_seq < seq) {
                 rolled_back = true;
             }
         }
@@ -352,9 +359,9 @@ impl Account {
                 Some(ix) => ix.notes().into_iter().filter_map(|(_, d)| d.note).collect(),
                 None => HashSet::new(),
             };
-            for l in sp.logs.values() {
-                let expected = l.id == sp.index_log || referenced.contains(&l.id);
-                if expected && l.last_seq > 0 && !listed.contains(&l.id) {
+            for id in asked_at.keys() {
+                let expected = *id == sp.index_log || referenced.contains(id);
+                if expected && !listed.contains(id) {
                     rolled_back = true;
                 }
             }
@@ -431,11 +438,19 @@ impl Account {
                 "/v1/spaces/{space}/logs/{log_id}/entries?after={after}&limit={}",
                 limits::ENTRIES_PAGE
             ),
-            Pending::Entries { space, log: log_id },
+            Pending::Entries { space, log: log_id, after },
         );
     }
 
-    fn on_entries(&mut self, io: &mut Io, space: SpaceId, log_id: LogId, r: Response, now: i64) {
+    fn on_entries(
+        &mut self,
+        io: &mut Io,
+        space: SpaceId,
+        log_id: LogId,
+        after: u64,
+        r: Response,
+        now: i64,
+    ) {
         let Some(sp) = self.spaces.get_mut(&space) else { return };
         let Some(log) = sp.logs.get_mut(&log_id) else { return };
         log.fetching = false;
@@ -446,7 +461,7 @@ impl Account {
         let Some(resp) = r.ok().then(|| r.parse::<EntriesResp>()).flatten() else {
             return self.retry_later(space, now);
         };
-        if resp.head_seq < log.last_seq {
+        if resp.head_seq < after {
             return self.rollback(io, space, now);
         }
         log.server_head = log.server_head.max(resp.head_seq);
@@ -867,8 +882,12 @@ impl Account {
             }
             Pending::PutLabel => {}
             Pending::CreateSpace { op, space } => self.on_space_created(io, op, space, r, now),
-            Pending::Changes { space, full } => self.on_changes(io, space, full, r, now),
-            Pending::Entries { space, log, .. } => self.on_entries(io, space, log, r, now),
+            Pending::Changes { space, full, asked_at } => {
+                self.on_changes(io, space, full, asked_at, r, now)
+            }
+            Pending::Entries { space, log, after } => {
+                self.on_entries(io, space, log, after, r, now)
+            }
             Pending::Sessions { op } => self.on_sessions(io, op, r),
             Pending::RevokeSession { op } => {
                 io.done(op, if r.ok() { OpResult::Ok } else { r.op_error() })

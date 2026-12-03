@@ -8,7 +8,7 @@ use biko_core::engine::{
 use biko_core::ids::{LogId, SpaceId};
 use biko_server::embedded::{self, Embedded};
 use futures_util::{SinkExt, StreamExt};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::future::IntoFuture;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -274,6 +274,10 @@ pub struct Device {
     http_rx: mpsc::UnboundedReceiver<HttpDone>,
     inflight: usize,
     rng: u64,
+    /// Answers to requests whose path contains this wait until `release`.
+    pub hold: Option<String>,
+    held_ids: HashSet<u32>,
+    held: Vec<HttpDone>,
 }
 
 pub fn wall_ms() -> i64 {
@@ -318,6 +322,24 @@ impl Device {
             sink: None,
             rx: None,
             next_op: 1000,
+            hold: None,
+            held_ids: HashSet::new(),
+            held: Vec::new(),
+        }
+    }
+
+    pub fn held(&self) -> usize {
+        self.held.len()
+    }
+
+    /// Delivers the held answers, late, and stops holding.
+    pub fn release(&mut self) {
+        self.hold = None;
+        for (id, r) in std::mem::take(&mut self.held) {
+            match r {
+                Some((status, body)) => self.engine.http_response(id, status, body),
+                None => self.engine.http_failed(id),
+            }
         }
     }
 
@@ -382,6 +404,10 @@ impl Device {
         while let Ok((id, r)) = self.http_rx.try_recv() {
             worked = true;
             self.inflight -= 1;
+            if self.held_ids.remove(&id) {
+                self.held.push((id, r));
+                continue;
+            }
             match r {
                 Some((status, body)) => self.engine.http_response(id, status, body),
                 None => self.engine.http_failed(id),
@@ -416,6 +442,9 @@ impl Device {
                 let tx = self.http_tx.clone();
                 let delay = self.jitter();
                 let id = req.id;
+                if self.hold.as_ref().is_some_and(|h| req.path.contains(h.as_str())) {
+                    self.held_ids.insert(id);
+                }
                 self.inflight += 1;
                 match &self.remote {
                     Remote::Network(base) => {

@@ -168,10 +168,13 @@ pub(crate) enum Pending {
     Changes {
         space: SpaceId,
         full: bool,
+        /// Each log's `last_seq` when asked: the answer can't be behind it.
+        asked_at: HashMap<LogId, u64>,
     },
     Entries {
         space: SpaceId,
         log: LogId,
+        after: u64,
     },
     BlobGet {
         job: u32,

@@ -67,10 +67,7 @@ test("stay unlocked survives a reload; lock wipes it", async ({ browser }) => {
   await newNote(a.page);
   await a.page.keyboard.insertText("# Kept\n");
   await expect(a.page.getByTestId("note-title")).toHaveText("Kept");
-  // Not save(): after a lock and sign-in the status often reads "server
-  // behind" (a false rollback) and never "synced". Until that's fixed, wait
-  // for the edit to be kept on the device.
-  await a.page.waitForTimeout(1500);
+  await save(a.page);
   await a.page.reload();
   await expect(a.page.getByTestId("note-title")).toHaveText("Kept");
   await lock(a.page);
