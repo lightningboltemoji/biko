@@ -173,22 +173,52 @@ function About() {
       .then(setInfo)
       .catch(() => setInfo(null));
   }, []);
-  if (!info) return <p className="text-[13px] text-faint">…</p>;
+  const build = deployedBuild() ?? info?.web_build;
   return (
     <div className="space-y-1 text-[13px]">
-      <p>bikō server {info.server_version}</p>
-      {(deployedBuild() ?? info.web_build) && (
+      {info ? <p>bikō server {info.server_version}</p> : <p className="text-faint">…</p>}
+      {build && (
         <p className="text-muted">
           Web build{" "}
           <code
             className="font-mono text-[11.5px] break-all select-all"
             title="SHA-256 of this build's manifest. Compare it with the hash published for the release."
           >
-            {deployedBuild() ?? info.web_build}
+            {build}
           </code>
         </p>
       )}
+      <MplNotice />
     </div>
+  );
+}
+
+// MPL-2.0 (§3.2) asks anyone distributing these in executable form, as the
+// wasm does, to say where their source is.
+const MPL = [
+  ["imbl", "https://github.com/jneem/imbl"],
+  ["imbl-sized-chunks", "https://github.com/jneem/imbl-sized-chunks"],
+];
+
+function MplNotice() {
+  return (
+    <p className="text-muted">
+      Includes{" "}
+      {MPL.map(([name, url], i) => (
+        <span key={name}>
+          {i > 0 && " and "}
+          <a
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            className="text-body underline decoration-rule underline-offset-2 hover:decoration-muted"
+          >
+            {name}
+          </a>
+        </span>
+      ))}
+      , unmodified, under the Mozilla Public License 2.0.
+    </p>
   );
 }
 
