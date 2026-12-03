@@ -1,9 +1,9 @@
 // The Mac editor's text view (TextKit 2) and the layout fragment that draws
 // what the rendered view shows in place of markdown: bullets, checkboxes,
-// a quote's hanging mark, a code block's language in the margin, rules and
-// images (PLAN §12.6, §13.1). Collaborators' carets are drawn over the text
-// with their names in a flag, and in the raw view line numbers and authors'
-// strips sit in the gutter.
+// a quote's hanging mark, a code block's language in the margin, rules,
+// images and tables (PLAN §12.6, §13.1). Collaborators' carets are drawn over
+// the text with their names in a flag, and in the raw view line numbers and
+// authors' strips sit in the gutter.
 
 import AppKit
 import BikoCore
@@ -149,6 +149,9 @@ final class BlockFragment: NSTextLayoutFragment {
             NSBezierPath(rect: CGRect(x: point.x + c.x + c.padding, y: point.y + line.midY, width: c.width - 2 * c.padding, height: 1)).fill()
             NSGraphicsContext.restoreGraphicsState()
         }
+        if let table = info.table {
+            table.draw(at: CGPoint(x: point.x + c.x + c.padding, y: point.y + line.minY), width: c.width - 2 * c.padding)
+        }
         if let img = info.image {
             let area = CGRect(x: point.x + c.x + c.padding, y: point.y + line.maxY + 4, width: c.width - 2 * c.padding, height: Self.imageHeight)
             if let image = image() {
@@ -286,11 +289,83 @@ final class PeersOverlay: NSView {
     }
 }
 
+/// Keeps a selection's highlight in the text column. The container reaches
+/// `Console.hang` past the column on both sides, for markers that hang and
+/// the raw view's line numbers, and TextKit fills a selected line out to the
+/// container's edges: over the numbers. Only a heading's revealed #s, which
+/// hang left of the column, are highlighted out there.
+final class ColumnLayoutManager: NSTextLayoutManager {
+    override func enumerateTextSegments(in textRange: NSTextRange, type: NSTextLayoutManager.SegmentType, options: NSTextLayoutManager.SegmentOptions = [], using block: (NSTextRange?, CGRect, CGFloat, NSTextContainer) -> Bool) {
+        guard type == .selection else {
+            super.enumerateTextSegments(in: textRange, type: type, options: options, using: block)
+            return
+        }
+        super.enumerateTextSegments(in: textRange, type: type, options: options) { range, rect, baseline, container in
+            let lo = min(Console.hang, textStart(atY: rect.midY) ?? Console.hang)
+            let hi = container.size.width - Console.hang
+            let x0 = max(rect.minX, lo), x1 = min(rect.maxX, hi)
+            // Wholly outside the column: nothing to draw. A zero-width
+            // segment is a position, not a highlight, and stays as it is.
+            guard x1 > x0 else { return rect.width > 0 ? true : block(range, rect, baseline, container) }
+            return block(range, CGRect(x: x0, y: rect.minY, width: x1 - x0, height: rect.height), baseline, container)
+        }
+    }
+
+    /// Where the line at `y` starts its text, in the container.
+    private func textStart(atY y: CGFloat) -> CGFloat? {
+        guard let frag = textLayoutFragment(for: CGPoint(x: 0, y: y)) else { return nil }
+        let origin = frag.layoutFragmentFrame.origin
+        for line in frag.textLineFragments {
+            let b = line.typographicBounds.offsetBy(dx: origin.x, dy: origin.y)
+            if y >= b.minY, y < b.maxY {
+                return b.minX + line.locationForCharacter(at: line.characterRange.location).x
+            }
+        }
+        return nil
+    }
+}
+
 /// The editor's text view. Keys and edits go through `EditorController`.
 public final class MarkdownTextView: NSTextView {
     weak var controller: EditorController?
     /// A note just opened takes the keyboard once it is in a window.
     public var focusWhenShown = true
+    /// The content storage, which nothing else keeps: its layout manager holds
+    /// it weakly.
+    private var content: NSTextContentStorage?
+
+    /// A text view on TextKit 2, laid out by `ColumnLayoutManager`.
+    public static func make() -> MarkdownTextView {
+        let layout = ColumnLayoutManager()
+        let content = NSTextContentStorage()
+        content.addTextLayoutManager(layout)
+        let container = NSTextContainer(size: NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
+        container.widthTracksTextView = true
+        layout.textContainer = container
+        let tv = MarkdownTextView(frame: .zero, textContainer: container)
+        tv.content = content
+        // As `init(usingTextLayoutManager:)` sets them.
+        tv.isVerticallyResizable = true
+        tv.maxSize = NSSize(width: 10_000_000, height: 10_000_000)
+        return tv
+    }
+
+    /// What a table's grid fills: the text column less the line fragment
+    /// padding on each side, or nil before the container has a width.
+    public var tableWidth: CGFloat? {
+        guard let c = textContainer, c.size.width.isFinite, c.size.width > 2 * Console.hang else { return nil }
+        return c.size.width - 2 * Console.hang - 2 * c.lineFragmentPadding
+    }
+
+    /// A table's grid is measured at the column's width: a new width restyles.
+    public override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        controller?.widthMayHaveChanged()
+    }
+
+    public override var textContainerInset: NSSize {
+        didSet { controller?.widthMayHaveChanged() }
+    }
 
     /// Markers show only while the note has the keyboard (PLAN §12.3), so
     /// taking or leaving it restyles.
@@ -390,12 +465,13 @@ public final class MarkdownTextView: NSTextView {
     public override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         let containerPoint = CGPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y)
-        if let tlm = textLayoutManager,
+        if let tlm = textLayoutManager, let tcm = tlm.textContentManager,
            let frag = tlm.textLayoutFragment(for: containerPoint) as? BlockFragment,
            frag.info.task != nil {
             let x = containerPoint.x - frag.layoutFragmentFrame.minX
             if frag.checkboxHits.contains(x) {
-                controller?.toggleTask(at: frag.info.taskPos)
+                let start = tcm.offset(from: tcm.documentRange.location, to: frag.rangeInElement.location)
+                controller?.toggleTask(at: start + frag.info.taskPos)
                 return
             }
         }

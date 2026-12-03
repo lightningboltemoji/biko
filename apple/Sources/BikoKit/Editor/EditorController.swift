@@ -36,6 +36,8 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
     private var images: [String: NSImage] = [:]
     private var loading: Set<String> = []
     private var restyleQueued = false
+    /// Whether the note has a table, and the width its grids were measured at.
+    private var tables: (any: Bool, width: CGFloat?) = (false, nil)
     private var peers: [String: PresenceInfo] = [:]
     private let overlay = PeersOverlay()
 
@@ -68,7 +70,7 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         self.mode = mode
         self.canWrite = canWrite
         self.ownsNote = ownsNote
-        textView = MarkdownTextView(usingTextLayoutManager: true)
+        textView = MarkdownTextView.make()
         super.init()
         textView.controller = self
         textView.delegate = self
@@ -192,6 +194,12 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
     /// it (PLAN §12.3).
     public func focusChanged() { scheduleRestyle() }
 
+    /// The text view's frame or insets changed: a table's grid follows the
+    /// column's width.
+    func widthMayHaveChanged() {
+        if tables.any, textView.tableWidth != tables.width { scheduleRestyle() }
+    }
+
     public func restyle() {
         guard let storage = textView.textStorage else { return }
         let text = storage.string as NSString
@@ -199,7 +207,9 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         // (read from the margins, or under Browse) stays clean.
         let live = textView.window?.firstResponder === textView
         let selection = live ? textView.selectedRanges.map(\.rangeValue) : []
-        let styled = Styler.style(text: text, spans: Styler.spans(storage.string), selection: selection, mode: mode)
+        let spans = Styler.spans(storage.string)
+        tables = (spans.contains { $0.kind == "table" }, textView.tableWidth)
+        let styled = Styler.style(text: text, spans: spans, selection: selection, mode: mode, tableWidth: tables.width)
         hidden = styled.hidden
         applyingRemote = true
         styled.apply(to: storage)

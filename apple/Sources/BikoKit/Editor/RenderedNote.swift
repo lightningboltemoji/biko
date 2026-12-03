@@ -9,7 +9,7 @@ import AppKit
 public final class RenderedNoteView: NSView, @preconcurrency NSTextLayoutManagerDelegate {
     /// Its size against the editor's: 1 is the note's own.
     public let scale: CGFloat
-    private let textView = MarkdownTextView(usingTextLayoutManager: true)
+    private let textView = MarkdownTextView.make()
     private let overlay = PeersOverlay()
     private var themeObserver: NSObjectProtocol?
 
@@ -86,13 +86,15 @@ public final class RenderedNoteView: NSView, @preconcurrency NSTextLayoutManager
         let w = max(0, width) / scale + 2 * Console.hang
         guard let container = textView.textContainer, container.size.width != w else { return }
         container.size = NSSize(width: w, height: .greatestFiniteMagnitude)
+        // A table's grid is measured at the column's width.
+        if text.contains("|") { restyle() }
     }
 
     /// No selection, so every marker is hidden, as on a page being read.
     private func restyle() {
         guard let storage = textView.textStorage else { return }
         let text = storage.string
-        Styler.style(text: text as NSString, spans: Styler.spans(text), selection: [], mode: .rendered).apply(to: storage)
+        Styler.style(text: text as NSString, spans: Styler.spans(text), selection: [], mode: .rendered, tableWidth: textView.tableWidth).apply(to: storage)
         overlay.needsDisplay = true
         textView.needsDisplay = true
         needsLayout = true

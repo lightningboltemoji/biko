@@ -197,6 +197,98 @@ final class MarkdownTests: XCTestCase {
         XCTAssertEqual(month.tokens.map(\.example), ["November", "Nov", "11", "11"])
     }
 
+    /// A restyle writes only the paragraphs whose attributes change. Writing
+    /// one throws its layout away, and rewriting the whole note moved the
+    /// page under the reader (checking a task far down a long note).
+    func testRestyleWritesOnlyWhatChanged() {
+        var text = ""
+        for i in 1...40 { text += "## Part \(i)\n\nSome **text** and a [link](https://example.com).\n\n- [ ] task \(i)\n\n" }
+        let storage = NSTextStorage(string: text)
+        let restyle = { Styler.style(text: storage.string as NSString, spans: Styler.spans(storage.string), selection: [], mode: .rendered).apply(to: storage) }
+        restyle()
+        var edited: [NSRange] = []
+        let watch = NotificationCenter.default.addObserver(forName: NSTextStorage.didProcessEditingNotification, object: storage, queue: nil) { _ in
+            edited.append(storage.editedRange)
+        }
+        defer { NotificationCenter.default.removeObserver(watch) }
+        restyle()
+        XCTAssertEqual(edited, [], "nothing changed")
+
+        // Checking a task far down rewrites its line and nothing else.
+        let box = (storage.string as NSString).range(of: "- [ ] task 30")
+        storage.replaceCharacters(in: NSRange(location: box.location + 3, length: 1), with: "x")
+        edited = []
+        restyle()
+        let line = (storage.string as NSString).lineRange(for: box)
+        XCTAssertEqual(edited.count, 1)
+        XCTAssertTrue(edited.allSatisfy { NSIntersectionRange($0, line) == $0 }, "\(edited) outside \(line)")
+
+        // Typing near the top leaves the tasks below alone, though they've moved.
+        let body = (storage.string as NSString).range(of: "Some").location
+        storage.replaceCharacters(in: NSRange(location: body, length: 0), with: "And ")
+        edited = []
+        restyle()
+        let para = (storage.string as NSString).lineRange(for: NSRange(location: body, length: 0))
+        XCTAssertTrue(edited.allSatisfy { NSIntersectionRange($0, para) == $0 }, "\(edited) outside \(para)")
+    }
+
+    /// A table is a grid while no selection touches it, as on the web, its
+    /// cells read as GFM reads them. With the caret in it, its source shows.
+    func testTableGrid() throws {
+        let text = "| Day | Hours | Focus |   \n| - | :-: | -: |\n| Mon–Fri | 2h **main** | Main: `code` \\| pipes |\n| Sat |\n\nAfter.\n" as NSString
+        let spans = Styler.spans(text as String)
+        let table = try XCTUnwrap(spans.first { $0.kind == "table" })
+        let grid = try XCTUnwrap(TableGrid(text: text, from: table.from, to: table.to, width: 600))
+        XCTAssertEqual(grid.rows, [["Day", "Hours", "Focus"], ["Mon–Fri", "2h main", "Main: code | pipes"], ["Sat", "", ""]])
+        XCTAssertEqual(grid.align, [.left, .center, .right])
+        XCTAssertEqual(grid.columns.reduce(0, +), 600, accuracy: 0.5)
+        XCTAssertEqual(grid.heights.count, 3)
+
+        // The grid hangs on the first line, which is as tall; the source hides.
+        let storage = NSTextStorage(string: text as String)
+        Styler.style(text: text, spans: spans, selection: [], mode: .rendered, tableWidth: 600).apply(to: storage)
+        XCTAssertEqual((storage.attribute(.bikoBlock, at: 0, effectiveRange: nil) as? BlockInfo)?.table, grid)
+        XCTAssertEqual((storage.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)?.minimumLineHeight, grid.height)
+        XCTAssertEqual(storage.attribute(.bikoHidden, at: 2, effectiveRange: nil) as? Bool, true)
+        let after = text.range(of: "After").location
+        XCTAssertNil(storage.attribute(.bikoHidden, at: after, effectiveRange: nil))
+
+        // The caret in it: the source.
+        let inside = Styler.style(text: text, spans: spans, selection: [NSRange(location: 3, length: 0)], mode: .rendered, tableWidth: 600)
+        XCTAssertFalse(inside.runs.contains { ($0.1[.bikoBlock] as? BlockInfo)?.table != nil })
+
+        // One in a quote keeps its source.
+        let quoted = "> | a | b |\n> | - | - |\n> | 1 | 2 |" as NSString
+        let t = try XCTUnwrap(Styler.spans(quoted as String).first { $0.kind == "table" })
+        XCTAssertNil(TableGrid(text: quoted, from: t.from, to: t.to, width: 600))
+    }
+
+    /// A selection's highlight stays in the text column. The container
+    /// reaches past it on both sides, where the raw view numbers its lines.
+    @MainActor
+    func testSelectionStaysInTheColumn() throws {
+        let tv = MarkdownTextView.make()
+        tv.frame = NSRect(x: 0, y: 0, width: 900, height: 600)
+        tv.string = "# Title\n\nA paragraph long enough to wrap across the column and onto a second line, and then some more words after that.\n\nNext.\n"
+        for mode in [ViewMode.raw, .rendered] {
+            Styler.style(text: tv.string as NSString, spans: Styler.spans(tv.string), selection: [], mode: mode).apply(to: try XCTUnwrap(tv.textStorage))
+            let tlm = try XCTUnwrap(tv.textLayoutManager)
+            tlm.ensureLayout(for: tlm.documentRange)
+            var rects: [CGRect] = []
+            tlm.enumerateTextSegments(in: tlm.documentRange, type: .selection, options: []) { _, rect, _, _ in
+                rects.append(rect)
+                return true
+            }
+            let width = try XCTUnwrap(tv.textContainer).size.width
+            XCTAssertFalse(rects.isEmpty)
+            XCTAssertTrue(rects.contains { abs($0.minX - Console.hang) < 0.5 }, "a whole line starts at the column, \(mode)")
+            for r in rects {
+                XCTAssertGreaterThanOrEqual(r.minX, Console.hang - 0.5, "\(mode)")
+                XCTAssertLessThanOrEqual(r.maxX, width - Console.hang + 0.5, "\(mode)")
+            }
+        }
+    }
+
     func testSharedHelpers() {
         let e = decodeJSON(Edit.self, mdEnter(text: "- milk", from: 6, to: 6) ?? "")
         XCTAssertEqual(e?.changes, [TextChange(from: 6, to: 6, insert: "\n- ")])

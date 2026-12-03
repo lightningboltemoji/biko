@@ -25,6 +25,7 @@ extension NSAttributedString.Key {
 public final class BlockInfo: NSObject {
     public var bullet = false
     public var task: Bool?
+    /// Where a task's marker starts, from the paragraph start.
     public var taskPos = 0
     public var quote = false
     /// The first line of a quote, which hangs a quotation mark in the margin.
@@ -45,6 +46,20 @@ public final class BlockInfo: NSObject {
     /// How wide what shows before the text on the first line is (a revealed
     /// marker), so the text starts in the same place shown or hidden.
     public var lead: CGFloat = 0
+    /// A table drawn as a grid, on the first line of its hidden source.
+    public var table: TableGrid?
+
+    /// Equal by value, so a restyle leaves a paragraph that styles the same alone.
+    public override func isEqual(_ object: Any?) -> Bool {
+        guard let o = object as? BlockInfo else { return false }
+        return bullet == o.bullet && task == o.task && taskPos == o.taskPos && quote == o.quote
+            && quoteFirst == o.quoteFirst && code?.first == o.code?.first && code?.last == o.code?.last
+            && lang == o.lang && rule == o.rule && image?.url == o.image?.url && image?.alt == o.image?.alt
+            && indent == o.indent && textStart == o.textStart && quoteAt == o.quoteAt
+            && listDepth == o.listDepth && lead == o.lead && table == o.table
+    }
+
+    public override var hash: Int { textStart &* 31 &+ taskPos }
 }
 
 public struct Fonts {
@@ -110,14 +125,30 @@ public struct Styled {
 
     /// The first run is the base and replaces whatever was there; the rest add
     /// to it, even one that covers the whole text (a note that is one link).
+    ///
+    /// Only paragraphs whose attributes change are written. Writing one throws
+    /// its layout away, and TextKit 2 estimates the height of what it hasn't
+    /// laid out again, so restyling the whole note on every edit moved the
+    /// page under the reader (checking a task far down a long note).
     public func apply(to storage: NSTextStorage) {
-        storage.beginEditing()
-        for (i, (range, attrs)) in runs.enumerated() where NSMaxRange(range) <= storage.length {
+        let styled = NSMutableAttributedString(string: storage.string)
+        for (i, (range, attrs)) in runs.enumerated() where NSMaxRange(range) <= styled.length {
             if i == 0 {
-                storage.setAttributes(attrs, range: range)
+                styled.setAttributes(attrs, range: range)
             } else {
-                storage.addAttributes(attrs, range: range)
+                styled.addAttributes(attrs, range: range)
             }
+        }
+        let text = styled.string as NSString
+        storage.beginEditing()
+        var pos = 0
+        while pos < text.length {
+            let para = text.paragraphRange(for: NSRange(location: pos, length: 0))
+            guard NSMaxRange(para) > pos else { break }
+            if !storage.attributedSubstring(from: para).isEqual(to: styled.attributedSubstring(from: para)) {
+                styled.enumerateAttributes(in: para) { attrs, r, _ in storage.setAttributes(attrs, range: r) }
+            }
+            pos = NSMaxRange(para)
         }
         storage.endEditing()
     }
@@ -161,8 +192,10 @@ public enum Styler {
         return (fonts.text(size, weight: Console.headingWeights[level]), Console.headingTracking[level] * size, Console.headingLines[level])
     }
 
-    /// Everything the text storage needs, for the whole note.
-    public static func style(text: NSString, spans: [Span], selection: [NSRange], mode: ViewMode, fonts: Fonts = Fonts()) -> Styled {
+    /// Everything the text storage needs, for the whole note. `tableWidth` is
+    /// what a table's grid fills: the text column less the line fragment
+    /// padding on each side (the column's own width when it isn't known yet).
+    public static func style(text: NSString, spans: [Span], selection: [NSRange], mode: ViewMode, fonts: Fonts = Fonts(), tableWidth: CGFloat? = nil) -> Styled {
         var out = Styled()
         let full = NSRange(location: 0, length: text.length)
         let bodyFont = fonts.text()
@@ -352,7 +385,7 @@ public enum Styler {
                 } else {
                     hide(m[0], end)
                     b.task = s.checked ?? false
-                    b.taskPos = m[0]
+                    b.taskPos = m[0] - start
                 }
             case "ordered":
                 // The number ends a gap short of the text, and hangs left if wide.
@@ -472,7 +505,24 @@ public enum Styler {
                     markers(s, faintOnly: true)
                 }
             case "table":
-                add(s.from, s.to, [.font: codeFont, .paragraphStyle: codePara(0), .baselineOffset: baseline(codeFont, line: 24)])
+                if !touches(selection, s.from, s.to),
+                   let grid = TableGrid(text: text, from: s.from, to: s.to, width: tableWidth ?? Console.column - 10) {
+                    // The grid on the first line, which is as tall; the rest
+                    // of the source takes no room. Hidden, but not atomic: a
+                    // caret that lands in it reveals the source.
+                    let first = lineStart(s.from)
+                    block(at: first).table = grid
+                    out.runs.append((r(first, s.to), [.font: NSFont.systemFont(ofSize: 0.01), .foregroundColor: NSColor.clear, .bikoHidden: true, .kern: 0]))
+                    var pos = NSMaxRange(text.lineRange(for: NSRange(location: first, length: 0)))
+                    while pos < s.to {
+                        let line = text.lineRange(for: NSRange(location: pos, length: 0))
+                        guard NSMaxRange(line) > pos else { break }
+                        out.runs.append((line, [.paragraphStyle: paragraph(line: 0.5), .baselineOffset: 0]))
+                        pos = NSMaxRange(line)
+                    }
+                } else {
+                    add(s.from, s.to, [.font: codeFont, .paragraphStyle: codePara(0), .baselineOffset: baseline(codeFont, line: 24)])
+                }
             default:
                 break
             }
@@ -495,6 +545,13 @@ public enum Styler {
         for (start, b) in blocks {
             let line = text.lineRange(for: NSRange(location: start, length: 0))
             let p: NSMutableParagraphStyle
+            if let table = b.table {
+                p = NSMutableParagraphStyle()
+                p.minimumLineHeight = table.height
+                p.maximumLineHeight = table.height
+                out.runs.append((line, [.bikoBlock: b, .paragraphStyle: p, .baselineOffset: 0]))
+                continue
+            }
             if let code = b.code {
                 p = paragraph(line: 24, font: codeFont, before: code.first ? 6 : 0, after: code.last ? 8 : 0, indent: b.indent)
             } else {
