@@ -1,4 +1,3 @@
-use crate::doc::text::utf16_len;
 use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, LinkType, Options, Parser, Tag, TagEnd};
 use serde::{Deserialize, Serialize};
 
@@ -46,13 +45,23 @@ impl Span {
     }
 }
 
-struct Utf16Map<'a> {
-    text: &'a str,
-}
+/// The UTF-16 offset of every byte offset, through the end of the text.
+struct Utf16Map(Vec<u32>);
 
-impl Utf16Map<'_> {
+impl Utf16Map {
+    fn new(text: &str) -> Utf16Map {
+        let mut at = Vec::with_capacity(text.len() + 1);
+        let mut u = 0;
+        for ch in text.chars() {
+            at.extend(std::iter::repeat_n(u, ch.len_utf8()));
+            u += ch.len_utf16() as u32;
+        }
+        at.push(u);
+        Utf16Map(at)
+    }
+
     fn at(&self, byte: usize) -> usize {
-        utf16_len(&self.text[..byte.min(self.text.len())])
+        self.0[byte.min(self.0.len() - 1)] as usize
     }
 }
 
@@ -302,7 +311,7 @@ fn items_being_typed(
 /// All constructs in `text`, sorted by start then kind.
 pub fn spans(text: &str) -> Vec<Span> {
     let opts = Options::ENABLE_TABLES | Options::ENABLE_TASKLISTS | Options::ENABLE_STRIKETHROUGH;
-    let m = Utf16Map { text };
+    let m = Utf16Map::new(text);
     let u = |b: usize| m.at(b);
     let events: Vec<(Event, std::ops::Range<usize>)> =
         Parser::new_ext(text, opts).into_offset_iter().collect();
