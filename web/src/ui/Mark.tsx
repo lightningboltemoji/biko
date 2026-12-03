@@ -7,6 +7,7 @@ import { useId } from "react";
 
 const SEAL = "#d43d27";
 const CREAM = "#f4eee3";
+const AMBER = "#f5b544";
 const CROSS = "M367 367L657 657M657 367L367 657";
 const DOTS = [
   [512, 396],
@@ -16,7 +17,9 @@ const DOTS = [
 ] as const;
 
 function dots(fill: string) {
-  return DOTS.map(([cx, cy]) => <circle key={`${cx},${cy}`} cx={cx} cy={cy} r={37} fill={fill} />);
+  return DOTS.map(([cx, cy]) => (
+    <circle key={`${cx},${cy}`} cx={cx} cy={cy} r={37} fill={fill} />
+  ));
 }
 
 /** The mark in colour, or with `mono` the ※ cut out of a disc in currentColor. */
@@ -42,16 +45,34 @@ export function Mark({
         <>
           <mask id={id}>
             <circle cx={512} cy={512} r={300} fill="#fff" />
-            <path d={CROSS} fill="none" stroke="#000" strokeWidth={46} strokeLinecap="round" />
+            <path
+              d={CROSS}
+              fill="none"
+              stroke="#000"
+              strokeWidth={46}
+              strokeLinecap="round"
+            />
             {dots("#000")}
           </mask>
-          <circle cx={512} cy={512} r={300} fill="currentColor" mask={`url(#${id})`} />
+          <circle
+            cx={512}
+            cy={512}
+            r={300}
+            fill="currentColor"
+            mask={`url(#${id})`}
+          />
         </>
       ) : (
         <>
           <circle cx={512} cy={512} r={300} fill={SEAL} />
-          <path d={CROSS} fill="none" stroke={CREAM} strokeWidth={46} strokeLinecap="round" />
-          {dots("var(--accent)")}
+          <path
+            d={CROSS}
+            fill="none"
+            stroke={CREAM}
+            strokeWidth={46}
+            strokeLinecap="round"
+          />
+          {dots(AMBER)}
         </>
       )}
     </svg>
