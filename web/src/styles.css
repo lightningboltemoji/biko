@@ -2,9 +2,9 @@
    words in tests and scripts, and change the build hash when they change. */
 @import "tailwindcss" source(".");
 
-/* Console (docs/decisions/biko.md §2). Inter sets the interface and the notes,
-   IBM Plex Mono the labels, the status bar, the raw view and code; both are
-   vendored with their OFL licences in ./fonts. */
+/* Console (.agents/docs/decisions/biko.md §2). Inter sets the interface and the
+   notes, IBM Plex Mono the labels, the status bar, the raw view and code; both
+   are vendored with their OFL licences in ./fonts. */
 @font-face {
   font-family: "Inter";
   font-style: normal;

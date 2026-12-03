@@ -235,7 +235,7 @@ So a member can't make an edit look like another member's, and the server can't 
 
 ## 9. Login cost
 
-The OPAQUE key-stretching function is Argon2id, version 0x13, with an all-zero 16-byte salt (its input is already a per-user OPRF output), and the parameters chosen in [`docs/decisions/login-cost.md`](../docs/decisions/login-cost.md).
+The OPAQUE key-stretching function is Argon2id, version 0x13, with an all-zero 16-byte salt (its input is already a per-user OPRF output), and the parameters chosen in [`.agents/docs/decisions/login-cost.md`](../.agents/docs/decisions/login-cost.md).
 
 ## 10. Test vectors
 

@@ -1,4 +1,5 @@
-// Assembles a Cloudflare Pages upload from a web build (docs/deploy.md).
+// Assembles a Cloudflare Pages upload from a web build
+// (.agents/docs/deploy.md).
 //
 //   node scripts/pages.mjs --api https://biko-api.example.com [--dist dist] [--out pages]
 //

@@ -58,7 +58,7 @@ When two goals collide, these decide.
 
 Each stage ends with something usable. Stages 3 and 4 can swap if sharing becomes more urgent than the Mac app.
 
-**Status (2026-11-21):** every item below but two is built and covered by automated tests (biko-core unit and vector tests, the server's end-to-end suite running real engines, Vitest on the shared markdown fixtures, Playwright in Chromium and WebKit, XCTest), and the web app and Mac app were checked by hand in a macOS VM. Two items are open because they need people or accounts outside this repository: Developer ID notarization (there is no Developer ID certificate to sign with) and the external crypto review (an internal review was done meanwhile; its fixes and the issues it left open are in [spec/threat-model.md](../spec/threat-model.md)). The "done when" sign-offs that ask for your judgement (how typing feels, a week of daily use) are yours to give.
+**Status (2026-11-21):** every item below but two is built and covered by automated tests (biko-core unit and vector tests, the server's end-to-end suite running real engines, Vitest on the shared markdown fixtures, Playwright in Chromium and WebKit, XCTest), and the web app and Mac app were checked by hand in a macOS VM. Two items are open because they need people or accounts outside this repository: Developer ID notarization (there is no Developer ID certificate to sign with) and the external crypto review (an internal review was done meanwhile; its fixes and the issues it left open are in [spec/threat-model.md](../../spec/threat-model.md)). The "done when" sign-offs that ask for your judgement (how typing feels, a week of daily use) are yours to give.
 
 ### Stage 0: Groundwork
 
@@ -72,7 +72,7 @@ Goal: make the risky calls before writing product code.
 - [x] **Login cost:** benchmark OPAQUE with Argon2id in WASM and pick parameters that take at most about 1 s on a 2020 laptop.
 - [x] **Spec:** `spec/envelope.md`, `spec/protocol.md`, `spec/markdown.md`, `spec/threat-model.md`, and test vectors in `spec/vectors/`.
 
-**Done when** typing in the rendered view feels right (your sign-off), the CRDT is chosen with the numbers recorded in `docs/decisions/`, the envelope spec and vectors are reviewed, and CI is green, license checks included.
+**Done when** typing in the rendered view feels right (your sign-off), the CRDT is chosen with the numbers recorded in `.agents/docs/decisions/`, the envelope spec and vectors are reviewed, and CI is green, license checks included.
 
 ### Stage 1: Encrypted notes on the web
 
@@ -175,7 +175,7 @@ biko/
   web/             # React, Vite, TypeScript, Tailwind, Jotai, Wouter, CodeMirror 6
   apple/           # SwiftUI app, macOS first (stage 3)
   spec/            # envelope + protocol + markdown spec, threat model, test vectors, fixtures
-  docs/            # this plan, and decision records with the measurements behind them
+  .agents/         # working notes; docs/ holds this plan and the decision records behind it
 ```
 
 ### 4.2 biko-core
@@ -296,7 +296,7 @@ password ──OPAQUE login──▶ export_key ──HKDF──▶ password_wra
 
 ### 6.4 Rotation
 
-When a member is removed or leaves (stage 4), the owner's client creates epoch `n+1`, seals it to the remaining members it added (with the keys it pinned for them), signs each sealed key, and posts it; if that fails it stays pending and is retried. New writes use the newest epoch; old entries stay readable under their own epochs. A removed member keeps whatever they already synced. Clients use only keys their space's owner signed ([spec/envelope.md](../spec/envelope.md) §8.4).
+When a member is removed or leaves (stage 4), the owner's client creates epoch `n+1`, seals it to the remaining members it added (with the keys it pinned for them), signs each sealed key, and posts it; if that fails it stays pending and is retried. New writes use the newest epoch; old entries stay readable under their own epochs. A removed member keeps whatever they already synced. Clients use only keys their space's owner signed ([spec/envelope.md](../../spec/envelope.md) §8.4).
 
 ### 6.5 Primitives
 
@@ -735,7 +735,7 @@ The interface is called **Console**: dense and keyboard-first, in the account's 
 
 ### 13.1 Look
 
-- **Ink:** a theme of six colours (page, ink, muted ink, accent, success, danger) from which every other colour is mixed, the same in both apps ([spec/themes.md](../spec/themes.md)): ten presets named for places in Japan, Tokyo the default, or a custom theme copied and pasted as a 25-letter code, synced with the account's settings. The accent marks the caret, focus, the active view, checked tasks, heading markers in the raw view, pins and primary buttons. People wear one of seven colours chosen by account ID in biko-core, darker on a light page; you are always the accent. The original palette, a near-black page (#0F1012) with grey ink and an amber accent (#F5B544), is what the mixes were fitted to.
+- **Ink:** a theme of six colours (page, ink, muted ink, accent, success, danger) from which every other colour is mixed, the same in both apps ([spec/themes.md](../../spec/themes.md)): ten presets named for places in Japan, Tokyo the default, or a custom theme copied and pasted as a 25-letter code, synced with the account's settings. The accent marks the caret, focus, the active view, checked tasks, heading markers in the raw view, pins and primary buttons. People wear one of seven colours chosen by account ID in biko-core, darker on a light page; you are always the accent. The original palette, a near-black page (#0F1012) with grey ink and an amber accent (#F5B544), is what the mixes were fitted to.
 - **Type:** Inter for the interface and the note (15/25.5 px; H1 30 px, H2 18 px, H3 15 px, all 600), IBM Plex Mono for labels, metadata, the status bar, the raw view and code. Both ship with the apps (§14).
 - **Measure:** a 680 px column (600 px of text), the outline 240–300 px beside it.
 
@@ -796,7 +796,7 @@ A browser keeps some chords for itself and never lets a page see them (⌘N, ⌘
 
 ## 14. Licenses
 
-**bikō** is AGPL-3.0-only ([LICENSE](../LICENSE)). Anyone who runs a modified copy for others, including a server or web app reached over the network, must offer those users its source.
+**bikō** is AGPL-3.0-only ([LICENSE](../../LICENSE)). Anyone who runs a modified copy for others, including a server or web app reached over the network, must offer those users its source.
 
 **Dependency policy:** every licence must be compatible with AGPL-3.0, and none may constrain how bikō's own code is licensed. That means permissive licences plus MPL-2.0. MPL's copyleft applies file by file: changes to an MPL-licensed file would be shared under MPL, and bikō's code keeps its own licence. MPL-2.0 code may be combined with AGPL-3.0 code (MPL §3.3) unless a file carries MPL's "Incompatible With Secondary Licenses" notice. None of the current MPL dependencies do, and `cargo deny` can't detect the notice, so check each new MPL dependency by hand. CI fails on anything outside this allowlist unless it's listed below as an exception:
 
@@ -847,7 +847,7 @@ Everything else named in this plan is MIT, or dual MIT/Apache-2.0. TLS lives in 
 | 2026-11-21 | Argon2id m = 128 MiB, t = 3, p = 1 for login: about 0.85 s at a 4× CPU slowdown ([decisions/login-cost.md](decisions/login-cost.md)). |
 | 2026-11-21 | opaque-ke 4.0 (its current release) instead of 3.x. The other crypto crates are pinned to the generation opaque-ke and Loro use, so WASM carries one copy of each. |
 | 2026-11-21 | biko-core's sync engine is sans-IO: it returns effects (HTTP, socket frames, storage writes, off-thread jobs, UI events) and the host performs them. No async bridging in WASM or Swift. |
-| 2026-11-21 | The envelope's AEAD also authenticates its 5 header bytes, for every kind ([spec/envelope.md](../spec/envelope.md) §3). |
+| 2026-11-21 | The envelope's AEAD also authenticates its 5 header bytes, for every kind ([spec/envelope.md](../../spec/envelope.md) §3). |
 | 2026-11-21 | Clients generate their account ID at signup, because the key bundle's associated data names it. |
 | 2026-11-21 | During a detected rollback, editing continues on the device but nothing is sent; when a full listing shows the server caught up, the warning clears and the outbox flushes. |
 | 2026-11-21 | Licence policy widened to permit MPL-2.0 (file-level copyleft never touches bikō's own licence), BSL-1.0 and BlueOak-1.0.0. |
@@ -857,12 +857,12 @@ Everything else named in this plan is MIT, or dual MIT/Apache-2.0. TLS lives in 
 | 2026-11-21 | The server embeds the web build with a generated `include_bytes!` table instead of rust-embed, whose folder interpolation pulled in extra dependencies. |
 | 2026-11-21 | sqlx 0.9 with a plain `PRAGMA user_version` migrator, so the bundled SQLite is 3.54 (CVE-2026-119375). |
 | 2026-11-21 | The web CSP allows inline style attributes (`style-src-attr 'unsafe-inline'`) and `blob:` images; style elements need a per-page nonce. |
-| 2026-11-21 | Optional Secret Key: 128 random bits mixed into OPAQUE's password input with HKDF, written `M1-` plus 27 Crockford base32 characters with a check character, kept on each signed-in device. Adding or removing one is a password change ([spec/envelope.md](../spec/envelope.md) §4.1). |
-| 2026-11-21 | Signed edits: every entry carries the uploader's Ed25519 signature over its space, log, author and BLAKE3 hash. The server refuses bad signatures; clients check against pinned keys and show other edits as "Unverified author" in sessions of their own, still applied ([spec/envelope.md](../spec/envelope.md) §8.6). |
-| 2026-11-21 | A web build's hash is SHA-256 of its `sha256sum` manifest; the server reports it at `/v1/info` and CI builds twice to prove it reproducible. Build paths are remapped so no home folder ends up in the wasm or the Mac app ([spec/reproducible-builds.md](../spec/reproducible-builds.md)). |
+| 2026-11-21 | Optional Secret Key: 128 random bits mixed into OPAQUE's password input with HKDF, written `M1-` plus 27 Crockford base32 characters with a check character, kept on each signed-in device. Adding or removing one is a password change ([spec/envelope.md](../../spec/envelope.md) §4.1). |
+| 2026-11-21 | Signed edits: every entry carries the uploader's Ed25519 signature over its space, log, author and BLAKE3 hash. The server refuses bad signatures; clients check against pinned keys and show other edits as "Unverified author" in sessions of their own, still applied ([spec/envelope.md](../../spec/envelope.md) §8.6). |
+| 2026-11-21 | A web build's hash is SHA-256 of its `sha256sum` manifest; the server reports it at `/v1/info` and CI builds twice to prove it reproducible. Build paths are remapped so no home folder ends up in the wasm or the Mac app ([spec/reproducible-builds.md](../../spec/reproducible-builds.md)). |
 | 2026-11-21 | Mac signing: a self-signed certificate named "Biko" when it's in the login keychain (TCC grants survive rebuilds), ad hoc otherwise, a Developer ID for releases. Without a Team ID the Keychain asks once per build. |
 | 2026-11-21 | Raw HTML in a note is plain text in both editors, with no tag colouring. Enter on an empty list item leaves a blank line, so what follows is a new paragraph. |
-| 2026-11-21 | After an internal crypto review: every sealed space key carries its owner's signature and clients use only keys signed by the owner they pinned; sharing and rotation seal only to pinned keys (rotation only to members the owner added, retried until it goes through); changing the password needs a fresh password proof on the session; the settings space is never recreated ([spec/envelope.md](../spec/envelope.md) §8.4, [spec/threat-model.md](../spec/threat-model.md)). |
+| 2026-11-21 | After an internal crypto review: every sealed space key carries its owner's signature and clients use only keys signed by the owner they pinned; sharing and rotation seal only to pinned keys (rotation only to members the owner added, retried until it goes through); changing the password needs a fresh password proof on the session; the settings space is never recreated ([spec/envelope.md](../../spec/envelope.md) §8.4, [spec/threat-model.md](../../spec/threat-model.md)). |
 | 2026-11-21 | Each space checks itself against a full listing once per session, so a device's cache can't silently miss a log. |
 | 2026-11-21 | Folio interface (§13): one white sheet with the tree and the note's controls in its margins, a contents page in place of quick open and search, no accent colour, Newsreader and Bodoni Moda bundled on both platforms (OFL-1.1, allowed for fonts). The markdown view keeps the note's fonts and shows its markers. |
 | 2026-11-21 | Folio made to work the way it's used (§13.2, §13.7): web shortcuts that browsers let through (⌥ added where the browser keeps the chord); Hide margins the same at every width; folder carets and folders that stay open; drag with a level-true drop line, spring-loaded folders, a drop on Trash and Undo for moves; a new note opens on its title line and is discarded if left empty; revealed markers never move their text (§12.3); find in a note set as a ruled line; ⌘S sends now. |
@@ -876,9 +876,9 @@ Everything else named in this plan is MIT, or dual MIT/Apache-2.0. TLS lives in 
 | 2026-11-29 | Built: the Mac app keeps notes on *This Mac* or on *A server*, chosen at sign-in. biko-server gained an `embedded` module and a `web` feature, and its WebSocket loop runs over any frame stream. Sessions on the app's server never expire. Moving to a server (Phase 5) is still to come ([decisions/embedded.md](decisions/embedded.md) §5). |
 | 2026-11-30 | bikō is AGPL-3.0-only, so modified servers and web apps offered to others stay open (§14). |
 | 2026-11-30 | Getting back, so every control does something: the Start page is called Home, and Go to has it; on the web the browser's Back and Forward step the active tab (a step within a tab adds a browser entry, numbered, so popstate knows which way it went); closing the last tab leaves a fresh Home instead of reopening the note just closed; the workspace in Browse's path goes to the top, and ← and Up a level reach it. Home dropped its folder-settings button, and the columns their heads, which repeated the path and the controls beside them: the path now ends with the folder the columns are on, with its count and its one Sort menu beside it, and in Browse New note and New folder (§13.3). |
-| 2026-12-01 | Themes ([spec/themes.md](../spec/themes.md), [decisions/biko.md](decisions/biko.md) §2.1): six colours, every other mixed from them as fitted to the original palette; ten presets named for places in Japan, Tokyo the default; a custom theme, copied and pasted as a 25-letter code with a check; synced in the settings document (`theme`, `theme.custom`), shared by both apps through `spec/fixtures/themes.json`. Picked from the account menu, which the Mac gained, with a preview on hover and a 0.3 s ease. |
+| 2026-12-01 | Themes ([spec/themes.md](../../spec/themes.md), [decisions/biko.md](decisions/biko.md) §2.1): six colours, every other mixed from them as fitted to the original palette; ten presets named for places in Japan, Tokyo the default; a custom theme, copied and pasted as a 25-letter code with a check; synced in the settings document (`theme`, `theme.custom`), shared by both apps through `spec/fixtures/themes.json`. Picked from the account menu, which the Mac gained, with a preview on hover and a 0.3 s ease. |
 | 2026-12-02 | Editing pass: list items hang in a fixed marker column and nest a whole column per level, so revealing a marker or starting an item never moves text (§12.3); bare URLs and email addresses are links in both editors (GFM extended autolinks, found in biko-core as Lezer finds them); links are underlined in the accent. |
-| 2026-12-02 | The wasm build reports one host (`x86_64-unknown-linux-gnu`) to Cargo, whose `-C metadata` otherwise carries the host triple into the wasm, so a Mac reproduces CI's web build hash. CI adds a macOS build to prove it ([spec/reproducible-builds.md](../spec/reproducible-builds.md)). |
+| 2026-12-02 | The wasm build reports one host (`x86_64-unknown-linux-gnu`) to Cargo, whose `-C metadata` otherwise carries the host triple into the wasm, so a Mac reproduces CI's web build hash. CI adds a macOS build to prove it ([spec/reproducible-builds.md](../../spec/reproducible-builds.md)). |
 
 **Defaults chosen without discussion** (change freely): Bun and Biome; no Secret Key unless chosen at signup or in Settings; "Stay unlocked" off by default; sessions expire after 30 days unused; trash kept 30 days; blob cleanup after a 7-day grace period; snapshot after 500 entries or 256 KiB; 5 GiB default quota; username rules in §10.5; changing the password signs out other devices.
 

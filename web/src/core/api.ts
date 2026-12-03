@@ -1,7 +1,7 @@
 // Where the API is. biko-server serves the web app itself, with the API on the
-// same origin, unless the app is deployed on its own (docs/deploy.md). Then a
-// config.json beside it, written at deploy time, names the API's origin and
-// the build's hash, and the page's CSP lets it connect nowhere else.
+// same origin, unless the app is deployed on its own (.agents/docs/deploy.md).
+// Then a config.json beside it, written at deploy time, names the API's origin
+// and the build's hash, and the page's CSP lets it connect nowhere else.
 
 let api = location.origin;
 let build: string | null = null;

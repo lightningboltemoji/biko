@@ -1,6 +1,7 @@
-// Console in SwiftUI (docs/decisions/biko.md §2.1): the tokens as Colors and
-// Fonts, the controls the design repeats (bordered and primary buttons, quiet
-// icon buttons, mono labels, fields, popover cards), and window plumbing.
+// Console in SwiftUI (.agents/docs/decisions/biko.md §2.1): the tokens as
+// Colors and Fonts, the controls the design repeats (bordered and primary
+// buttons, quiet icon buttons, mono labels, fields, popover cards), and window
+// plumbing.
 
 import AppKit
 import BikoCore

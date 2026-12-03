@@ -1,7 +1,7 @@
 {
   "name": "biko-deploy",
   "private": true,
-  "description": "Wrangler, pinned, for the Pages deploy job (docs/deploy.md). Kept apart from the web app's dependencies so the job that holds the Cloudflare token installs nothing else.",
+  "description": "Wrangler, pinned, for the Pages deploy job (.agents/docs/deploy.md). Kept apart from the web app's dependencies so the job that holds the Cloudflare token installs nothing else.",
   "license": "AGPL-3.0-only",
   "dependencies": {
     "wrangler": "4.166.0"

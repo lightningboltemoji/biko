@@ -14,7 +14,7 @@ cd web/dist && find . -type f | sed 's|^\./||' | LC_ALL=C sort | xargs sha256sum
 
 The server rewrites one thing as it serves `index.html`: the per-page nonce for the content security policy. The hash covers the files as built, before that.
 
-A separate deployment (docs/deploy.md) uploads the built files unchanged, so they have the same hash. `scripts/pages.mjs` prints it and writes it into `config.json`, and Settings shows it from there. Two files are added at deploy time and aren't covered: `_headers` (the CSP, naming the API's origin) and `config.json`. Both are short enough to read.
+A separate deployment (.agents/docs/deploy.md) uploads the built files unchanged, so they have the same hash. `scripts/pages.mjs` prints it and writes it into `config.json`, and Settings shows it from there. Two files are added at deploy time and aren't covered: `_headers` (the CSP, naming the API's origin) and `config.json`. Both are short enough to read.
 
 ## What makes it reproducible
 

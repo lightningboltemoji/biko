@@ -16,7 +16,8 @@ use opaque_ke::{
 };
 use rand_core::OsRng;
 
-/// Argon2id memory in KiB. Chosen in stage 0 (docs/decisions/login-cost.md).
+/// Argon2id memory in KiB. Chosen in stage 0
+/// (.agents/docs/decisions/login-cost.md).
 pub const ARGON2_M_KIB: u32 = 128 * 1024;
 /// Argon2id passes.
 pub const ARGON2_T: u32 = 3;

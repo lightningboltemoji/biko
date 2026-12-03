@@ -8,7 +8,7 @@ Encrypted markdown notes for the web and macOS.
 
 Notes are encrypted on your device before they sync. The server stores and relays them without being able to read a word, a title or a folder name. Run the server yourself, or skip it and keep everything on your Mac.
 
-![A note open in bikō, with a collaborator's cursor in it](docs/screenshots/editor.png)
+![A note open in bikō, with a collaborator's cursor in it](.github/readme/editor.png)
 
 ## Features
 
@@ -23,7 +23,7 @@ Notes are encrypted on your device before they sync. The server stores and relay
 - **Portable.** Export a workspace as a folder of `.md` files. Import from Obsidian, Bear or any folder of markdown.
 - **A native Mac app**, with Touch ID unlock and a share extension. Choose _This Mac_ at sign-in and the app runs its own server, so your notes never leave the machine.
 
-![Markdown and rendered views side by side, in the light Matsuyama theme](docs/screenshots/split.png)
+![Markdown and rendered views side by side, in the light Matsuyama theme](.github/readme/split.png)
 
 ## Install
 
@@ -42,7 +42,7 @@ docker run -d --name biko -p 8080:8080 -v biko-data:/data ghcr.io/lightningbolte
 docker exec biko /biko-server invite    # an invite code for each new account
 ```
 
-It serves the web app too. Put it behind an HTTPS reverse proxy. For the safest setup, host the web app separately so the server can't change the code your browser runs: see [docs/deploy.md](docs/deploy.md).
+It serves the web app too. Put it behind an HTTPS reverse proxy. For the safest setup, host the web app separately so the server can't change the code your browser runs: see [the deployment guide](.agents/docs/deploy.md).
 
 ## Security
 
@@ -65,7 +65,7 @@ One Rust crate, `biko-core`, holds the crypto, the documents ([Loro](https://lor
 - `web/`: the web app, in React with CodeMirror 6
 - `apple/`: the Mac app, in SwiftUI with a TextKit 2 editor
 - `spec/`: formats, protocol, threat model and test vectors
-- `docs/`: the [design plan](docs/plan.md) and decision records
+- `.agents/`: notes for working on the code, the [design plan](.agents/docs/plan.md) and decision records
 
 To build it you'll need Rust, Bun and Node, plus Xcode for the Mac app.
 

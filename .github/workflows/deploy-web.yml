@@ -1,12 +1,12 @@
 name: Deploy web app
 
 # Deploys the web app to Cloudflare Pages, apart from the server
-# (docs/deploy.md). The build job runs the build and its dependencies with no
-# secrets. The deploy job never runs any of that code: from the repository it
-# runs only scripts/pages.mjs, which takes the expected files from the build,
-# refuses anything else and writes the CSP and config.json last; then a pinned
-# wrangler uploads the result. No caches are saved or restored, and every action
-# is pinned to a commit.
+# (.agents/docs/deploy.md). The build job runs the build and its dependencies
+# with no secrets. The deploy job never runs any of that code: from the
+# repository it runs only scripts/pages.mjs, which takes the expected files from
+# the build, refuses anything else and writes the CSP and config.json last; then
+# a pinned wrangler uploads the result. No caches are saved or restored, and
+# every action is pinned to a commit.
 #
 # Needs a "pages" environment with the secret CLOUDFLARE_API_TOKEN (Account ->
 # Cloudflare Pages -> Edit, nothing else) and the variables BIKO_API_ORIGIN,

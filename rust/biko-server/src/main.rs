@@ -30,8 +30,9 @@ enum Cmd {
         #[arg(long)]
         trust_proxy: bool,
         /// Where the web app is deployed, like https://biko.example.com, when
-        /// it's hosted elsewhere (docs/deploy.md). Lets that origin call the API,
-        /// and stops this server serving the web app itself. Repeatable.
+        /// it's hosted elsewhere (.agents/docs/deploy.md). Lets that origin
+        /// call the API, and stops this server serving the web app itself.
+        /// Repeatable.
         #[arg(long = "web-origin", value_name = "URL")]
         web_origins: Vec<String>,
     },

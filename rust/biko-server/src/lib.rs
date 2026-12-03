@@ -1,7 +1,7 @@
 //! biko-server: one binary, one data folder. It stores sealed logs and blobs,
 //! relays edits between devices, and serves the web app, unless the web app is
-//! deployed on its own (`--web-origin`, docs/deploy.md). The Mac app can also
-//! host it in its own process ([`embedded`], decisions/embedded.md).
+//! deployed on its own (`--web-origin`, .agents/docs/deploy.md). The Mac app
+//! can also host it in its own process ([`embedded`], decisions/embedded.md).
 
 pub mod admin;
 pub mod auth;

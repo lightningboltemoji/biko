@@ -46,7 +46,7 @@ Every other colour is a mix of two others in sRGB: for each channel, `a × (1 �
 | `head`         | ink      | hi      | 33%     | headings, strong text |
 | `accent-hover` | accent   | hi      | 15%     | a primary button under the pointer |
 
-The amounts were fitted to the original Console palette ([decisions/biko.md](../docs/decisions/biko.md) §2.1): from its page `#0F1012`, ink `#ECEDEE` and muted `#8B9099`, they give back every one of its greys to within 1/255 a channel. A light theme gets the same steps in the other direction.
+The amounts were fitted to the original Console palette ([decisions/biko.md](../.agents/docs/decisions/biko.md) §2.1): from its page `#0F1012`, ink `#ECEDEE` and muted `#8B9099`, they give back every one of its greys to within 1/255 a channel. A light theme gets the same steps in the other direction.
 
 The accent's tint is the accent at 12% opacity, and the text selection is the accent at 24% (the web's at 28% outside the editor).
 

@@ -1,6 +1,6 @@
-// Console's type and ink (docs/decisions/biko.md §2.1): the theme's colours
-// (Theme.swift), Inter for the interface and the note, IBM Plex Mono for
-// labels, the raw view and code. Both families ship in the app bundle
+// Console's type and ink (.agents/docs/decisions/biko.md §2.1): the theme's
+// colours (Theme.swift), Inter for the interface and the note, IBM Plex Mono
+// for labels, the raw view and code. Both families ship in the app bundle
 // (Contents/Resources/Fonts) and are registered for the process at launch.
 
 import AppKit

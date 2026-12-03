@@ -33,8 +33,8 @@ pub struct Config {
     /// Take the client address from `X-Forwarded-For` (behind a reverse proxy).
     pub trust_proxy: bool,
     /// Where the web app is deployed, when it isn't served from here
-    /// (docs/deploy.md). Non-empty means: answer the API only, and allow these
-    /// origins to call it.
+    /// (.agents/docs/deploy.md). Non-empty means: answer the API only, and
+    /// allow these origins to call it.
     pub web_origins: Vec<String>,
     /// End sessions unused for `SESSION_IDLE_DAYS`. Off for the server inside
     /// the Mac app (decisions/embedded.md), whose one device may stay closed

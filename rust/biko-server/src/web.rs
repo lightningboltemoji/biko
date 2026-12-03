@@ -1,6 +1,6 @@
 //! The embedded web build, served with strict security headers (PLAN §10.1),
-//! or, when the web app is deployed elsewhere (docs/deploy.md), CORS for it and
-//! nothing but the API.
+//! or, when the web app is deployed elsewhere (.agents/docs/deploy.md), CORS
+//! for it and nothing but the API.
 
 use crate::state::State;
 use axum::body::Body;

@@ -5,7 +5,7 @@ bikō runs in one of two shapes:
 - **One box.** `biko-server` serves the web app and the API. It's the simplest setup, but the web app is code the server hands your browser, so whoever controls the running server controls that code, and with it your password.
 - **Split (recommended).** The web app is a static deployment on Cloudflare Pages (say `biko.example.com`), and the server runs elsewhere (`biko-api.example.com`). The server can't change the code your browser runs, so taking over the server isn't enough to read your notes.
 
-[spec/threat-model.md](../spec/threat-model.md) ("Who serves the web app") has the reasoning and the limits. The rest of this page sets up the split.
+[spec/threat-model.md](../../spec/threat-model.md) ("Who serves the web app") has the reasoning and the limits. The rest of this page sets up the split.
 
 ## How it holds together
 

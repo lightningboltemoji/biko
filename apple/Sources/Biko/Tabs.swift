@@ -1,6 +1,6 @@
-// Tabs: this Mac's working set (docs/decisions/biko.md §2.2), the same model
-// as the web app's. Each workspace has its own tabs and active tab; each tab
-// its own back and forward. A pinned note acts as a tab that never closes.
+// Tabs: this Mac's working set (.agents/docs/decisions/biko.md §2.2), the same
+// model as the web app's. Each workspace has its own tabs and active tab; each
+// tab its own back and forward. A pinned note acts as a tab that never closes.
 
 import Foundation
 
