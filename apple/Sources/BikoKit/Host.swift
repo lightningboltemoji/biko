@@ -321,7 +321,9 @@ public final class BikoHost: ObservableObject {
         onThisMac ? embedded : network
     }
 
-    private var base: URL? {
+    /// The server's address as typed, made a URL: http for this computer and
+    /// bare IP addresses, https for everything else.
+    public var base: URL? {
         var s = serverAddress.trimmingCharacters(in: .whitespacesAndNewlines)
         if !s.contains("://") {
             let local = s.hasPrefix("localhost") || s.hasPrefix("127.") || s.first?.isNumber == true

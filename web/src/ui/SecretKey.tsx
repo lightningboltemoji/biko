@@ -8,7 +8,7 @@ export function SecretKeyBox({ value }: { value: string }) {
   return (
     <div className="rounded-lg border border-ctl bg-page p-3">
       <div className="mb-1.5 flex items-center justify-between">
-        <span className="smallcaps text-muted">Your Secret Key</span>
+        <span className="c-label">Your Secret Key</span>
         <Button
           type="button"
           onClick={async () => {

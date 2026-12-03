@@ -601,6 +601,13 @@ struct BikoCommands: Commands {
     private var note: String? { model.place.note }
     private var node: TreeItem? { model.picked ?? model.currentNode }
     private var unlocked: Bool { model.host.phase == .unlocked }
+    /// The text being typed in, when the item's own key (not a click, or
+    /// VoiceOver) chose it: a shortcut the text has a use for, or that would
+    /// act on the note underneath, leaves it alone, as on the web.
+    private func typing(key: UInt16) -> NSTextView? {
+        guard let e = NSApp.currentEvent, e.type == .keyDown, e.keyCode == key else { return nil }
+        return NSApp.keyWindow?.firstResponder as? NSTextView
+    }
 
     var body: some Commands {
         CommandGroup(before: .windowList) {
@@ -635,6 +642,9 @@ struct BikoCommands: Commands {
             Divider()
             Button(node.map { model.isPinned($0.id) ? "Unpin" : "Pin" } ?? "Pin") { if let n = node { model.togglePin(n.id) } }
                 .keyboardShortcut("p").disabled(node == nil)
+            Button("Rename…") { if let n = node, typing(key: 120 /* F2 */) == nil { model.overlay = .rename(n.id) } }
+                .keyboardShortcut(KeyEquivalent(Character(UnicodeScalar(NSF2FunctionKey)!)), modifiers: [])
+                .disabled(node == nil || !model.canWrite)
             Button("Move to…") { if let n = node { model.overlay = .move([n.id]) } }
                 .keyboardShortcut("m", modifiers: [.command, .shift]).disabled(node == nil || !model.canWrite)
             Button("Duplicate") { if let n = node { model.duplicate([n.id]) } }
@@ -644,8 +654,16 @@ struct BikoCommands: Commands {
             Button("History") { if let n = note { model.history(note: n) } }
                 .keyboardShortcut("y").disabled(note == nil)
             Divider()
-            Button("Move to Trash") { if let n = node { model.trash([n.id]) } }
-                .keyboardShortcut(.delete).disabled(node == nil || !model.canWrite)
+            Button("Move to Trash") {
+                // The menu sees ⌘⌫ before the text does: while typing it
+                // deletes to the line's start, as everywhere else on the Mac.
+                if let tv = typing(key: 51 /* ⌫ */) {
+                    tv.doCommand(by: #selector(NSResponder.deleteToBeginningOfLine(_:)))
+                    return
+                }
+                if let n = node { model.trash([n.id]) }
+            }
+            .keyboardShortcut(.delete).disabled(node == nil || !model.canWrite)
         }
         CommandGroup(after: .sidebar) {
             Button(model.mode == .raw ? "Show Rendered" : "Show Raw") { model.setMode(model.mode == .raw ? .rendered : .raw) }

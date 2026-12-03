@@ -151,6 +151,9 @@ struct OutlineColumn: View {
                     .buttonStyle(.plain)
                 }
             }
+            // Flush left however short its lines: a scroll view centres what
+            // doesn't fill it.
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 52)
             .padding(.leading, 24)
             .padding(.trailing, 16)

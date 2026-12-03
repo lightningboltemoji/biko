@@ -125,12 +125,13 @@ struct WorkspaceMenu: View {
         let space = model.currentSpace
         Menu {
             ForEach(Array(host.spaces.enumerated()), id: \.element.id) { i, s in
-                Button {
-                    model.open(space: s.id)
-                } label: {
-                    if s.id == model.space { Label(s.name, systemImage: "checkmark") } else { Text(s.name) }
+                let item = MenuChoice(s.name, on: s.id == model.space) { model.open(space: s.id) }
+                // ⌃1–⌃9 for the first nine; the rest have none.
+                if i < 9 {
+                    item.keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .control)
+                } else {
+                    item
                 }
-                .keyboardShortcut(i < 9 ? KeyEquivalent(Character("\(i + 1)")) : KeyEquivalent(" "), modifiers: i < 9 ? .control : [])
             }
             Divider()
             Button("New Workspace…") { model.overlay = .newSpace }
@@ -141,7 +142,7 @@ struct WorkspaceMenu: View {
             Button("Import Folder…") { importFolder(model) }.disabled(space?.role == .viewer)
             Button("Export…") { exportSpace(model) }
             Divider()
-            Button(space?.role == .owner ? "Delete Workspace…" : "Leave Workspace…", role: .destructive) {
+            DangerItem(space?.role == .owner ? "Delete Workspace…" : "Leave Workspace…") {
                 guard let space else { return }
                 let owner = space.role == .owner
                 model.overlay = .confirm(Question(
@@ -215,22 +216,22 @@ struct PinButton: View {
     let active: Bool
     @State private var hover = false
     @State private var dropping = false
+    /// Where it is in the window, for the launcher to open under it.
+    @State private var frame = CGRect.zero
 
     var body: some View {
         let unread = item.isFolder ? model.items.filter { $0.unread && isUnder($0) }.count : 0
-        GeometryReader { geo in
-            Button {
-                if item.isFolder {
-                    if NSEvent.modifierFlags.contains(.command) { model.open(.folder(item.id), newTab: true); return }
-                    let f = geo.frame(in: .global)
-                    model.overlay = model.overlay == .launcher(item.id, CGPoint(x: f.minX, y: f.maxY + 6)) ? nil : .launcher(item.id, CGPoint(x: f.minX, y: f.maxY + 6))
-                } else if let n = item.note {
-                    model.openPinned(note: n)
-                }
-            } label: { label(unread: unread) }
-            .buttonStyle(.plain)
-        }
-        .fixedSize(horizontal: true, vertical: false)
+        Button {
+            if item.isFolder {
+                if NSEvent.modifierFlags.contains(.command) { model.open(.folder(item.id), newTab: true); return }
+                let at = CGPoint(x: frame.minX, y: frame.maxY + 6)
+                model.overlay = model.overlay == .launcher(item.id, at) ? nil : .launcher(item.id, at)
+            } else if let n = item.note {
+                model.openPinned(note: n)
+            }
+        } label: { label(unread: unread) }
+        .buttonStyle(.plain)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
         .frame(height: 28)
         .onHover { hover = $0 }
         .help(item.isFolder ? "Pinned folder · ⌘-click to open as a tab" : item.unread ? "Pinned note · updated by \(item.changed_by_name ?? "someone")" : "Pinned note")
@@ -312,7 +313,8 @@ struct TabButton: View {
         HStack(spacing: 7) {
             if let symbol { Image(systemName: symbol).font(.system(size: 11)).foregroundStyle(Color.muted) }
             Text(title).lineLimit(1).truncationMode(.tail)
-            if case .note(_, true) = tab.place { Text("history").font(.mono(11)).foregroundStyle(Color.muted) }
+            // Whole, as on the web: the title gives way when tabs are tight.
+            if case .note(_, true) = tab.place { Text("history").font(.mono(11)).foregroundStyle(Color.muted).fixedSize() }
             Button {
                 guard let s = model.space else { return }
                 model.tabs.close(s, tab.id)

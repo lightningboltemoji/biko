@@ -278,7 +278,7 @@ export function Shell() {
             -1,
           ),
         );
-      // In the columns, Pin and Trash act on the row there, not the page.
+      // In the columns, Pin, Rename and Trash act on the row there, not the page.
       else if (matches(e, keys.pin) && !inColumns(e.target))
         run(() => node && act.togglePin(node.id));
       else if (matches(e, keys.move) && act.canWrite)
@@ -314,6 +314,14 @@ export function Shell() {
         });
       else if (matches(e, keys.outline) && note) run(() => setOutline((o) => !o));
       else if (matches(e, keys.focus) && note) run(() => setFocus((f) => !f));
+      else if (
+        matches(e, keys.rename) &&
+        act.canWrite &&
+        node &&
+        !typingIn(e.target) &&
+        !inColumns(e.target)
+      )
+        run(() => act.rename(node));
       else if (
         matches(e, keys.trash) &&
         act.canWrite &&

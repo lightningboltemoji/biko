@@ -192,6 +192,9 @@ export function Columns({
     } else if (matches(e.nativeEvent, keys.pin) && it) {
       e.preventDefault();
       act.togglePin(it.id);
+    } else if (matches(e.nativeEvent, keys.rename) && it && act.canWrite) {
+      e.preventDefault();
+      act.rename(it);
     }
   };
 

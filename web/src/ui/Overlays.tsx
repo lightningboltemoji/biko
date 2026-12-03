@@ -374,6 +374,8 @@ export function MovePalette({
     depth: number;
     group: string;
     create?: boolean;
+    /** The folder it's in now: shown, so its subfolders sit under it, but not a choice. */
+    here?: boolean;
   };
   const rows = useMemo<Row[]>(() => {
     const blocked = new Set<string>();
@@ -420,8 +422,8 @@ export function MovePalette({
           depth: 0,
           group: "All folders",
         });
-      for (const f of items.filter((i) => i.kind === "folder" && ok(i.id) && i.id !== here)) {
-        out.push(folderRow(f, "All folders", f.depth + 1));
+      for (const f of items.filter((i) => i.kind === "folder" && ok(i.id))) {
+        out.push({ ...folderRow(f, "All folders", f.depth + 1), here: f.id === here });
       }
     } else {
       const matches = items
@@ -451,6 +453,12 @@ export function MovePalette({
   }, [q, items, space, here, nodes]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new query starts at the top
   useEffect(() => setActive(0), [q]);
+  /** The next row that can be chosen, past the folder it's already in. */
+  const step = (from: number, by: 1 | -1) => {
+    let i = from + by;
+    while (rows[i]?.here) i += by;
+    return rows[i] ? i : from;
+  };
   const choose = (r: Row) => {
     close();
     if (r.create) {
@@ -492,10 +500,10 @@ export function MovePalette({
             onKeyDown={(e) => {
               if (e.key === "ArrowDown") {
                 e.preventDefault();
-                setActive((a) => Math.min(rows.length - 1, a + 1));
+                setActive((a) => step(a, 1));
               } else if (e.key === "ArrowUp") {
                 e.preventDefault();
-                setActive((a) => Math.max(0, a - 1));
+                setActive((a) => step(a, -1));
               } else if (e.key === "Enter") {
                 e.preventDefault();
                 const r = rows[active];
@@ -512,28 +520,40 @@ export function MovePalette({
             return (
               <div key={r.id}>
                 {head && <div className="c-label px-2 pt-2.5 pb-1">{head}</div>}
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={i === active}
-                  className={`c-pop-row px-2 ${r.sub ? "h-[40px]" : "h-[32px]"} ${i === active ? "is-active" : ""} ${r.create ? "mt-1 border-t border-sel" : ""}`}
-                  style={{ paddingLeft: 8 + r.depth * 14 }}
-                  onMouseMove={() => setActive(i)}
-                  onClick={() => choose(r)}
-                >
-                  <Icon
-                    name={r.create ? "plus" : "folder"}
-                    size={14}
-                    className={r.create ? "text-accent" : "text-muted"}
-                  />
-                  <span className="flex min-w-0 flex-1 flex-col gap-px">
-                    <span className="truncate text-ink">{r.title}</span>
-                    {r.sub && (
-                      <span className="truncate font-mono text-[11px] text-muted">{r.sub}</span>
-                    )}
-                  </span>
-                  {i === active && <kbd className="c-kbd">↵</kbd>}
-                </button>
+                {r.here ? (
+                  <div
+                    className="flex h-[32px] w-full items-center gap-2.5 px-2 text-muted"
+                    style={{ paddingLeft: 8 + r.depth * 14 }}
+                    aria-disabled="true"
+                  >
+                    <Icon name="folder" size={14} />
+                    <span className="min-w-0 flex-1 truncate">{r.title}</span>
+                    <span className="font-mono text-[11px]">already here</span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={i === active}
+                    className={`c-pop-row px-2 ${r.sub ? "h-[40px]" : "h-[32px]"} ${i === active ? "is-active" : ""} ${r.create ? "mt-1 border-t border-sel" : ""}`}
+                    style={{ paddingLeft: 8 + r.depth * 14 }}
+                    onMouseMove={() => setActive(i)}
+                    onClick={() => choose(r)}
+                  >
+                    <Icon
+                      name={r.create ? "plus" : "folder"}
+                      size={14}
+                      className={r.create ? "text-accent" : "text-muted"}
+                    />
+                    <span className="flex min-w-0 flex-1 flex-col gap-px">
+                      <span className="truncate text-ink">{r.title}</span>
+                      {r.sub && (
+                        <span className="truncate font-mono text-[11px] text-muted">{r.sub}</span>
+                      )}
+                    </span>
+                    {i === active && <kbd className="c-kbd">↵</kbd>}
+                  </button>
+                )}
               </div>
             );
           })}

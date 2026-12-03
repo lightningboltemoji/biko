@@ -88,6 +88,44 @@ struct Kbd: View {
     }
 }
 
+/// A menu item ticked when it's the current choice, as on the web: a native
+/// menu shows a toggle's state as ✓, and drops a Label's image.
+struct MenuChoice: View {
+    let title: String
+    let on: Bool
+    let action: () -> Void
+
+    init(_ title: String, on: Bool, action: @escaping () -> Void) {
+        self.title = title
+        self.on = on
+        self.action = action
+    }
+
+    var body: some View {
+        Toggle(title, isOn: Binding(get: { on }, set: { _ in action() }))
+    }
+}
+
+/// A menu item that deletes or removes, in the danger colour as on the web: a
+/// native menu ignores a button's destructive role, but keeps its text's colour.
+struct DangerItem: View {
+    @Environment(\.isEnabled) private var enabled
+    let title: String
+    let action: () -> Void
+
+    init(_ title: String, action: @escaping () -> Void) {
+        self.title = title
+        self.action = action
+    }
+
+    var body: some View {
+        Button(role: .destructive, action: action) {
+            // A colour would also outlast the dimming of a disabled item.
+            if enabled { Text(title).foregroundStyle(Color.danger) } else { Text(title) }
+        }
+    }
+}
+
 /// The design's buttons: bordered, primary (amber), danger, or quiet.
 struct ConsoleButtonStyle: ButtonStyle {
     enum Kind { case bordered, primary, danger, quiet }

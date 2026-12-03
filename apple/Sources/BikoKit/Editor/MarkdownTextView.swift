@@ -305,6 +305,24 @@ public final class MarkdownTextView: NSTextView {
         }
     }
 
+    /// The empty title line New note makes ("# ") gives way to a # typed on
+    /// it, so "# Plan" typed out by hand is still "# Plan", and "##" makes an
+    /// H2, as on the web.
+    public override func insertText(_ string: Any, replacementRange: NSRange) {
+        let typed = (string as? String) ?? (string as? NSAttributedString)?.string ?? ""
+        let sel = selectedRange()
+        if typed.hasPrefix("#"), !hasMarkedText(), replacementRange.location == NSNotFound, sel.length == 0 {
+            let text = self.string as NSString
+            var lineEnd = 0
+            text.getLineStart(nil, end: nil, contentsEnd: &lineEnd, for: NSRange(location: 0, length: 0))
+            if sel.location == lineEnd, text.substring(to: lineEnd).range(of: #"^#[ \t]+$"#, options: .regularExpression) != nil {
+                super.insertText(string, replacementRange: NSRange(location: 0, length: lineEnd))
+                return
+            }
+        }
+        super.insertText(string, replacementRange: replacementRange)
+    }
+
     public override func insertNewline(_ sender: Any?) {
         if controller?.markdownEnter() == true { return }
         super.insertNewline(sender)

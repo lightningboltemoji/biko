@@ -263,15 +263,11 @@ struct Columns: View {
         let own = settings?.own.sort
         return Menu {
             if folder != nil {
-                Button { model.setSort(folder, nil) } label: {
-                    if own == nil { Label("As the Folder Above", systemImage: "checkmark") } else { Text("As the Folder Above") }
-                }
+                MenuChoice("As the Folder Above", on: own == nil) { model.setSort(folder, nil) }
                 Divider()
             }
             ForEach(FolderSort.allCases) { s in
-                Button { model.setSort(folder, s) } label: {
-                    if (folder == nil ? sort : own) == s { Label(s.label, systemImage: "checkmark") } else { Text(s.label) }
-                }
+                MenuChoice(s.label, on: (folder == nil ? sort : own) == s) { model.setSort(folder, s) }
             }
         } label: {
             HStack(spacing: 4) {

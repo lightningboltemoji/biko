@@ -118,9 +118,10 @@ struct FolderPage: View {
                                 Button("Move to…") { model.overlay = .move([folder]) }.disabled(!model.canWrite)
                                 Button("Folder Settings…") { model.overlay = .folderSettings(folder) }
                                 Divider()
-                                Button("Move to Trash", role: .destructive) { model.trash([folder]) }.disabled(!model.canWrite)
+                                DangerItem("Move to Trash") { model.trash([folder]) }.disabled(!model.canWrite)
                             } label: { Image(systemName: "ellipsis") }
                             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                            .tint(Color.muted)
                             .frame(width: 30, height: 30)
                             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.control))
                         }
@@ -136,19 +137,17 @@ struct FolderPage: View {
                         Spacer()
                         let settings = model.space.flatMap { host.folderSettings($0, folder) }
                         Menu {
-                            Button { model.setSort(folder, nil) } label: {
-                                if settings?.own.sort == nil { Label("As the Folder Above", systemImage: "checkmark") } else { Text("As the Folder Above") }
-                            }
+                            MenuChoice("As the Folder Above", on: settings?.own.sort == nil) { model.setSort(folder, nil) }
                             Divider()
                             ForEach(FolderSort.allCases) { s in
-                                Button { model.setSort(folder, s) } label: {
-                                    if settings?.own.sort == s { Label(s.label, systemImage: "checkmark") } else { Text(s.label) }
-                                }
+                                MenuChoice(s.label, on: settings?.own.sort == s) { model.setSort(folder, s) }
                             }
                         } label: {
-                            Text("Sort  \((settings?.sort ?? .manual).short)")
+                            // One text with two colours: a menu's label keeps one text.
+                            Text("\(Text("Sort").foregroundStyle(Color.muted))  \(Text((settings?.sort ?? .manual).short).foregroundStyle(Color.ink2))")
                         }
                         .menuStyle(.borderlessButton).fixedSize().font(.sans(12.5))
+                        .tint(Color.ink2)
                         .disabled(!model.canWrite)
                     }
                     .padding(.top, 28).padding(.bottom, 6)
@@ -193,7 +192,8 @@ struct FolderPage: View {
                     if k.unread { UnreadDot() }
                     if model.isPinned(k.id) { Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(Color.accent) }
                 }
-                Text(k.isFolder ? "\(children(of: k.id, in: items).count) items" : (k.note.flatMap { stats[$0]?.preview }.flatMap { $0.isEmpty ? nil : $0 } ?? "Empty"))
+                let count = k.isFolder ? children(of: k.id, in: items).count : 0
+                Text(k.isFolder ? "\(count) \(count == 1 ? "item" : "items")" : (k.note.flatMap { stats[$0]?.preview }.flatMap { $0.isEmpty ? nil : $0 } ?? "Empty"))
                     .font(.sans(12.5)).foregroundStyle(Color.muted).lineLimit(1).padding(.leading, 22)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -289,7 +289,7 @@ struct ItemMenu: View {
             Button("History") { model.history(note: n) }
         }
         Divider()
-        Button("Move to Trash", role: .destructive) { model.trash([item.id]) }.disabled(!model.canWrite)
+        DangerItem("Move to Trash") { model.trash([item.id]) }.disabled(!model.canWrite)
     }
 }
 

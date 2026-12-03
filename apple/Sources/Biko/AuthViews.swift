@@ -384,9 +384,7 @@ struct SignUpView: View {
             openSignup = true
             return
         }
-        var s = host.serverAddress.trimmingCharacters(in: .whitespaces)
-        if !s.contains("://") { s = "https://" + s }
-        guard let url = URL(string: s + "/v1/info") else { return }
+        guard let url = host.base?.appending(path: "v1/info") else { return }
         if let (data, _) = try? await URLSession.shared.data(from: url),
            let info = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
             openSignup = info["open_signup"] as? Bool ?? false

@@ -423,7 +423,14 @@ impl Account {
 
     // ------------------------------------------------------------ presence
 
-    pub(crate) fn presence_open(&mut self, _io: &mut Io, _space: SpaceId, _note: LogId) {}
+    /// Presence goes only where someone else might be looking, which takes
+    /// the member list: asked for here if nothing has fetched it yet, so a
+    /// note opened straight from Go to or a link shows its reader too.
+    pub(crate) fn presence_open(&mut self, io: &mut Io, space: SpaceId, _note: LogId) {
+        if self.spaces.get(&space).is_some_and(|sp| sp.members.is_empty()) {
+            self.fetch_members(io, space, None);
+        }
+    }
 
     pub(crate) fn presence_close(&mut self, io: &mut Io, space: SpaceId, note: LogId) {
         self.presence.queued.remove(&(space, note));
@@ -480,8 +487,10 @@ impl Account {
             return;
         }
         let Some(sp) = self.spaces.get(&space) else { return };
-        // Only worth sending where someone else might be looking.
-        if sp.members.len() < 2 && self.open_notes.len() < 2 {
+        // Only worth sending where someone else might be looking. A list
+        // the server sent always holds the owner, so an empty one is one not
+        // fetched yet: it might be shared.
+        if sp.members.len() == 1 && self.open_notes.len() < 2 {
             return;
         }
         let (anchor, head) = match (sel, sp.note_doc(&note)) {

@@ -391,6 +391,8 @@ struct MovePalette: View {
         var depth = 0
         var group: String
         var create = false
+        /// The folder it's in now: shown, so its subfolders sit under it, but not a choice.
+        var here = false
     }
 
     private var rows: [Row] {
@@ -423,8 +425,8 @@ struct MovePalette: View {
                 }
             }
             if !isHere(nil) { out.append(Row(id: "a:root", folder: nil, title: model.currentSpace?.name ?? "", sub: "top level", group: "All folders")) }
-            for f in items where f.isFolder && ok(f.id) && !isHere(f.id) {
-                out.append(Row(id: "a:\(f.id)", folder: f.id, title: f.title, depth: f.depth + 1, group: "All folders"))
+            for f in items where f.isFolder && ok(f.id) {
+                out.append(Row(id: "a:\(f.id)", folder: f.id, title: f.title, depth: f.depth + 1, group: "All folders", here: isHere(f.id)))
             }
         } else {
             for f in items where f.isFolder && ok(f.id) && !isHere(f.id) && f.title.lowercased().contains(q) {
@@ -444,8 +446,8 @@ struct MovePalette: View {
                 Image(systemName: "folder").font(.system(size: 14)).foregroundStyle(Color.muted)
                 TextField("Move \(what) to…", text: $query).textFieldStyle(.plain).font(.sans(15)).focused($focused)
                     .onSubmit { choose(list[safe: active]) }
-                    .onKeyPress(.downArrow) { active = min(list.count - 1, active + 1); return .handled }
-                    .onKeyPress(.upArrow) { active = max(0, active - 1); return .handled }
+                    .onKeyPress(.downArrow) { active = step(active, 1, list); return .handled }
+                    .onKeyPress(.upArrow) { active = step(active, -1, list); return .handled }
                     .onChange(of: query) { _, _ in active = 0 }
                 Kbd(keys: "esc")
             }
@@ -457,16 +459,28 @@ struct MovePalette: View {
                             MonoLabel(text: r.group).padding(.horizontal, 8).padding(.top, 10).padding(.bottom, 4)
                         }
                         if r.create { Rectangle().fill(Color.selectedRow).frame(height: 1).padding(.vertical, 4) }
-                        HoverRow(active: i == active, height: r.sub == nil ? 32 : 40, action: { choose(r) }) {
-                            Image(systemName: r.create ? "plus" : "folder").font(.system(size: 12)).foregroundStyle(r.create ? Color.accent : Color.muted)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(r.title).foregroundStyle(Color.ink).lineLimit(1)
-                                if let sub = r.sub { Text(sub).font(.mono(11)).foregroundStyle(Color.muted).lineLimit(1) }
+                        if r.here {
+                            HStack(spacing: 10) {
+                                Image(systemName: "folder").font(.system(size: 12))
+                                Text(r.title).lineLimit(1)
+                                Spacer()
+                                Text("already here").font(.mono(11))
                             }
-                            Spacer()
-                            if i == active { Kbd(keys: "↵") }
+                            .foregroundStyle(Color.muted)
+                            .padding(.horizontal, 8).frame(height: 32)
+                            .padding(.leading, CGFloat(r.depth) * 14)
+                        } else {
+                            HoverRow(active: i == active, height: r.sub == nil ? 32 : 40, action: { choose(r) }) {
+                                Image(systemName: r.create ? "plus" : "folder").font(.system(size: 12)).foregroundStyle(r.create ? Color.accent : Color.muted)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(r.title).foregroundStyle(Color.ink).lineLimit(1)
+                                    if let sub = r.sub { Text(sub).font(.mono(11)).foregroundStyle(Color.muted).lineLimit(1) }
+                                }
+                                Spacer()
+                                if i == active { Kbd(keys: "↵") }
+                            }
+                            .padding(.leading, CGFloat(r.depth) * 14)
                         }
-                        .padding(.leading, CGFloat(r.depth) * 14)
                     }
                 }
                 .font(.sans(13))
@@ -476,11 +490,23 @@ struct MovePalette: View {
         }
         .frame(width: 520)
         .popoverCard()
-        .onAppear { focused = true }
+        .onAppear {
+            focused = true
+            // Again once it's in the window, as Go to does: a first try is
+            // lost while a pin holds the keyboard, and arrows go nowhere.
+            DispatchQueue.main.async { focused = true }
+        }
+    }
+
+    /// The next row that can be chosen, past the folder it's already in.
+    private func step(_ from: Int, _ by: Int, _ list: [Row]) -> Int {
+        var i = from + by
+        while list.indices.contains(i), list[i].here { i += by }
+        return list.indices.contains(i) ? i : from
     }
 
     private func choose(_ r: Row?) {
-        guard let r, let space = model.space else { return }
+        guard let r, !r.here, let space = model.space else { return }
         model.overlay = nil
         if r.create {
             let name = query.trimmingCharacters(in: .whitespaces)
@@ -559,11 +585,14 @@ struct SharePopover: View {
                     TextField("Username", text: $username).textFieldStyle(.plain).font(.sans(13))
                         .onChange(of: username) { _, _ in check = nil }
                         .onSubmit { Task { await lookUp() } }
-                    Picker("", selection: $role) {
-                        Text("Can edit").tag(Role.editor)
-                        Text("Can view").tag(Role.viewer)
+                    Menu(role == .viewer ? "Can view" : "Can edit") {
+                        MenuChoice("Can edit", on: role == .editor) { role = .editor }
+                        MenuChoice("Can view", on: role == .viewer) { role = .viewer }
                     }
-                    .labelsHidden().fixedSize()
+                    .menuStyle(.borderlessButton).fixedSize().font(.sans(12))
+                    .tint(Color.ink2)
+                    .padding(.trailing, 8)
+                    .accessibilityLabel("Role for people you add: \(role == .viewer ? "can view" : "can edit")")
                 }
                 .padding(.leading, 10).frame(height: 32)
                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.control))
@@ -606,12 +635,14 @@ struct SharePopover: View {
                 if !m.is_me {
                     if owner && m.role != .owner {
                         Menu(roleName(m.role)) {
-                            Button("Can edit") { Task { await run { try $0.setRole(op: $1, spaceId: model.space ?? "", accountId: m.account_id, roleName: "editor") } } }
-                            Button("Can view") { Task { await run { try $0.setRole(op: $1, spaceId: model.space ?? "", accountId: m.account_id, roleName: "viewer") } } }
+                            MenuChoice("Can edit", on: m.role == .editor) { Task { await run { try $0.setRole(op: $1, spaceId: model.space ?? "", accountId: m.account_id, roleName: "editor") } } }
+                            MenuChoice("Can view", on: m.role == .viewer) { Task { await run { try $0.setRole(op: $1, spaceId: model.space ?? "", accountId: m.account_id, roleName: "viewer") } } }
                             Divider()
-                            Button("Remove", role: .destructive) { Task { await run { try $0.removeMember(op: $1, spaceId: model.space ?? "", accountId: m.account_id) } } }
+                            DangerItem("Remove") { Task { await run { try $0.removeMember(op: $1, spaceId: model.space ?? "", accountId: m.account_id) } } }
                         }
                         .menuStyle(.borderlessButton).fixedSize().font(.sans(12))
+                        .tint(Color.ink2)
+                        .accessibilityLabel("Role for \(m.username): \(roleName(m.role)). Change")
                     } else {
                         Text(roleName(m.role)).font(.sans(12)).foregroundStyle(Color.muted)
                     }
@@ -707,6 +738,9 @@ struct NameDialog: View {
         .onAppear {
             name = initial
             focused = true
+            // Again once it's in the window, as Go to does: a first try is
+            // lost while a pin holds the keyboard.
+            DispatchQueue.main.async { focused = true }
         }
     }
 
