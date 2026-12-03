@@ -1,4 +1,3 @@
-# The image needs only the Cargo workspace and the web build.
 *
 !rust/Cargo.toml
 !rust/Cargo.lock

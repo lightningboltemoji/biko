@@ -1,7 +1,3 @@
-// Tabs: this Mac's working set (.agents/docs/decisions/biko.md §2.2), the same
-// model as the web app's. Each workspace has its own tabs and active tab; each
-// tab its own back and forward. A pinned note acts as a tab that never closes.
-
 import Foundation
 
 enum Place: Codable, Equatable, Hashable {
@@ -72,10 +68,8 @@ final class TabsModel: ObservableObject {
         return t.tabs.first { $0.id == t.active }?.place
     }
 
-    /// Goes to a place: in the active tab by default, keeping where it was for
-    /// Back; in a new tab with `newTab`. A place already open in a tab is
-    /// shown there instead; Home isn't a document, so it opens wherever it's
-    /// asked for, as many times as asked.
+    /// A place already open in a tab is shown there instead, except Home,
+    /// which isn't a document: it opens wherever it's asked for.
     func open(_ space: String, _ place: Place, newTab: Bool = false, pinned: Bool = false) {
         update(space) { t in
             if pinned, let n = place.note {
@@ -103,7 +97,7 @@ final class TabsModel: ObservableObject {
         }
     }
 
-    /// Changes the active tab's place without a Back step (a note's history).
+    /// Without a Back step, as for a note's history.
     func replace(_ space: String, _ place: Place) {
         update(space) { t in
             if let i = t.tabs.firstIndex(where: { $0.id == t.active }) { t.tabs[i].place = place }
@@ -114,9 +108,6 @@ final class TabsModel: ObservableObject {
         update(space) { $0.active = id }
     }
 
-    /// Closes a tab; the one to its right takes over, else the one to its
-    /// left. Closing the last one leaves a fresh Home, as a browser leaves a
-    /// new tab.
     func close(_ space: String, _ id: String) {
         update(space) { t in
             guard let at = t.tabs.firstIndex(where: { $0.id == id }) else { return }
@@ -128,7 +119,6 @@ final class TabsModel: ObservableObject {
         }
     }
 
-    /// Closes every tab showing something that went away.
     func closeWhere(_ space: String, _ gone: (Place) -> Bool) {
         for tab in tabs(space).tabs where gone(tab.place) { close(space, tab.id) }
         if let a = tabs(space).active, a.hasPrefix("pin:"), gone(.note(note: String(a.dropFirst(4)))) {
@@ -138,7 +128,6 @@ final class TabsModel: ObservableObject {
         }
     }
 
-    /// A workspace left with nothing on screen gets a fresh Home.
     private static func home(_ t: inout SpaceTabs) {
         let tab = Tab(id: UUID().uuidString, place: .home)
         t.tabs = [tab]
@@ -171,7 +160,6 @@ final class TabsModel: ObservableObject {
         }
     }
 
-    /// The next (or previous) tab, pinned notes first.
     func cycle(_ space: String, pins: [String], by step: Int) {
         let t = tabs(space)
         let ids = pins.map { "pin:\($0)" } + t.tabs.map(\.id)

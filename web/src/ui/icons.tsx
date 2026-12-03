@@ -1,5 +1,5 @@
-// Stroke icons on a 24-unit grid, as the Console design draws them. Each is
-// decorative (aria-hidden); the control around it carries the name.
+// Stroke icons on a 24-unit grid. Each is decorative (aria-hidden): the
+// control around it carries the name.
 
 export type IconName =
   | "note"
@@ -181,7 +181,6 @@ const PATHS: Record<IconName, React.ReactNode> = {
   ),
 };
 
-/** Heavier strokes for the small glyphs, as the design sets them. */
 const WEIGHT: Partial<Record<IconName, number>> = {
   close: 2.4,
   chevronDown: 2.4,

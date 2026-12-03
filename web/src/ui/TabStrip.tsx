@@ -1,6 +1,3 @@
-// The tab strip (decisions/biko.md §2.2): the workspace switcher, pins,
-// this device's tabs, the people in the note, Share, Go to and the account.
-
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
 import type { SpaceSummary, TreeItem } from "../core/types";
@@ -34,10 +31,8 @@ import { menuAtButton, useMenu } from "./primitives";
 import { PRESETS, type Seeds } from "./theme";
 import { exportSpace, importFolder } from "./transfer";
 
-/** The drag payload for a tab or row being moved onto a folder. */
 export const DRAG_NODE = "application/x-biko-node";
 
-/** What a place is called in its tab. */
 export function placeLabel(p: Place, items: TreeItem[]): string {
   switch (p.kind) {
     case "note":
@@ -344,7 +339,6 @@ function People({ space, note }: { space: string; note: string | null }) {
   );
 }
 
-/** A theme's bubble: its page, ink and accent. */
 const bubble = (s: Seeds) => [s.page, s.ink, s.accent];
 
 function Account() {

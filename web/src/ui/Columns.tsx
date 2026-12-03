@@ -1,12 +1,3 @@
-// Two levels of the workspace at a time (decisions/biko.md §2.4): a folder on
-// the left and the one picked in it on the right, like Finder's columns but
-// never more than two, so names have room. ← and the path go back up; a
-// folder on the right goes one level down. The path ends with the folder it's
-// on, and beside it, that folder's count and sort (and in Browse, New note
-// and New folder in it). Each column takes drops: onto a folder to move into
-// it, between rows to arrange a folder sorted by hand. Browse (from the path
-// in the status bar) and Home both show it.
-
 import { useAtomValue } from "jotai";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SpaceSummary, TreeItem } from "../core/types";
@@ -29,7 +20,6 @@ import { ago, colorOf } from "./people";
 import { type MenuEntry, menuAtButton, useMenu } from "./primitives";
 import { DRAG_NODE } from "./TabStrip";
 
-/** Where the columns are: the folders down to the left one, and the one picked in it. */
 export interface ColumnsAt {
   /** Root first; the left column shows the last (the top level when empty). */
   base: string[];
@@ -84,15 +74,13 @@ export function Columns({
   items: TreeItem[];
   act: Actions;
   at: ColumnsAt;
-  /** Told where the columns went, to remember it. */
   onAt?: (at: ColumnsAt) => void;
   /** The node on screen, marked where it shows. */
   current?: string | null;
   /** Browse's popover: notes' last change only on the right. */
   compact?: boolean;
-  /** New note and New folder beside the path (Home has its own, above). */
+  /** New note and New folder beside the path. */
   makes?: boolean;
-  /** After a note or folder opens, as Browse closes then. */
   onOpened?: () => void;
   autoFocus?: boolean;
 }) {
@@ -116,7 +104,6 @@ export function Columns({
     if (autoFocus) box.current?.focus();
   }, [autoFocus]);
 
-  // The active row stays in view.
   useEffect(() => {
     if (!active) return;
     box.current
@@ -128,7 +115,10 @@ export function Columns({
     onOpened?.();
     act.openItem(it, newTab);
   };
-  /** Up a level: the folder on the left is picked in its own folder, or at the top, nothing is. */
+  /**
+   * Up a level: the folder on the left becomes the pick in its own folder, or
+   * at the top nothing is picked.
+   */
   const up = () => {
     if (at.base.length) {
       setAt({ base: at.base.slice(0, -1), sel: left });
@@ -138,12 +128,10 @@ export function Columns({
       setActive({ col: 0, id: right });
     }
   };
-  /** Picks a row in the left column; a folder shows on the right. */
   const pickLeft = (it: TreeItem) => {
     setAt({ base: at.base, sel: it.kind === "folder" ? it.id : null });
     setActive({ col: 0, id: it.id });
   };
-  /** Goes down into a folder on the right. */
   const enter = (it: TreeItem) => {
     if (!right) return;
     setAt({ base: [...at.base, right], sel: it.id });
@@ -198,7 +186,6 @@ export function Columns({
     }
   };
 
-  /** Where a drag over a row would land. */
   const zoneFor = (e: React.DragEvent, it: TreeItem, manual: boolean): Zone | null => {
     const r = e.currentTarget.getBoundingClientRect();
     const y = (e.clientY - r.top) / r.height;
@@ -345,7 +332,6 @@ export function Columns({
             {activeNote?.note ? (
               <NotePreview space={space.id} it={activeNote} />
             ) : (
-              // Nothing has to be picked: the mark, greyed, holds the space.
               <Mark mono size={40} className="m-auto text-ctl" />
             )}
           </div>
@@ -355,7 +341,6 @@ export function Columns({
   );
 }
 
-/** Starts a drag of one row (or the rows given). */
 export function startDrag(e: React.DragEvent, list: TreeItem[]) {
   const kinds = new Set(list.map((k) => k.kind));
   dragging = {
@@ -522,9 +507,8 @@ function Column({
 }
 
 /**
- * The folder the columns are on, after the path: how many things are in it,
- * its sort, its settings, and, where nothing else does, New note and New
- * folder in it.
+ * After the path: the folder's count, sort and settings, and New note and New
+ * folder where nothing else offers them.
  */
 function Here({
   space,

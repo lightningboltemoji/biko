@@ -1,6 +1,5 @@
-// The one component that owns the note's CodeMirror view. React never
-// re-renders the editor: it mounts the view in a ref and talks to it through
-// transactions. In split view a second, raw view mirrors it (split.ts).
+// React never re-renders the editor: the view lives in a ref, and every change
+// goes through a transaction.
 
 import { syntaxTree } from "@codemirror/language";
 import { EditorState, type Transaction } from "@codemirror/state";
@@ -50,15 +49,13 @@ interface Props {
   info: NoteInfo | null;
 }
 
-/** A heading to scroll to once its note opens (a link's #anchor). */
 export const pendingSlug: { current: string | null } = { current: null };
 
-/** The note's scroller: the page's, which the outline stays beside. */
+/** The page scrolls, not the editor, so the outline can stay beside the note. */
 export function scroller(): HTMLElement | null {
   return document.getElementById("note-scroll");
 }
 
-/** Scrolls the note so `pos` sits a little below the top. */
 export function scrollToPos(view: EditorView, pos: number, smooth = true) {
   const sc = scroller();
   if (!sc) return;
@@ -77,7 +74,6 @@ export function Editor({ space, note, info }: Props) {
   const toast = useSetAtom(toastAtom);
   const canWrite = info?.can_write ?? true;
 
-  // One view for the component's life.
   useEffect(() => {
     if (!host.current) return;
     // The nonce must be there from the first mount, when styles are injected.
@@ -88,7 +84,7 @@ export function Editor({ space, note, info }: Props) {
         forwardTo(trs, v, "raw"),
     });
     viewRef.current = view;
-    // For tests and debugging: the view behind the editor element.
+    // For tests: the view behind the editor element.
     Object.defineProperty(host.current, "bikoView", { value: view, configurable: true });
     return () => {
       view.destroy();
@@ -207,12 +203,10 @@ export function Editor({ space, note, info }: Props) {
     });
     const fresh = freshNotes.get(note);
     if (fresh && (isBlank(text) || text === fresh.text)) {
-      // A new note: the caret on its title line, or where its template says.
       const at = isBlank(text) ? view.state.doc.line(1).to : Math.min(fresh.cursor, text.length);
       view.dispatch({ selection: { anchor: at }, scrollIntoView: true });
       view.focus();
     } else if (!text) view.focus();
-    // Back to a note read earlier: where it was left. Anything else: its top.
     const key = `${space}/${note}`;
     const left = places.get(key);
     const len = view.state.doc.length;
@@ -273,7 +267,6 @@ export function Editor({ space, note, info }: Props) {
     });
   }, [canWrite]);
 
-  // Authors in the raw view: the gutter, kept current as the note changes.
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
@@ -286,7 +279,6 @@ export function Editor({ space, note, info }: Props) {
   return <div ref={host} className="biko-editor" data-testid="editor" />;
 }
 
-/** Fetches who wrote each line now and after edits settle; returns a stop. */
 export function keepBlame(view: EditorView, space: string, note: string): () => void {
   let timer = 0;
   const me = store.get(authAtom).accountId;
@@ -311,10 +303,8 @@ export function keepBlame(view: EditorView, space: string, note: string): () => 
   };
 }
 
-/** Where each note was left this session: its selection and how far down it was read. */
 const places = new Map<string, { anchor: number; head: number; scroll: number }>();
 
-/** Runs a one-off CSS animation on the editor's host by setting a class for a while. */
 function replay(el: HTMLElement | null, cls: string, ms: number) {
   if (!el) return;
   el.classList.remove(cls);
@@ -323,7 +313,6 @@ function replay(el: HTMLElement | null, cls: string, ms: number) {
   window.setTimeout(() => el.classList.remove(cls), ms);
 }
 
-/** The outline entry being read: the last heading above the top of the scroller. */
 function trackSection(view: EditorView, sc: HTMLElement) {
   if (editorView.current !== view) return;
   const offset = sc.getBoundingClientRect().top - view.documentTop + 80;
@@ -332,7 +321,6 @@ function trackSection(view: EditorView, sc: HTMLElement) {
   if (store.get(sectionAtom) !== at) store.set(sectionAtom, at);
 }
 
-/** Following someone: their cursor stays in view. */
 function followCursor(view: EditorView, p: PresenceInfo) {
   const f = store.get(followAtom);
   if (!f || f.account !== p.account || !p.selection || editorView.current !== view) return;
@@ -346,7 +334,6 @@ function followCursor(view: EditorView, p: PresenceInfo) {
   }
 }
 
-/** Keeps the outline and word count current as the note changes. */
 function readings(note: string) {
   let timer = 0;
   return EditorView.updateListener.of((u) => {

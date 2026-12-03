@@ -1,6 +1,3 @@
-//! A space's index: its name, the folder tree, attachment manifests and the
-//! list of blobs awaiting cleanup (PLAN §7.3).
-
 use super::{Doc, as_bin, as_i64, as_str, loro_err, title, val};
 use crate::Error;
 use crate::ids::{AccountId, AttachmentId, BlobId, LogId};
@@ -13,28 +10,21 @@ const TREE: &str = "tree";
 const ATTACHMENTS: &str = "attachments";
 const ORPHANS: &str = "orphans";
 const GC: &str = "gc";
-/// Per note log, named versions: sequence number → name.
 const VERSIONS: &str = "versions";
-/// A folder's (on its node) or the workspace's (in `meta`) sort order.
 const SORT: &str = "sort";
-/// A folder's or the workspace's new-note template: its title and body.
 const TEMPLATE_TITLE: &str = "template_title";
 const TEMPLATE_BODY: &str = "template_body";
 
-/// How a folder lists what's in it. Folders always come before notes; the
-/// order applies within each.
+/// Folders always come before notes; the order applies within each.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SortOrder {
-    /// The order things were put in, rearranged by dragging.
     #[default]
     Manual,
     NameAsc,
     NameDesc,
-    /// Newest first.
     CreatedDesc,
     CreatedAsc,
-    /// Most recently changed first.
     ChangedDesc,
 }
 
@@ -99,7 +89,6 @@ impl NodeData {
     }
 }
 
-/// One row of the tree as the sidebar shows it.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct TreeItem {
     pub id: String,
@@ -124,7 +113,6 @@ pub struct TreeItem {
     pub unread: bool,
 }
 
-/// What the index knows about an attachment.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Manifest {
     pub name: String,
@@ -216,7 +204,6 @@ impl IndexDoc {
         })
     }
 
-    /// Creates a node under `parent`, before `before` if given, else last.
     pub fn create(
         &self,
         parent: Option<TreeID>,
@@ -257,7 +244,6 @@ impl IndexDoc {
         Ok(())
     }
 
-    /// Updates the cached heading. Returns whether it changed.
     pub fn set_heading(&self, id: TreeID, heading: Option<&str>) -> Result<bool, Error> {
         let m = self.meta(id)?;
         let current = val(m.get("heading")).and_then(|v| as_str(&v));
@@ -278,7 +264,6 @@ impl IndexDoc {
         Ok(())
     }
 
-    /// Moves `id` under `parent`, before `before` if given, else last.
     /// Fails if that would put a folder inside itself.
     pub fn mov(
         &self,
@@ -302,7 +287,6 @@ impl IndexDoc {
         Ok(())
     }
 
-    /// Moves `id` to just after `after`, under the same parent.
     pub fn place_after(&self, id: TreeID, after: TreeID) -> Result<(), Error> {
         if id == after || !self.exists(after) {
             return Ok(());
@@ -348,8 +332,8 @@ impl IndexDoc {
         Ok(())
     }
 
-    /// Clears `trashed_at`. If a folder above is still in the trash, the node
-    /// moves to the top level so it's visible again.
+    /// If a folder above is still in the trash, the node moves to the top level
+    /// so it's visible again.
     pub fn restore(&self, id: TreeID) -> Result<(), Error> {
         self.meta(id)?.delete("trashed_at").map_err(loro_err)?;
         if self.trashed_ancestor(id) {
@@ -359,7 +343,6 @@ impl IndexDoc {
         Ok(())
     }
 
-    /// Removes a node and everything under it. Returns the note logs removed.
     pub fn purge(&self, id: TreeID) -> Result<Vec<LogId>, Error> {
         let logs: Vec<LogId> =
             self.subtree(id).into_iter().filter_map(|n| self.data(n)?.note).collect();
@@ -399,7 +382,7 @@ impl IndexDoc {
             .collect()
     }
 
-    /// Whether a note is visible (neither it nor a folder above it is trashed).
+    /// Neither it nor a folder above it is trashed.
     pub fn is_live(&self, id: TreeID) -> bool {
         self.exists(id)
             && self.data(id).is_some_and(|d| d.trashed_at.is_none())
@@ -499,7 +482,6 @@ impl IndexDoc {
         }
     }
 
-    /// What a folder (or, for `None`, the top level) sets for itself.
     pub fn folder_settings(&self, folder: Option<TreeID>) -> FolderSettings {
         let Ok(m) = self.settings_map(folder) else { return FolderSettings::default() };
         let get = |k: &str| val(m.get(k)).and_then(|v| as_str(&v));
@@ -513,7 +495,6 @@ impl IndexDoc {
         }
     }
 
-    /// Sets or (with `None`) clears a folder's own sort order.
     pub fn set_folder_sort(
         &self,
         folder: Option<TreeID>,
@@ -529,7 +510,6 @@ impl IndexDoc {
         Ok(())
     }
 
-    /// Sets or (with `None`) clears a folder's own new-note template.
     pub fn set_folder_template(
         &self,
         folder: Option<TreeID>,
@@ -572,7 +552,6 @@ impl IndexDoc {
         self.up_from(folder).into_iter().find_map(|f| Some((self.folder_settings(f).sort?, f)))
     }
 
-    /// The sort order a folder's contents follow (manual when none is set).
     pub fn effective_sort(&self, folder: Option<TreeID>) -> SortOrder {
         self.nearest_sort(folder).map(|x| x.0).unwrap_or_default()
     }
@@ -677,7 +656,6 @@ impl IndexDoc {
         Ok(())
     }
 
-    /// Forgets a note's named versions (when the note is deleted for good).
     pub fn forget_versions(&self, log: &LogId) -> Result<(), Error> {
         let m = self.doc.get_map(VERSIONS);
         if m.get(&log.to_b64()).is_some() {
@@ -689,7 +667,6 @@ impl IndexDoc {
 
     // ------------------------------------------------------- blob cleanup
 
-    /// Records that `blob` stopped being referenced at `at`.
     pub fn add_garbage(&self, blob: &BlobId, at: i64) -> Result<(), Error> {
         self.doc.get_map(GC).insert(&blob.to_b64(), at).map_err(loro_err)?;
         self.doc.commit();
@@ -759,7 +736,6 @@ mod tests {
         assert_eq!(ix.find_note(&LogId([2; 16])), Some(b));
         assert_eq!(ix.breadcrumb(a), vec!["Server".to_string()]);
 
-        // Can't move a folder into its own child.
         let sub = ix.create(Some(f), None, NodeKind::Folder, "Sub", None, 4).unwrap();
         assert!(ix.mov(f, Some(sub), None).is_err());
         ix.mov(a, None, None).unwrap();
@@ -829,9 +805,7 @@ mod tests {
         ix.set_folder_template(Some(y2026), None).unwrap();
         assert_eq!(ix.folder_settings(Some(y2026)), FolderSettings::default());
         assert_eq!(ix.nearest_template(Some(y2026)).map(|x| x.1), Some(Some(diary)));
-        // Only folders have settings.
         assert!(ix.set_folder_sort(Some(note), Some(SortOrder::NameAsc)).is_err());
-        // Settings travel with the document.
         let copy = IndexDoc::from_snapshot(&ix.snapshot()).unwrap();
         assert_eq!(copy.effective_sort(Some(y2026)), SortOrder::CreatedDesc);
     }

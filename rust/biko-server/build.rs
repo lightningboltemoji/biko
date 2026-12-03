@@ -1,8 +1,5 @@
-//! Embeds the web build (`web/dist`) into the binary: a table of
-//! `include_bytes!`, generated into OUT_DIR, and the build's hash
-//! (spec/reproducible-builds.md). Without a web build, a placeholder page is
-//! embedded instead, so `cargo build` works on its own. Without the `web`
-//! feature (the server inside the Mac app), nothing is: the table is empty.
+//! Embeds `web/dist` with its hash (spec/reproducible-builds.md), or, without
+//! a web build, a placeholder page, so `cargo build` works on its own.
 
 use sha2::{Digest, Sha256};
 use std::fmt::Write as _;

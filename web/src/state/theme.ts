@@ -1,7 +1,3 @@
-// The account's theme, kept in the synced settings document so every device
-// shows the same one. This device also keeps the last colours it showed, to
-// paint the sign-in screen before the settings can be read.
-
 import { atom } from "jotai";
 import {
   DEFAULT_THEME,
@@ -15,9 +11,7 @@ import {
 import { store } from "./atoms";
 import { biko } from "./biko";
 
-/** A preset's ID, or "custom". */
 const PREF = "theme";
-/** The custom colours, kept while a preset is chosen so switching back finds them. */
 const CUSTOM_PREF = "theme.custom";
 const CACHE = "biko.theme";
 
@@ -39,9 +33,8 @@ const FADE_MS = 360;
 let fadeTimer: ReturnType<typeof setTimeout> | undefined;
 
 /**
- * Paints the window in these colours, without choosing them. `fade` eases
- * every colour from the old to the new; a change during a fade picks up from
- * wherever the colours are.
+ * Paints the window without choosing the theme. A change during a fade picks
+ * up from wherever the colours are.
  */
 export function applyTheme(s: Seeds, fade = false): void {
   const root = document.documentElement;
@@ -53,12 +46,11 @@ export function applyTheme(s: Seeds, fade = false): void {
   for (const [k, v] of Object.entries(themeVars(s))) root.style.setProperty(k, v);
 }
 
-/** Shows a theme without choosing it, as a preview; null goes back to the chosen one. */
+/** `null` goes back to the chosen theme. */
 export function previewTheme(s: Seeds | null): void {
   applyTheme(s ?? seedsOf(store.get(themeAtom)), true);
 }
 
-/** At startup, before the engine: the colours this device last showed. */
 export function applyCachedTheme(): void {
   const s = parseTheme(localStorage.getItem(CACHE) ?? "");
   if (s) applyTheme(s);
@@ -80,8 +72,6 @@ export function loadTheme(force = false): void {
   const e = biko().engine;
   const id = e.pref(PREF);
   const custom = parseTheme(e.pref(CUSTOM_PREF) ?? "");
-  // A preset this version doesn't know (from a newer one) shows the default,
-  // and the setting stays as it is.
   const next = {
     id: id === "custom" || presetById(id) ? (id as string) : DEFAULT_THEME.id,
     custom,
@@ -93,7 +83,6 @@ export function loadTheme(force = false): void {
   if (force || !unchanged) show(next, !force);
 }
 
-/** Chooses a theme for this account, on every device. */
 export function chooseTheme(c: ThemeChoice): void {
   show(c, true);
   biko().call((e) => {

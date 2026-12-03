@@ -1,6 +1,5 @@
-//! Test vectors (spec/envelope.md §10). Every value comes from fixed seeds, so
-//! the vectors are reproducible. `BIKO_BLESS=1 cargo test --test vectors`
-//! rewrites spec/vectors/ after an intended change.
+//! `BIKO_BLESS=1 cargo test --test vectors` rewrites spec/vectors/ after an
+//! intended change.
 
 use biko_core::crypto::envelope::{Padding, open, seal};
 use biko_core::crypto::identity::{Identity, KeyBundle};

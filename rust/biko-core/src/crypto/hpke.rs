@@ -1,5 +1,3 @@
-//! Sealing a space key to a member's X25519 key (spec/envelope.md §8.4).
-
 use super::Key32;
 use crate::Error;
 use crate::ids::SpaceId;
@@ -20,7 +18,6 @@ fn info(space: &SpaceId, epoch: u32) -> Vec<u8> {
     v
 }
 
-/// The X25519 public key for a 32-byte secret (HPKE clamps it).
 pub fn x25519_public(secret: &[u8; 32]) -> Result<[u8; 32], Error> {
     let sk = <Kem as hpke::Kem>::PrivateKey::from_bytes(secret).map_err(|_| Error::Crypto)?;
     let pk = Kem::sk_to_pk(&sk);
@@ -91,7 +88,6 @@ mod tests {
         let sealed = seal_space_key(&public, &space, 2, &key, &mut rng).unwrap();
         assert_eq!(sealed.len(), SEALED_LEN);
         assert_eq!(open_space_key(&secret, &space, 2, &sealed).unwrap(), key);
-        // Bound to the space and the epoch.
         assert!(open_space_key(&secret, &space, 3, &sealed).is_err());
         assert!(open_space_key(&secret, &SpaceId([2; 16]), 2, &sealed).is_err());
         assert!(open_space_key(&[4u8; 32], &space, 2, &sealed).is_err());

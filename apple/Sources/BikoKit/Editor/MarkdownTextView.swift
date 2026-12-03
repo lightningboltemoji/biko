@@ -1,15 +1,7 @@
-// The Mac editor's text view (TextKit 2) and the layout fragment that draws
-// what the rendered view shows in place of markdown: bullets, checkboxes,
-// a quote's hanging mark, a code block's language in the margin, rules,
-// images and tables (PLAN §12.6, §13.1). Collaborators' carets are drawn over
-// the text with their names in a flag, and in the raw view line numbers and
-// authors' strips sit in the gutter.
-
 import AppKit
 import BikoCore
 import UniformTypeIdentifiers
 
-/// Draws a paragraph's adornments around its text.
 final class BlockFragment: NSTextLayoutFragment {
     let info: BlockInfo
     let image: () -> NSImage?
@@ -40,10 +32,8 @@ final class BlockFragment: NSTextLayoutFragment {
         return line.typographicBounds.minX + loc.x
     }
 
-    /// The x of the paragraph's first visible character.
     private var textX: CGFloat { x(at: info.textStart) }
 
-    /// Where a list item's marker column starts: a column's width before the text.
     private var markX: CGFloat { textX - Console.listMark }
 
     /// The text column, from the fragment origin: a fragment's frame is only
@@ -84,10 +74,8 @@ final class BlockFragment: NSTextLayoutFragment {
         let line = firstLine
         let c = column
         let base = point.y + baseline
-        // The middle of the text's x-height, where bullets and boxes centre.
         let mid = base - Console.sans(Console.body).xHeight / 2
         if let code = info.code {
-            // Code sits on a panel, rounded at the block's ends.
             NSGraphicsContext.saveGraphicsState()
             Console.pop.setFill()
             let rect = CGRect(x: point.x + c.x, y: point.y, width: c.width, height: layoutFragmentFrame.height)
@@ -99,14 +87,12 @@ final class BlockFragment: NSTextLayoutFragment {
         }
         super.draw(at: point, in: ctx)
         if info.quote {
-            // A 2-point rule down the quote's left edge.
             NSGraphicsContext.saveGraphicsState()
             Console.control.setFill()
             NSBezierPath(rect: CGRect(x: point.x + c.x + c.padding, y: point.y, width: 2, height: layoutFragmentFrame.height)).fill()
             NSGraphicsContext.restoreGraphicsState()
         }
         if let lang = info.lang {
-            // The language in small mono capitals, at the panel's right.
             let font = Console.mono(10.5)
             let label = NSAttributedString(string: lang.uppercased(), attributes: [
                 .font: font, .kern: 0.6, .foregroundColor: Console.muted,
@@ -171,30 +157,23 @@ final class BlockFragment: NSTextLayoutFragment {
     }
 }
 
-/// Collaborators' cursors, each with its name on a flag above it, and in the
-/// raw view the line numbers and, with authors on, a strip in the colour of
-/// whoever last wrote each line. It sits over the text and takes no clicks.
-/// Redrawn on every restyle, so it also says what an empty title line is for.
+/// Draws over the text and takes no clicks: collaborators' carets, and also
+/// the raw view's gutter and the hint on an empty title line.
 final class PeersOverlay: NSView {
     weak var textView: MarkdownTextView?
     var peers: [PresenceInfo] = [] { didSet { needsDisplay = true } }
-    /// "Untitled" on an empty title line, as on the web; off for split view's
-    /// raw pane, which mirrors the note.
+    /// Off for split view's raw pane, which mirrors the main one.
     var titleHint = true { didSet { needsDisplay = true } }
-    /// The editor's view: the raw one numbers its lines, and the title hint is in its type.
     var mode = ViewMode.rendered { didSet { needsDisplay = true } }
-    /// Per line, the colour of whoever last wrote it (authors on).
     var authors: [NSColor?] = [] { didSet { needsDisplay = true } }
-    /// Your own colour, for presence that's yours on another device.
     var me: String?
-    /// A caret of your own, in the accent and with no name, for a view that
-    /// takes no keyboard (a template's preview: where typing will start).
+    /// A caret in the accent, for a view that takes no keyboard.
     var caret: Int? { didSet { needsDisplay = true } }
 
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    /// A caret's rect at a location (UTF-16), in the text container.
+    /// In the text container's coordinates.
     private func caretRect(at offset: Int, _ tlm: NSTextLayoutManager, _ tcm: NSTextContentManager) -> CGRect? {
         guard let loc = tcm.location(tcm.documentRange.location, offsetBy: offset),
               let range = NSTextRange(location: loc, end: loc) else { return nil }
@@ -207,7 +186,6 @@ final class PeersOverlay: NSView {
         return caret
     }
 
-    /// A caret's bar: a little shorter than its line.
     private func caretBar(_ rect: CGRect, _ origin: CGPoint) -> CGRect {
         CGRect(x: origin.x + rect.minX - 1, y: origin.y + rect.minY + 3, width: 2, height: max(rect.height - 6, 14))
     }
@@ -224,7 +202,6 @@ final class PeersOverlay: NSView {
             let frame = frag.layoutFragmentFrame
             if origin.y + frame.minY > dirty.maxY { return false }
             let start = tcm.offset(from: tcm.documentRange.location, to: frag.rangeInElement.location)
-            // Lines before this one: count newlines since the last count.
             if start > counted {
                 let r = NSRange(location: counted, length: min(start, text.length) - counted)
                 line += text.substring(with: r).reduce(0) { $0 + ($1 == "\n" ? 1 : 0) }
@@ -243,8 +220,6 @@ final class PeersOverlay: NSView {
         }
     }
 
-    /// An empty title line ("# ", as New note makes it): "Untitled", faint,
-    /// where the title's first letter will go, in the title's own type.
     private func drawTitleHint(_ tv: MarkdownTextView, _ tlm: NSTextLayoutManager, _ tcm: NSTextContentManager) {
         guard titleHint, let storage = tv.textStorage else { return }
         let text = storage.string as NSString
@@ -311,7 +286,6 @@ final class ColumnLayoutManager: NSTextLayoutManager {
         }
     }
 
-    /// Where the line at `y` starts its text, in the container.
     private func textStart(atY y: CGFloat) -> CGFloat? {
         guard let frag = textLayoutFragment(for: CGPoint(x: 0, y: y)) else { return nil }
         let origin = frag.layoutFragmentFrame.origin
@@ -325,16 +299,13 @@ final class ColumnLayoutManager: NSTextLayoutManager {
     }
 }
 
-/// The editor's text view. Keys and edits go through `EditorController`.
 public final class MarkdownTextView: NSTextView {
     weak var controller: EditorController?
-    /// A note just opened takes the keyboard once it is in a window.
     public var focusWhenShown = true
     /// The content storage, which nothing else keeps: its layout manager holds
     /// it weakly.
     private var content: NSTextContentStorage?
 
-    /// A text view on TextKit 2, laid out by `ColumnLayoutManager`.
     public static func make() -> MarkdownTextView {
         let layout = ColumnLayoutManager()
         let content = NSTextContentStorage()
@@ -350,14 +321,11 @@ public final class MarkdownTextView: NSTextView {
         return tv
     }
 
-    /// What a table's grid fills: the text column less the line fragment
-    /// padding on each side, or nil before the container has a width.
     public var tableWidth: CGFloat? {
         guard let c = textContainer, c.size.width.isFinite, c.size.width > 2 * Console.hang else { return nil }
         return c.size.width - 2 * Console.hang - 2 * c.lineFragmentPadding
     }
 
-    /// A table's grid is measured at the column's width: a new width restyles.
     public override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         controller?.widthMayHaveChanged()
@@ -367,8 +335,6 @@ public final class MarkdownTextView: NSTextView {
         didSet { controller?.widthMayHaveChanged() }
     }
 
-    /// Markers show only while the note has the keyboard (PLAN §12.3), so
-    /// taking or leaving it restyles.
     public override func becomeFirstResponder() -> Bool {
         let ok = super.becomeFirstResponder()
         if ok { controller?.focusChanged() }
@@ -454,7 +420,7 @@ public final class MarkdownTextView: NSTextView {
             redo(nil)
             return true
         }
-        // ⌘K is Go to; a link is ⇧⌘K (decisions/biko.md §2.8).
+        // ⌘K is Go to, so a link is ⇧⌘K.
         if mods == [.command, .shift], event.charactersIgnoringModifiers?.lowercased() == "k" {
             insertLink(nil)
             return true
@@ -487,8 +453,6 @@ public final class MarkdownTextView: NSTextView {
         }
         super.mouseDown(with: event)
     }
-
-    // Files and images become attachments.
 
     public override var readablePasteboardTypes: [NSPasteboard.PasteboardType] {
         [.fileURL, .png, .tiff] + super.readablePasteboardTypes

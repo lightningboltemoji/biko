@@ -1,5 +1,3 @@
-// The Secret Key shown for saving (spec/envelope.md §4.1).
-
 import { useState } from "react";
 import { Button } from "./primitives";
 

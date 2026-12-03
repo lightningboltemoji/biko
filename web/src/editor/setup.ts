@@ -1,6 +1,3 @@
-// Editor configuration: the markdown language, both views, the keymap and the
-// theme. Both views edit one document; switching swaps a compartment.
-
 import { defaultKeymap, history, historyKeymap, indentLess, insertTab } from "@codemirror/commands";
 import { commonmarkLanguage, markdown } from "@codemirror/lang-markdown";
 import {
@@ -46,10 +43,9 @@ export type { ViewMode };
 
 export const viewCompartment = new Compartment();
 export const readOnlyCompartment = new Compartment();
-/** The authors gutter in the raw view, on or off. */
 export const authorsCompartment = new Compartment();
 
-/** Raw HTML in a note is text (spec/markdown.md §1): no tokens, so no colours. */
+/** Raw HTML in a note is text: no tokens, so no colours. */
 const plainHTML = new LanguageSupport(
   StreamLanguage.define({
     name: "html-as-text",
@@ -60,7 +56,6 @@ const plainHTML = new LanguageSupport(
   }),
 );
 
-/** CommonMark plus GFM tables, task lists, strikethrough and autolinks (§12.4). */
 export function language(): Extension {
   return markdown({
     base: commonmarkLanguage,
@@ -128,7 +123,6 @@ export const markdownKeymap = keymap.of([
 
 // ---------------------------------------------------------------- styles
 
-/** Code inside fences: quiet, told apart by tone more than hue. */
 const codeHighlight = HighlightStyle.define([
   {
     tag: [t.keyword, t.controlKeyword, t.definitionKeyword, t.moduleKeyword],
@@ -143,10 +137,6 @@ const codeHighlight = HighlightStyle.define([
   { tag: [t.propertyName, t.attributeName, t.operator], color: "var(--ink2)" },
 ]);
 
-/**
- * The raw view: one mono size throughout, markers faint, heading markers in
- * the accent and heading text bright (decisions/biko.md §2.1).
- */
 const sourceHighlight = HighlightStyle.define([
   {
     tag: [t.processingInstruction, t.meta, t.contentSeparator, t.labelName, t.url, t.atom],
@@ -159,7 +149,6 @@ const sourceHighlight = HighlightStyle.define([
   { tag: t.monospace, color: "var(--head)" },
 ]);
 
-/** Heading lines in the raw view: their #s in the accent, their text bright. */
 const rawHeadings = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet;
@@ -204,7 +193,6 @@ const rawHeadings = ViewPlugin.fromClass(
   { decorations: (v) => v.decorations },
 );
 
-/** Code blocks stay monospace in the markdown view: a line class per block line. */
 const sourceCodeLines = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet;
@@ -258,7 +246,6 @@ class TitleHint extends WidgetType {
   }
 }
 
-/** An empty title line ("# ", as New note makes it) says what it's for. */
 export const titleHint = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet;
@@ -295,7 +282,6 @@ const titleMarkerYields = EditorView.inputHandler.of((view, from, to, text) => {
   return true;
 });
 
-/** The raw view's extensions: mono, numbered, markers in place. */
 export function rawExtensions(): Extension {
   return [
     // Above the base theme, which sets the note's face.
@@ -314,12 +300,10 @@ export function rawExtensions(): Extension {
   ];
 }
 
-/** The main view: rendered, or raw. Split shows rendered here and raw beside it. */
 export function viewExtensions(mode: ViewMode, ctx: WidgetContext): Extension {
   return mode === "raw" ? rawExtensions() : rendered(ctx);
 }
 
-/** Dark, with the accent caret; the note set in Inter 15/25.5 (decisions/biko.md §2.1). */
 export const theme = EditorView.theme(
   {
     "&": { color: "var(--body)", backgroundColor: "transparent", fontSize: "15px" },

@@ -50,11 +50,10 @@ all: app
 CARGO_HOME    ?= $(HOME)/.cargo
 CORE_RUSTFLAGS := --remap-path-prefix=$(CARGO_HOME)=/cargo --remap-path-prefix=$(ROOT)=/biko
 
-# With `embedded`, the core carries biko-server (without the web app), so the
-# app can keep notes on this Mac with no server to run (decisions/embedded.md).
-# Its bundled SQLite then serves GRDB too, whose definitions win over the
-# system's: built with snapshots, which GRDB declares on Apple platforms, so
-# none of GRDB's calls still resolve to /usr/lib/libsqlite3.
+# With `embedded`, the core carries biko-server and its bundled SQLite, which
+# then serves GRDB too: its definitions win over the system's. It's built with
+# snapshots, which GRDB declares on Apple platforms, so none of GRDB's calls
+# still resolve to /usr/lib/libsqlite3.
 core:
 	@for a in $(ARCHS); do \
 	  MACOSX_DEPLOYMENT_TARGET=$(MACOS_MIN) RUSTFLAGS="$(CORE_RUSTFLAGS)" LIBSQLITE3_FLAGS=SQLITE_ENABLE_SNAPSHOT cargo build --manifest-path $(RUST)/Cargo.toml -p biko-swift --features embedded --release --target $$a-apple-darwin || exit 1; \
@@ -92,7 +91,6 @@ app: xcframework
 	@cp .build/$(SWIFT_CONFIG)/Biko build/Biko.app/Contents/MacOS/Biko
 	@sed $(PLIST_SUBST) Resources/Info.plist > build/Biko.app/Contents/Info.plist
 	@cp Resources/Acknowledgements.md ../LICENSE build/Biko.app/Contents/Resources/
-	@# Console's fonts (PLAN §13.1, §14), registered for the process at launch.
 	@mkdir -p build/Biko.app/Contents/Resources/Fonts
 	@cp Resources/Fonts/*.ttf Resources/Fonts/OFL-*.txt build/Biko.app/Contents/Resources/Fonts/
 	@# The icon, from AppIcon.icon: Assets.car carries its Liquid Glass layers

@@ -1,5 +1,3 @@
-//! A space on this device: its keys, logs and catch-up state.
-
 use super::log::{Log, LogDoc};
 use super::store::{LogKind, SpaceRecord};
 use crate::Error;
@@ -12,15 +10,13 @@ use crate::ids::{AttachmentId, LogId, SpaceId};
 use crate::protocol::{KeyringEntry, MemberInfo, Role};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-/// Where a space is in catching up with the server (§8.3).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SpaceSync {
     Idle,
-    /// Waiting on `changes`.
     Changes {
         full: bool,
     },
-    /// Fetching the logs that moved; then the cursor becomes `cursor`.
+    /// The cursor becomes `cursor` once these have caught up.
     Logs {
         cursor: u64,
         waiting: HashSet<LogId>,
@@ -54,7 +50,6 @@ pub struct Space {
     /// Members were fetched this session to learn signers' keys.
     pub members_fetched: bool,
     pub uploads: HashMap<AttachmentId, Upload>,
-    /// Created here and not yet confirmed by the server.
     pub creating: bool,
     /// Set once the first catch-up after unlock completes.
     pub ready: bool,
@@ -108,7 +103,7 @@ impl Space {
         s.current_epoch = s.current_epoch.max(r.current_epoch);
         s.cursor = r.cursor;
         s.rollback = r.rollback;
-        // Verified once per session, against a full listing (§8.5).
+        // Verified again each session.
         s.verified = false;
         s.creating = r.creating;
         s.persist_dirty = false;
@@ -128,7 +123,6 @@ impl Space {
         }
     }
 
-    /// Opens keyring entries sealed to us and adds any new epochs.
     pub fn absorb_keyring(
         &mut self,
         identity: &Identity,
@@ -168,13 +162,12 @@ impl Space {
         self.index().map(|i| i.name()).unwrap_or_default()
     }
 
-    /// Whether edits are allowed here. During a rollback they stay local
-    /// (they're not sent), so editing continues.
+    /// During a rollback edits stay local, so editing continues.
     pub fn can_write(&self) -> bool {
         self.role.can_write()
     }
 
-    /// The log for a note, created empty if this device hasn't seen it yet.
+    /// Created empty if this device hasn't seen it yet.
     pub fn note_log(&mut self, id: LogId) -> &mut Log {
         self.logs.entry(id).or_insert_with(|| Log::new(id, LogKind::Note))
     }

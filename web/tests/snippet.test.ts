@@ -1,6 +1,3 @@
-// Search snippets in Go to drop markdown's markers and keep
-// their highlights on the same words.
-
 import { describe, expect, it } from "vitest";
 import { plainSnippet } from "../src/ui/snippet";
 

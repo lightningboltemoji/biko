@@ -1,7 +1,3 @@
-// Find in a note (⌘F): one ruled line at the foot of the text column, in the
-// note's face, with the count and the commands as margin words. Replace is a
-// word that opens a second line. CodeMirror's search does the work.
-
 import {
   closeSearchPanel,
   findNext,
@@ -16,7 +12,6 @@ import {
 import type { Extension } from "@codemirror/state";
 import type { EditorView, Panel, ViewUpdate } from "@codemirror/view";
 
-/** Counting stops here; past it the count says "1000+". */
 const COUNT_LIMIT = 1000;
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -108,7 +103,6 @@ function findPanel(view: EditorView): Panel {
   );
   with_.addEventListener("keydown", (e) => keys(e, () => replaceNext(view)));
 
-  /** "3 of 12", "No matches", or nothing while the field is empty. */
   const recount = () => {
     const q = getSearchQuery(view.state);
     if (!q.search || !q.valid) {

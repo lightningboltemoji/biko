@@ -17,12 +17,10 @@ test("folders and notes: a folder, a note in it, move and trash with Undo", asyn
   const page = a.page;
   await signUp(page, uniqueName("org"), PW);
 
-  // A new folder asks for its name.
   await page.keyboard.press("ControlOrMeta+Alt+Shift+KeyN");
   await page.getByRole("textbox", { name: "Name" }).fill("Work");
   await page.keyboard.press("Enter");
 
-  // Its tab makes the first note in it, opened on the title line.
   await goTo(page, "Work");
   await expect(page.getByRole("heading", { name: "Work" })).toBeVisible();
   await page
@@ -35,7 +33,6 @@ test("folders and notes: a folder, a note in it, move and trash with Undo", asyn
   const path = page.getByRole("navigation", { name: "Path" });
   await expect(path).toContainText("Work");
 
-  // Move (⌥⇧⌘M) says where it went in the status bar, with Undo.
   await page.keyboard.press("ControlOrMeta+Alt+Shift+KeyM");
   const move = page.getByRole("dialog", { name: /^Move/ });
   await move.getByRole("option").filter({ hasText: "top level" }).first().click();
@@ -44,7 +41,6 @@ test("folders and notes: a folder, a note in it, move and trash with Undo", asyn
   await page.getByRole("button", { name: "UNDO" }).click();
   await expect(path).toContainText("Work");
 
-  // Trash from Browse closes its tab; Undo brings it back.
   await path.getByRole("button", { name: "Work" }).click();
   const browse = page.getByRole("dialog", { name: /^Browse/ });
   await browse.getByRole("option", { name: /^Plan/ }).click({ button: "right" });
@@ -62,7 +58,6 @@ test("a new note starts at its title, and one closed empty goes away", async ({ 
   const page = a.page;
   await signUp(page, uniqueName("title"), PW);
 
-  // The caret is on an empty title line: what's typed first names the note.
   await newNote(page);
   await expect(page.getByText("empty · discarded on close")).toBeVisible();
   await page.keyboard.type("Errands");
@@ -71,7 +66,7 @@ test("a new note starts at its title, and one closed empty goes away", async ({ 
   await expect(page.getByTestId("note-title")).toHaveText("Errands");
   await expect(page.getByRole("navigation", { name: "Open tabs" })).toContainText("Errands");
 
-  // A # typed on the title line replaces New note's own; a template fills a blank note.
+  // A # typed on the title line replaces New note's own.
   await newNote(page);
   await page.keyboard.type("## Sub");
   await expect.poll(() => editorText(page)).toBe("## Sub");
@@ -82,7 +77,6 @@ test("a new note starts at its title, and one closed empty goes away", async ({ 
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.press("Backspace");
 
-  // Closed while empty, it's discarded, not trashed.
   await page.keyboard.press("ControlOrMeta+Alt+KeyW");
   await expect(page.getByRole("navigation", { name: "Open tabs" })).not.toContainText("Untitled");
   await page.keyboard.press("ControlOrMeta+Alt+KeyT");
@@ -103,13 +97,13 @@ test("a folder's sort order, and its settings: a dated template for new notes", 
   await page.keyboard.press("Enter");
   await goTo(page, "Diary");
 
-  // Newest first, from the Sort menu, which holds the sort orders and nothing else.
+  // The Sort menu holds the sort orders and nothing else.
   await page.getByRole("button", { name: /^Sort/ }).click();
   await expect(page.getByRole("menuitem", { name: /settings/i })).toHaveCount(0);
   await page.getByRole("menuitem", { name: "Newest first" }).click();
   await expect(page.getByRole("button", { name: /^Sort/ })).toContainText("Newest");
 
-  // Its settings: new notes titled with the date. Sorting isn't one of them.
+  // Sorting isn't among the folder's settings.
   await page.getByRole("button", { name: "More folder actions" }).click();
   await page.getByRole("menuitem", { name: "Folder settings…" }).click();
   const dialog = page.getByRole("dialog", { name: "Diary · settings" });
@@ -124,8 +118,6 @@ test("a folder's sort order, and its settings: a dated template for new notes", 
   });
   await expect(dialog.locator("pre")).toContainText(`# ${today}`);
 
-  // Every date token, listed by "See all" with what it makes now; Esc closes
-  // the list, not the dialog.
   await dialog.getByRole("button", { name: "See all" }).click();
   const tokens = page.getByRole("dialog", { name: "Date tokens" });
   await expect(tokens.getByRole("row", { name: /YYYY-MM-DD/ })).toContainText(today);
@@ -136,7 +128,6 @@ test("a folder's sort order, and its settings: a dated template for new notes", 
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
 
-  // A new note starts from it, the caret at {cursor}; closed unchanged, it goes away.
   await page
     .getByRole("button", { name: /^New note/ })
     .first()
@@ -148,7 +139,6 @@ test("a folder's sort order, and its settings: a dated template for new notes", 
   await goTo(page, "Diary");
   await expect(page.locator("table tbody tr")).toHaveCount(0);
 
-  // Written in, it stays; Go to's Create note keeps the title typed and the template's body.
   await page
     .getByRole("button", { name: /^New note/ })
     .first()
@@ -161,10 +151,9 @@ test("a folder's sort order, and its settings: a dated template for new notes", 
   await go.getByRole("option", { name: /Create note/ }).click();
   await expect.poll(() => editorText(page)).toBe("# Zebra\n\n## Notes\n\n");
   await goTo(page, "Diary");
-  // Newest first: Zebra, then the dated one.
+  // Newest first.
   await expect(page.locator("table tbody tr").first()).toContainText("Zebra");
 
-  // Sorted by name, A to Z instead.
   await page.getByRole("button", { name: /^Sort/ }).click();
   await page.getByRole("menuitem", { name: "Name, A to Z" }).click();
   await expect(page.locator("table tbody tr").first()).toContainText(today);
@@ -182,7 +171,6 @@ test("Home: the workspace two levels at a time", async ({ browser }) => {
   const browse = page.getByRole("region", { name: /^Browse/ });
   await browse.getByRole("option", { name: /^Projects/ }).click();
 
-  // New folder makes it in the folder picked; going into that folder keeps two columns.
   await browse.getByRole("button", { name: "New folder", exact: true }).click();
   await page.getByRole("textbox", { name: "Name" }).fill("Launch");
   await page.keyboard.press("Enter");
@@ -193,19 +181,16 @@ test("Home: the workspace two levels at a time", async ({ browser }) => {
   // The columns' heads don't make anything: the buttons above do.
   await expect(browse.getByRole("button", { name: /^New note in/ })).toHaveCount(0);
 
-  // Settings, beside Sort, opens the settings of the folder the columns are on.
   await browse.getByRole("button", { name: "Launch settings" }).click();
   const settings = page.getByRole("dialog", { name: "Launch · settings" });
   await expect(settings.getByRole("radio", { name: /^A template/ })).toHaveCount(1);
   await settings.getByRole("button", { name: "Cancel" }).click();
   await expect(settings).toBeHidden();
 
-  // New note makes it in the folder the columns are on.
   await browse.getByRole("button", { name: /^New note/ }).click();
   await page.keyboard.type("Checklist");
   await expect(page.getByRole("navigation", { name: "Path" })).toContainText("Launch");
 
-  // Back Home, ← goes up a level, and the workspace in the path goes to the top.
   await page.keyboard.press("ControlOrMeta+Alt+KeyT");
   await browse.getByRole("option", { name: /^Checklist/ }).waitFor();
   await browse.getByRole("button", { name: "Up a level" }).click();
@@ -226,8 +211,6 @@ test("getting back: Back and Forward, closing the last tab, Home from Go to", as
   const tabs = page.getByRole("navigation", { name: "Open tabs" });
   await expect(title).toHaveText("Home");
 
-  // Trash opens in the tab; the browser's Back and Forward step through it,
-  // as ⌥⌘[ and ⌥⌘] do.
   await page
     .getByRole("region", { name: /^Browse/ })
     .getByRole("button", { name: /^Trash/ })
@@ -245,7 +228,6 @@ test("getting back: Back and Forward, closing the last tab, Home from Go to", as
   await expect(title).toHaveText("Home");
   await expect(tabs.getByRole("button", { name: /^Close/ })).toHaveCount(1);
 
-  // Closing the only tab leaves a fresh Home.
   await newNote(page);
   await page.keyboard.type("Lisbon");
   await expect(title).toHaveText("Lisbon");
@@ -254,7 +236,6 @@ test("getting back: Back and Forward, closing the last tab, Home from Go to", as
   await expect(title).toHaveText("Home");
   await expect(tabs.getByRole("button", { name: /^Close/ })).toHaveCount(1);
 
-  // Go to has Home, and Back returns to the note.
   await goTo(page, "Lisbon");
   await expect(title).toHaveText("Lisbon");
   await page.keyboard.press("ControlOrMeta+KeyK");
@@ -280,7 +261,6 @@ test("tabs, pins and a pinned folder's launcher", async ({ browser }) => {
   const pinned = page.getByRole("navigation", { name: "Pinned" });
   await expect(pinned).toContainText("Offsites");
 
-  // The launcher makes a note in the folder and lists it.
   await pinned.getByRole("button", { name: /Offsites/ }).click();
   const launcher = page.getByRole("dialog", { name: "Offsites" });
   await launcher.getByRole("button", { name: /^New note/ }).click();
@@ -325,7 +305,6 @@ test("history: a named version, and restore adds a version on top", async ({ bro
   await page.keyboard.type("first draft");
   await save(page);
 
-  // Name the version, then change the note.
   await openHistory(async () => {
     await expect(timeline.getByRole("button", { name: / · you · / }).first()).toBeVisible({
       timeout: 1000,
@@ -344,7 +323,7 @@ test("history: a named version, and restore adds a version on top", async ({ bro
   await page.keyboard.type(" rewritten");
   await save(page);
 
-  // Back to the named version and restore it, once the edit after it is listed.
+  // Restore is enabled once the edit after the named version is listed.
   await openHistory(async () => {
     await page.getByRole("button", { name: /named Before edits/ }).click({ timeout: 1000 });
     await expect(page.getByRole("button", { name: "Restore…" })).toBeEnabled({ timeout: 1000 });

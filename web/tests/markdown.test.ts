@@ -31,7 +31,7 @@ const order = [
   "table",
 ];
 
-describe("shared markdown fixtures (spec/markdown.md §5)", () => {
+describe("shared markdown fixtures (spec/markdown.md)", () => {
   for (const f of fixtures) {
     it(f.name, () => {
       const want = [...f.spans].sort(

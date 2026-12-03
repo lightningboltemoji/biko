@@ -14,8 +14,7 @@ name = "uniffi-bindgen"
 path = "src/bindgen.rs"
 
 [features]
-# biko-server inside the app, reached without a socket (decisions/embedded.md).
-# apple/Makefile builds with it.
+# apple/Makefile builds with this.
 embedded = ["dep:biko-server", "dep:tokio"]
 
 [dependencies]

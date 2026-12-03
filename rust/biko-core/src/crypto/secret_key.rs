@@ -1,12 +1,3 @@
-//! The optional Secret Key (spec/envelope.md §3.1): 128 random bits kept
-//! beside the password and mixed into OPAQUE's password input. With it, a
-//! stolen server database can't be used to guess the password, however weak:
-//! every guess would also need the key.
-//!
-//! Written as `M1-` and 27 Crockford base32 characters in groups of 6, 6, 5,
-//! 5 and 5: 26 carry the key (two leading bits zero) and the last is a check
-//! character, so a typo reads as a bad key instead of a wrong password.
-
 use super::kdf::OPAQUE_PASSWORD;
 use crate::Error;
 use hkdf::Hkdf;
@@ -42,6 +33,7 @@ impl SecretKey {
         &self.0
     }
 
+    /// So a typo reads as a bad key instead of a wrong password.
     fn check_char(&self) -> u8 {
         let mut h = Sha256::new();
         h.update(CHECK.as_bytes());
@@ -49,8 +41,6 @@ impl SecretKey {
         ALPHABET[(h.finalize()[0] >> 3) as usize]
     }
 
-    /// Reads a key as people type it: any case, with or without dashes and
-    /// spaces, and with O, I and L read as 0, 1 and 1.
     pub fn parse(s: &str) -> Result<SecretKey, Error> {
         let mut chars: Vec<u8> = s
             .bytes()
@@ -93,7 +83,6 @@ impl SecretKey {
         Ok(key)
     }
 
-    /// The form to show and save: `M1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX`.
     pub fn display(&self) -> Zeroizing<String> {
         let mut value = Zeroizing::new(u128::from_be_bytes(self.0));
         let mut digits = Zeroizing::new([0u8; 27]);
@@ -119,9 +108,6 @@ impl fmt::Debug for SecretKey {
     }
 }
 
-/// What OPAQUE takes as the password: the password itself, or with a Secret
-/// Key, HKDF-SHA256 with the key as salt and the password as input keying
-/// material. Argon2id then stretches either inside OPAQUE.
 pub fn password_input(password: &str, secret: Option<&SecretKey>) -> Zeroizing<Vec<u8>> {
     match secret {
         None => Zeroizing::new(password.as_bytes().to_vec()),
@@ -134,7 +120,6 @@ pub fn password_input(password: &str, secret: Option<&SecretKey>) -> Zeroizing<V
     }
 }
 
-/// Parses an optional key from the UI: empty means none.
 pub fn parse_optional(s: Option<&str>) -> Result<Option<SecretKey>, Error> {
     match s.map(str::trim).filter(|s| !s.is_empty()) {
         None => Ok(None),

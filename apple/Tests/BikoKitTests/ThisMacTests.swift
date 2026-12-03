@@ -1,6 +1,3 @@
-// Notes kept on this Mac (decisions/embedded.md): biko-server inside the app,
-// GRDB beside it on the same SQLite, and the host driving both.
-
 import BikoCore
 import Foundation
 import GRDB
@@ -25,7 +22,8 @@ final class StoreTests: XCTestCase {
         XCTAssertTrue(try store.all(prefix: "a/").isEmpty)
         XCTAssertEqual(try store.all(prefix: "b/").map(\.0), ["b/2"])
 
-        // macOS 27.2 ships 3.54.0; the core bundles 3.54.1 (libsqlite3-sys 0.39).
+        // The bundled copy is newer than the system's, so its version tells
+        // them apart.
         let version = try DatabaseQueue().read { try String.fetchOne($0, sql: "select sqlite_version()") } ?? ""
         print("GRDB runs on SQLite \(version)")
         let parts = version.split(separator: ".").compactMap { Int($0) }
@@ -33,7 +31,6 @@ final class StoreTests: XCTestCase {
     }
 }
 
-/// Records what a connection hears.
 private final class Recorder: SocketListener, @unchecked Sendable {
     let lock = NSLock()
     var frames: [Data] = []
@@ -98,8 +95,8 @@ final class ThisMacTests: XCTestCase {
         }
     }
 
-    /// Sign up on this Mac, type, quit, then sign in again from an empty
-    /// cache: everything comes back from the folder.
+    /// Signs in again from an empty cache, so everything comes back from the
+    /// folder.
     func testNotesOutliveTheAppOnThisMac() async throws {
         let dir = scratch()
         let folder = dir.appendingPathComponent("server")

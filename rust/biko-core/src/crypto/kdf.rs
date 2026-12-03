@@ -1,5 +1,3 @@
-//! HKDF-SHA256 derivations (spec/envelope.md §4).
-
 use super::Key32;
 use crate::ids::{LogId, SpaceId};
 use hkdf::Hkdf;
@@ -7,9 +5,8 @@ use sha2::Sha256;
 
 pub const PASSWORD_WRAP: &str = "biko/v1/password-wrap";
 pub const OPAQUE_PASSWORD: &str = "biko/v1/opaque-password";
-/// Domain label for entry signatures (not an HKDF info, but kept with them).
+// Signature domain labels: not HKDF infos, but kept with them.
 pub const ENTRY_SIG: &str = "biko/v1/entry-sig";
-/// Domain label for the owner's signature on a sealed space key.
 pub const KEYRING_SIG: &str = "biko/v1/keyring-sig";
 pub const IDENTITY: &str = "biko/v1/identity";
 pub const DEVICE_LABEL: &str = "biko/v1/device-label";
@@ -19,7 +16,6 @@ pub const CONTENT: &str = "biko/v1/content";
 pub const PRESENCE: &str = "biko/v1/presence";
 pub const INDEX_LOG: &str = "biko/v1/index-log";
 
-/// HKDF-SHA256 with no salt.
 pub fn derive(ikm: &[u8], info: &str) -> Key32 {
     let mut out = [0u8; 32];
     Hkdf::<Sha256>::new(None, ikm).expand(info.as_bytes(), &mut out).expect("32 bytes is valid");
@@ -40,7 +36,6 @@ pub fn index_log_id(space_key_epoch0: &Key32) -> LogId {
     LogId(k.expose()[..16].try_into().unwrap())
 }
 
-/// Keys derived from one epoch's space key.
 #[derive(Clone, Debug)]
 pub struct EpochKeys {
     pub content: Key32,
@@ -56,7 +51,6 @@ impl EpochKeys {
     }
 }
 
-/// Keys derived from the account key.
 #[derive(Clone, Debug)]
 pub struct AccountKeys {
     pub identity: Key32,

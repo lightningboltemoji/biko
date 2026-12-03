@@ -1,6 +1,3 @@
-//! Sharing between accounts (PLAN stage 4): members, roles, key rotation,
-//! safety codes, and live cursors.
-
 use super::account::Account;
 use super::{
     Effect, Engine, Event, HttpBody, Io, Member, Method, OpId, OpResult, Pending, PresenceInfo,
@@ -20,18 +17,16 @@ use crate::protocol::{
 };
 use std::collections::HashMap;
 
-/// At most this often per note (10 a second, §8.7).
 const PRESENCE_MIN_MS: i64 = 100;
 
 #[derive(Default)]
 pub struct PresenceState {
     last_sent: HashMap<(SpaceId, LogId), i64>,
-    /// A selection waiting for the rate limit: UTF-16 (anchor, head).
+    /// UTF-16 (anchor, head), waiting for the rate limit.
     queued: HashMap<(SpaceId, LogId), (usize, usize)>,
 }
 
-/// A short code two people compare to check they see the same keys.
-/// Symmetric in its two arguments.
+/// Symmetric in its two arguments, so both people get the same code.
 pub fn safety_code(a: (&AccountId, &[u8], &[u8]), b: (&AccountId, &[u8], &[u8])) -> String {
     let (first, second) = if a.0.0 <= b.0.0 { (a, b) } else { (b, a) };
     let mut h = blake3::Hasher::new_derive_key("biko v1 safety code");
@@ -111,7 +106,7 @@ impl Account {
         self.get(io, format!("/v1/spaces/{space}/members"), p);
     }
 
-    /// Rotates from a fresh member list, never a remembered one (§6.4).
+    /// Rotates from a fresh member list, never a remembered one.
     fn fetch_members_and_rotate(&mut self, io: &mut Io, space: SpaceId, op: Option<OpId>) {
         let p = Pending::Members { op, space, rotate: true };
         self.get(io, format!("/v1/spaces/{space}/members"), p);
@@ -142,7 +137,6 @@ impl Account {
             .collect()
     }
 
-    /// Seals every epoch key of a space to a member, signed as its owner.
     fn keyring_for(
         &self,
         space: &SpaceId,
@@ -173,8 +167,6 @@ impl Account {
             })
     }
 
-    /// A fresh epoch sealed to everyone left (§6.4): after removing someone,
-    /// when someone leaves, and again later if it didn't get through.
     fn rotate(&mut self, io: &mut Io, space: SpaceId, removed: AccountId, op: Option<OpId>) {
         let Some(sp) = self.spaces.get(&space) else { return };
         let epoch = sp.current_epoch + 1;
@@ -319,7 +311,7 @@ impl Account {
                 let Some(space) = space else { return };
                 if key_changed {
                     // Never seal a space's keys to keys we haven't seen before
-                    // for someone we know (trust on first use, §6.4).
+                    // for someone we know (trust on first use).
                     return io.done(
                         op,
                         OpResult::err(
@@ -375,7 +367,6 @@ impl Account {
                     return io.done(op, r.op_error());
                 }
                 if account == self.id {
-                    // Left the space.
                     self.deleted_spaces.insert(space, self.spaces_gen);
                     self.forget_space(io, &space);
                     let sid = self.settings_id;
@@ -566,13 +557,12 @@ impl Account {
 }
 
 impl Engine {
-    /// The members of a space with safety codes; arrives as `OpDone`.
+    /// Arrives as `OpDone`, with safety codes.
     pub fn members(&mut self, op: OpId, space: &SpaceId) {
         let space = *space;
         self.with_account(|a, io, _| a.fetch_members(io, space, Some(op)));
     }
 
-    /// Looks up an account's keys and our safety code with it.
     pub fn check_user(&mut self, op: OpId, username: &str) {
         let Some(u) = crate::protocol::normalize_username(username) else {
             return self.io.done(op, OpResult::err("not_found", "No account with that username."));
@@ -586,7 +576,6 @@ impl Engine {
         });
     }
 
-    /// Shares a space with another account.
     pub fn add_member(&mut self, op: OpId, space: &SpaceId, username: &str, role: Role) {
         let Some(u) = crate::protocol::normalize_username(username) else {
             return self.io.done(op, OpResult::err("not_found", "No account with that username."));
@@ -605,7 +594,7 @@ impl Engine {
         });
     }
 
-    /// Removes a member and rotates the space key. With your own account ID, leaves.
+    /// With your own account ID, leaves the space.
     pub fn remove_member(&mut self, op: OpId, space: &SpaceId, account: &AccountId) {
         let (space, account) = (*space, *account);
         self.with_account(|a, io, _| {
@@ -674,7 +663,6 @@ impl Engine {
         .unwrap_or(false)
     }
 
-    /// Tells others where this device's cursor is in a note.
     pub fn set_presence(&mut self, space: &SpaceId, note: &LogId, anchor: usize, head: usize) {
         let (space, note) = (*space, *note);
         self.with_account(|a, io, now| a.set_presence(io, space, note, (anchor, head), now));

@@ -1,9 +1,4 @@
-//! New-note templates set on a folder or a workspace: a title and a body with
-//! placeholders in braces, filled in when a note is made (decisions/biko.md
-//! §2.3). Both apps expand them here, so a note made on the Mac and one made
-//! on the web read the same.
-//!
-//! Placeholders:
+//! Placeholders in a template's title and body:
 //!
 //! - `{date}` 2026-11-26, `{time}` 14:05, `{weekday}` Thursday
 //! - `{folder}` and `{workspace}`: their names
@@ -18,7 +13,6 @@
 
 use serde::{Deserialize, Serialize};
 
-/// A note to start from: its title (the leading `# ` heading) and its body.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct NoteTemplate {
     pub title: String,
@@ -26,13 +20,11 @@ pub struct NoteTemplate {
 }
 
 impl NoteTemplate {
-    /// Whether the template would make an ordinary empty note.
     pub fn is_blank(&self) -> bool {
         self.title.trim().is_empty() && self.body.trim().is_empty()
     }
 }
 
-/// What a template is filled in with.
 #[derive(Clone, Debug, Default)]
 pub struct TemplateContext {
     /// Milliseconds since the Unix epoch.
@@ -43,15 +35,13 @@ pub struct TemplateContext {
     pub workspace: String,
 }
 
-/// A note's text made from a template, and where its caret starts.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct NewNoteText {
     pub text: String,
-    /// The caret, in UTF-16 code units (CodeMirror's and NSString's offsets).
+    /// In UTF-16 code units.
     pub cursor: usize,
 }
 
-/// The date tokens a format understands, by what they stand for.
 pub const TOKENS: &[(&str, &[&str])] = &[
     ("Year", &["YYYY", "YY"]),
     ("Quarter", &["Q"]),
@@ -65,7 +55,6 @@ pub const TOKENS: &[(&str, &[&str])] = &[
     ("AM or PM", &["A", "a"]),
 ];
 
-/// The placeholders a template editor offers as buttons, and what each stands for.
 pub const PLACEHOLDERS: &[(&str, &str)] = &[
     ("{date}", "Today's date"),
     ("{time}", "The time"),
@@ -75,10 +64,8 @@ pub const PLACEHOLDERS: &[(&str, &str)] = &[
     ("{cursor}", "Where the caret starts"),
 ];
 
-/// Tokens together in one pair of braces, as examples.
 const FORMATS: &[&str] = &["{YYYY-MM-DD}", "{dddd, MMMM Do}", "{[Week] W, YYYY}"];
 
-/// Something to type, and what it makes right now.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Sample {
     /// A format, `{YYYY-MM-DD}`, or a token alone, `YYYY`.
@@ -86,34 +73,27 @@ pub struct Sample {
     pub example: String,
 }
 
-/// A placeholder, as its button explains it.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Placeholder {
     pub text: String,
     pub meaning: String,
-    /// What it makes right now; empty for `{cursor}`.
+    /// Empty for `{cursor}`.
     pub example: String,
 }
 
-/// The date tokens for one thing: the month's, say.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct TokenGroup {
     pub meaning: String,
     pub tokens: Vec<Sample>,
 }
 
-/// What a template editor shows of the syntax, each with what it makes now.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct TemplateGuide {
-    /// Offered as buttons.
     pub placeholders: Vec<Placeholder>,
-    /// Tokens together in one pair of braces, with text kept as written.
     pub formats: Vec<Sample>,
-    /// Every date token, for a table of them.
     pub tokens: Vec<TokenGroup>,
 }
 
-/// The placeholders and date tokens, each filled in from `ctx`.
 pub fn guide(ctx: &TemplateContext) -> TemplateGuide {
     let made = |typed: &str| expand(typed, ctx).replace(CURSOR, "");
     let sample = |text: &str, typed: &str| Sample { text: text.into(), example: made(typed) };
@@ -150,7 +130,6 @@ const MONTHS: [&str; 12] = [
 const WEEKDAYS: [&str; 7] =
     ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-/// A moment on the device's clock, broken into its fields.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Civil {
     year: i64,
@@ -238,7 +217,6 @@ fn ordinal_suffix(n: u32) -> &'static str {
     }
 }
 
-/// The value of one token, or `None` if `tok` isn't one.
 fn token(tok: &str, c: &Civil) -> Option<String> {
     let h12 = if c.hour.is_multiple_of(12) { 12 } else { c.hour % 12 };
     Some(match tok {
@@ -309,7 +287,6 @@ fn format_date(fmt: &str, c: &Civil, strict: bool) -> Option<String> {
 /// Where `{cursor}` sits after expansion, as a marker no note contains.
 const CURSOR: char = '\u{E000}';
 
-/// Fills in a template string's placeholders.
 pub fn expand(s: &str, ctx: &TemplateContext) -> String {
     let c = Civil::at(ctx.now, ctx.offset_minutes);
     let mut out = String::with_capacity(s.len());
@@ -354,10 +331,6 @@ fn utf16_len(s: &str) -> usize {
     s.encode_utf16().count()
 }
 
-/// A new note's text: `# title`, a blank line and the body, placeholders
-/// filled in. `title`, when given (Go to's "Create note “…”"), replaces the
-/// template's. The caret starts on an empty title, else at `{cursor}`, else at
-/// the end.
 pub fn note_text(t: &NoteTemplate, title: Option<&str>, ctx: &TemplateContext) -> NewNoteText {
     let title = match title {
         Some(given) => given.trim().to_string(),
@@ -488,7 +461,6 @@ mod tests {
     fn notes_from_templates() {
         let c = ctx();
         let t = |title: &str, body: &str| NoteTemplate { title: title.into(), body: body.into() };
-        // A dated title: the caret under it.
         let n = note_text(&t("{YYYY}-{MM}-{DD}", ""), None, &c);
         assert_eq!(n.text, "# 2026-11-26\n\n");
         assert_eq!(n.cursor, n.text.len());
@@ -496,11 +468,9 @@ mod tests {
         let n = note_text(&t("", "## Notes\n\n- "), None, &c);
         assert_eq!(n.text, "# \n\n## Notes\n\n- ");
         assert_eq!(n.cursor, 2);
-        // {cursor} marks the place.
         let n = note_text(&t("Standup {date}", "Yesterday: {cursor}\nToday: "), None, &c);
         assert_eq!(n.text, "# Standup 2026-11-26\n\nYesterday: \nToday: ");
         assert_eq!(n.cursor, "# Standup 2026-11-26\n\nYesterday: ".len());
-        // A given title wins.
         let n = note_text(&t("{date}", "Body"), Some("Groceries"), &c);
         assert_eq!(n.text, "# Groceries\n\nBody");
         // Offsets are UTF-16.

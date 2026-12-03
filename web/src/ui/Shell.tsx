@@ -1,7 +1,3 @@
-// The window (decisions/biko.md §2.2): the tab strip, the page the active tab
-// shows, the status bar, and the overlays. It keeps the URL and the tabs in
-// step, takes the shortcuts, and discards a new note closed while empty.
-
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
@@ -83,10 +79,7 @@ function typingIn(t: EventTarget | null): boolean {
   return Boolean(el?.closest?.("input, textarea, select, [contenteditable='true']"));
 }
 
-/**
- * Discards new notes closed while still as they were made (empty, or just
- * their folder's template), so trying New note costs nothing.
- */
+/** Blank means still as made: empty, or just the folder's template. */
 function useDiscardBlank(openNotes: Map<string, string>) {
   const last = useRef<Map<string, string>>(new Map());
   useEffect(() => {
@@ -176,7 +169,6 @@ export function Shell() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: the key stands for the place
   const place = useMemo(() => live, [placeKey]);
 
-  // The URL follows the active tab.
   useEffect(() => {
     if (place) writeUrl(place, location, navigate);
   }, [place, location, navigate]);
@@ -197,7 +189,6 @@ export function Shell() {
   }, [all]);
   useDiscardBlank(openNotes);
 
-  // Focus: Esc leaves; the pointer at the top or bottom edge shows the bars.
   useEffect(() => {
     if (!focus) {
       setPeek(false);
@@ -211,7 +202,6 @@ export function Shell() {
     return () => window.removeEventListener("mousemove", move);
   }, [focus]);
 
-  // Shortcuts (decisions/biko.md §2.8).
   useEffect(() => {
     if (!space || !place) return;
     const s = space.id;

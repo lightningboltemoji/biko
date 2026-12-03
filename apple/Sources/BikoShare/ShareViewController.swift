@@ -1,6 +1,5 @@
-// The share extension: saves shared text or a link into bikō as a new note.
-// It's sandboxed and holds no keys, so it hands the content to the app with
-// a biko://new URL; the app seals and syncs it.
+// Sandboxed and holding no keys, the extension hands what's shared to the app
+// as a biko://new URL; the app seals and syncs it.
 
 import AppKit
 import os

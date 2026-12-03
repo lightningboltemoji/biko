@@ -1,5 +1,3 @@
-//! The WebSocket relay (PLAN §11.2): binary postcard frames.
-
 use crate::hub::{ConnId, Out};
 use crate::spaces::role_in;
 use crate::state::{Auth, State, session_for_token};
@@ -14,17 +12,13 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 
 const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
-/// Drop a connection that's silent this long (clients ping every 30 s).
+/// Clients ping every 30 s.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(90);
 /// The largest frame a client may send: one sealed entry and its envelope.
 pub const MAX_FRAME: usize = limits::MAX_ENTRY_SEALED + 4096;
 
-/// What a connection receives, from a real WebSocket or the in-memory one
-/// inside the Mac app ([`crate::embedded`]).
 pub enum Incoming {
-    /// A postcard frame.
     Binary(Bytes),
-    /// The client closed, or the connection failed.
     Close,
     /// Anything else (text, pings): it counts as activity and nothing more.
     Other,
@@ -50,9 +44,9 @@ async fn run(st: State, socket: WebSocket) {
     serve(st, incoming, outgoing).await
 }
 
-/// One connection, from Hello to close, over any frame stream and sink. The
-/// server on a port and the one inside the Mac app share every check: the
-/// Hello and its token, the frame size, the timeouts and the presence limit.
+/// The server on a port and the one inside the Mac app both run this, so every
+/// check lives here: the Hello and its token, the frame size, the timeouts and
+/// the presence limit.
 pub async fn serve<I, O>(st: State, incoming: I, outgoing: O)
 where
     I: Stream<Item = Incoming> + Send,
@@ -60,7 +54,6 @@ where
 {
     let mut incoming = std::pin::pin!(incoming);
     let mut sink = Box::pin(outgoing);
-    // The first frame must be Hello with a valid token.
     let hello = tokio::time::timeout(HELLO_TIMEOUT, incoming.next()).await;
     let token = match hello {
         Ok(Some(Incoming::Binary(b))) if b.len() <= MAX_FRAME => match ClientMsg::decode(&b) {

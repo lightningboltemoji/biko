@@ -25,7 +25,6 @@ export const test = base.extend<{ cspClean: undefined }>({
 });
 export { expect };
 
-/** A fresh browser profile (its own IndexedDB) with its own client address. */
 export async function profile(browser: Browser): Promise<{ context: BrowserContext; page: Page }> {
   n += 1;
   const context = await browser.newContext();
@@ -66,14 +65,12 @@ export async function signIn(page: Page, username: string, password: string, sta
   await page.getByTestId("space-switcher").waitFor();
 }
 
-/** A new note in the folder you're in (⌥⌘N), with the caret on its title line. */
 export async function newNote(page: Page) {
   await page.keyboard.press("ControlOrMeta+Alt+KeyN");
   await page.locator(".cm-content").waitFor();
   await expect(page.locator(".cm-title-hint")).toBeVisible();
 }
 
-/** Goes to a note or folder by its title, through Go to (⌘K). */
 export async function goTo(page: Page, title: string) {
   await page.keyboard.press("ControlOrMeta+KeyK");
   const dialog = page.getByRole("dialog", { name: "Go to" });
@@ -84,30 +81,22 @@ export async function goTo(page: Page, title: string) {
     .click();
 }
 
-/**
- * ⌘S: flushes the open edits into the outbox at once, rather than 300 ms
- * after the last keystroke. Works offline too.
- */
+/** Into the outbox now, rather than 300 ms after the last keystroke; works offline. */
 export async function flush(page: Page) {
   await page.keyboard.press("ControlOrMeta+KeyS");
 }
 
-/**
- * ⌘S, then waits for the server to have every edit. The flush and the status
- * update happen within the keypress, so "synced" can't be the stale one.
- */
+/** The flush and the status update happen within the keypress, so "synced" can't be stale. */
 export async function save(page: Page) {
   await flush(page);
   await expect(page.getByRole("status").filter({ hasText: /^synced$/ })).toBeVisible();
 }
 
-/** The account menu's Lock. */
 export async function lock(page: Page) {
   await page.getByRole("button", { name: "Your account" }).click();
   await page.getByRole("menuitem", { name: "Lock" }).click();
 }
 
-/** The open note's text, read from the engine's editor. */
 export function editorText(page: Page): Promise<string> {
   return page.getByTestId("editor").evaluate((el) => {
     const view = (el as unknown as { bikoView?: { state: { doc: { toString(): string } } } })

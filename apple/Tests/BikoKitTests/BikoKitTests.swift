@@ -10,8 +10,6 @@ final class MarkdownTests: XCTestCase {
         let spans: [Span]
     }
 
-    /// The Mac editor's spans come from biko-core; they must match the
-    /// fixtures both editors share (spec/markdown.md §5).
     func testSharedFixtures() throws {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -37,7 +35,6 @@ final class MarkdownTests: XCTestCase {
         // Inside the word but not at an edge: hidden.
         let inside = Styler.style(text: text, spans: spans, selection: [NSRange(location: 9, length: 0)], mode: .rendered)
         XCTAssertEqual(inside.hidden.count, 2)
-        // The raw view hides nothing.
         XCTAssertTrue(Styler.style(text: text, spans: spans, selection: [], mode: .raw).hidden.isEmpty)
     }
 
@@ -56,7 +53,7 @@ final class MarkdownTests: XCTestCase {
 
     /// Every prefix of a document is a state someone types through, and the
     /// end of the text is where line walks go wrong (an unclosed fence with
-    /// no final newline once looped forever).
+    /// no final newline can loop forever).
     func testStylesEveryPrefix() {
         let doc = "# T\n\n- a\n- [x] b\n\n> q\n\n```swift\nlet x = 1\n```\n\n---\n\n![i](attachment:x) and **b** `c`\n\n| a | b |\n|---|---|\n| 1 | 2 |\n"
         let ns = doc as NSString
@@ -83,9 +80,6 @@ final class MarkdownTests: XCTestCase {
         XCTAssertTrue(shown.allSatisfy { $0.code != nil })
     }
 
-    /// A list item's text starts in the same place whether its marker shows
-    /// or not, whatever the marker, and each level of nesting steps in by one
-    /// marker column (the web's --md-mark).
     func testListTextStaysPutWhenMarkersShow() {
         func textX(_ doc: String, caret: Int?, at index: Int) -> CGFloat {
             let storage = NSTextStorage(string: doc)
@@ -119,7 +113,6 @@ final class MarkdownTests: XCTestCase {
         XCTAssertEqual(textX(nested, caret: d - 4, at: d), quoted, accuracy: 0.5)
     }
 
-    /// Bare URLs are links, as on the web.
     func testBareURLsAreLinks() {
         let text = "see https://example.com/a and www.loro.dev."
         let storage = NSTextStorage(string: text)
@@ -139,8 +132,6 @@ final class MarkdownTests: XCTestCase {
         XCTAssertNotNil(storage.attribute(.bikoURL, at: 5, effectiveRange: nil))
     }
 
-    /// The bundled fonts register: Inter takes a weight and an optical size,
-    /// IBM Plex Mono comes in three weights (decisions/biko.md §2.1).
     func testConsoleFonts() {
         let fonts = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -157,8 +148,6 @@ final class MarkdownTests: XCTestCase {
         XCTAssertEqual(Console.mono(13, weight: 600).fontName, "IBMPlexMono-SmBld")
     }
 
-    /// The raw view: one mono size on a fixed line, heading markers in the
-    /// accent and heading text bright, other markers faint.
     func testRawView() {
         let text = "# Title\n\nSome **bold**" as NSString
         let storage = NSTextStorage(string: text as String)
@@ -173,8 +162,6 @@ final class MarkdownTests: XCTestCase {
         XCTAssertEqual(storage.attribute(.foregroundColor, at: 14, effectiveRange: nil) as? NSColor, Palette.marker)
     }
 
-    /// What the interface reads off a note comes from biko-core, the same as
-    /// on the web.
     func testOutlineAndWords() {
         let text = "# Plan\n\n## Goals\n\n- one\n\n### Detail\n"
         let items = decodeJSON([OutlineItem].self, noteOutline(text: text)) ?? []
@@ -185,8 +172,7 @@ final class MarkdownTests: XCTestCase {
         XCTAssertEqual((decodeJSON([Template].self, noteTemplates()) ?? []).map(\.name), ["Meeting notes", "Plan", "Checklist"])
     }
 
-    /// A template editor's placeholders and date tokens come from biko-core,
-    /// filled in on the clock given: Thursday 26 November 2026, 14:05 at UTC+1.
+    /// On a fixed clock: Thursday 26 November 2026, 14:05 at UTC+1.
     func testTemplateGuide() throws {
         let json = templateGuide(folder: "Diary", workspace: "Notes", nowMs: 1_795_698_300_000, offsetMinutes: 60)
         let g = try XCTUnwrap(decodeJSON(TemplateGuide.self, json))
@@ -197,9 +183,6 @@ final class MarkdownTests: XCTestCase {
         XCTAssertEqual(month.tokens.map(\.example), ["November", "Nov", "11", "11"])
     }
 
-    /// A restyle writes only the paragraphs whose attributes change. Writing
-    /// one throws its layout away, and rewriting the whole note moved the
-    /// page under the reader (checking a task far down a long note).
     func testRestyleWritesOnlyWhatChanged() {
         var text = ""
         for i in 1...40 { text += "## Part \(i)\n\nSome **text** and a [link](https://example.com).\n\n- [ ] task \(i)\n\n" }
@@ -232,8 +215,6 @@ final class MarkdownTests: XCTestCase {
         XCTAssertTrue(edited.allSatisfy { NSIntersectionRange($0, para) == $0 }, "\(edited) outside \(para)")
     }
 
-    /// A table is a grid while no selection touches it, as on the web, its
-    /// cells read as GFM reads them. With the caret in it, its source shows.
     func testTableGrid() throws {
         let text = "| Day | Hours | Focus |   \n| - | :-: | -: |\n| Mon–Fri | 2h **main** | Main: `code` \\| pipes |\n| Sat |\n\nAfter.\n" as NSString
         let spans = Styler.spans(text as String)
@@ -253,18 +234,16 @@ final class MarkdownTests: XCTestCase {
         let after = text.range(of: "After").location
         XCTAssertNil(storage.attribute(.bikoHidden, at: after, effectiveRange: nil))
 
-        // The caret in it: the source.
         let inside = Styler.style(text: text, spans: spans, selection: [NSRange(location: 3, length: 0)], mode: .rendered, tableWidth: 600)
         XCTAssertFalse(inside.runs.contains { ($0.1[.bikoBlock] as? BlockInfo)?.table != nil })
 
-        // One in a quote keeps its source.
         let quoted = "> | a | b |\n> | - | - |\n> | 1 | 2 |" as NSString
         let t = try XCTUnwrap(Styler.spans(quoted as String).first { $0.kind == "table" })
         XCTAssertNil(TableGrid(text: quoted, from: t.from, to: t.to, width: 600))
     }
 
-    /// A selection's highlight stays in the text column. The container
-    /// reaches past it on both sides, where the raw view numbers its lines.
+    /// The container reaches past the column on both sides, where the raw view
+    /// numbers its lines.
     @MainActor
     func testSelectionStaysInTheColumn() throws {
         let tv = MarkdownTextView.make()
@@ -303,7 +282,6 @@ final class UndoTests: XCTestCase {
         let mine = TextChange(from: 5, to: 5, insert: " world")
         u.record(mine, in: text)
         text = "hello world"
-        // Someone else inserts at the start.
         let remote = [TextChange(from: 0, to: 0, insert: ">> ")]
         u.mapRemote(remote)
         text = ">> hello world"

@@ -1,5 +1,3 @@
-//! The on-device cache: record types, key names, and sealing under the cache key.
-//!
 //! Everything under `a/<account>/` is loaded at unlock. Downloaded blobs live
 //! under `b/<account>/` and are read on demand.
 
@@ -84,7 +82,6 @@ pub struct SpaceRecord {
     pub rollback: bool,
     /// Kept for the record format; spaces verify once per session regardless.
     pub verified: bool,
-    /// Created here; the server hasn't confirmed it yet.
     pub creating: bool,
 }
 
@@ -95,8 +92,7 @@ pub enum LogKind {
     Settings,
 }
 
-/// One point in a log's history: an entry, who wrote it, when, and the CRDT
-/// version it brought (encoded `VersionVector` of the update's end).
+/// `end_vv` is the encoded `VersionVector` at the end of the entry's update.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct HistoryPoint {
     pub seq: u64,
@@ -106,15 +102,16 @@ pub struct HistoryPoint {
     pub check: SigCheck,
 }
 
-/// Whether a history point's author signed it (spec/envelope.md §8.6).
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum SigCheck {
     /// Signed by the author's pinned key (or written on this account).
     Verified,
     /// Unsigned, signed by someone else, or naming another author inside.
     Invalid,
-    /// Signed, but the author's key isn't known here yet: checked again later.
-    Pending { sig: Vec<u8>, hash: [u8; 32] },
+    Pending {
+        sig: Vec<u8>,
+        hash: [u8; 32],
+    },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -123,7 +120,7 @@ pub struct LogRecord {
     pub last_seq: u64,
     pub checkpoint: Option<Checkpoint>,
     pub since_checkpoint: (u64, u64),
-    /// History points known; entries before `history_from` came in a snapshot.
+    /// Entries before `history_from` came in a snapshot.
     pub history: Vec<HistoryPoint>,
     pub history_from: u64,
     /// Encoded `VersionVector`: everything up to here is in an entry.
@@ -142,6 +139,5 @@ pub struct OutboxRecord {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct UploadRecord {
     pub manifest: crate::doc::index::Manifest,
-    /// Sealed chunks not yet confirmed on the server.
     pub chunks: Vec<(BlobId, Vec<u8>)>,
 }

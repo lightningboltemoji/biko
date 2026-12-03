@@ -1,8 +1,5 @@
-// A folder's settings, or the workspace's (decisions/biko.md §2.4): what a
-// new note in it starts as. It applies to the folders inside it too, unless
-// they set their own, and lives in the workspace's index, so everyone in it
-// shares it. Its sort order is set from the Sort menu beside the columns and
-// on the folder's page, not here.
+// The sort order is set from the Sort menu beside the columns and on the
+// folder's page, not here.
 
 import { useSetAtom } from "jotai";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -59,10 +56,8 @@ function guideNow(folder: string, workspace: string): TemplateGuide | null {
   }
 }
 
-/** A placeholder button's tooltip: what it stands for, and what it makes now. */
 const hint = (e: Placeholder) => (e.example ? `${e.meaning}: ${e.example}` : e.meaning);
 
-/** Every date token, with what it makes now: what "See all" opens, as on the Mac. */
 function DateTokens({
   at,
   onClose,

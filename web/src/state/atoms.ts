@@ -1,6 +1,3 @@
-// UI state as Jotai atoms. Engine events update atoms, so a remote change to a
-// tree touches one atom and only what reads it re-renders.
-
 import { atom, createStore } from "jotai";
 import type { Biko } from "../core/biko";
 import type { BannerKind, Member, PresenceInfo, SpaceSummary, SyncStatus } from "../core/types";
@@ -19,7 +16,6 @@ export const authAtom = atom<Auth>({ phase: "starting", username: null, accountI
 export const spacesAtom = atom<SpaceSummary[]>([]);
 /** Bumped whenever a space's tree changes; readers re-query the engine. */
 export const treeRevAtom = atom(0);
-/** Bumped when the settings document changes: pins, seen marks, the space order. */
 export const settingsRevAtom = atom(0);
 export const statusAtom = atom<SyncStatus>({ online: false, pending: 0, syncing: 0 });
 
@@ -34,7 +30,6 @@ export const viewModeAtom = atom<ViewMode>("rendered");
 /** Bumped by ⌘S, so the sync status can acknowledge it. */
 export const savedAtom = atom(0);
 
-/** A per-device switch kept in localStorage. */
 function deviceFlag(name: string, initial = false) {
   const read = () => {
     const v = localStorage.getItem(`biko.${name}`);
@@ -51,22 +46,17 @@ function deviceFlag(name: string, initial = false) {
   );
 }
 
-/** The outline beside the note (⌘\). */
 export const outlineOnAtom = deviceFlag("outline", true);
-/** Authors in the raw view (⌘⇧B). */
 export const authorsOnAtom = deviceFlag("authors", false);
-/** Focus (⌘.): the bars go away. */
 export const focusAtom = atom(false);
 /** The outline laid over a narrow window. */
 export const outlineOverAtom = atom(false);
 
-/** Whose cursor the view follows. */
 export const followAtom = atom<{ account: string; name: string } | null>(null);
 
-/** Other members' cursors, by `space/note`. */
+/** Keyed by `space/note`. */
 export const presenceAtom = atom<Record<string, PresenceInfo[]>>({});
 
-/** Each workspace's members, as last fetched. */
 export const membersAtom = atom<Record<string, Member[]>>({});
 
 export type Overlay =
@@ -96,10 +86,7 @@ export interface ToastAction {
   run: () => void;
 }
 
-/**
- * A line in the status bar, with at most one action (Undo). Confirmations
- * live there, never in toasts (decisions/biko.md §2.2).
- */
+/** A line in the status bar, with at most one action (Undo). */
 const toastValue = atom<{ id: number; text: string; action?: ToastAction } | null>(null);
 export const toastAtom = atom(
   (get) => get(toastValue),

@@ -1,6 +1,3 @@
-// Themes: six colours as text both ways, the contrast warnings, and the mixes
-// in styles.css, which must still give the original dark palette.
-
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -29,7 +26,6 @@ const CONSOLE_SEEDS: Seeds = {
   danger: "#FF7B72",
 };
 
-/** Six random colours, the same each run. */
 function randomSeeds(seed: number): Seeds {
   let x = seed;
   const next = () => {
@@ -48,7 +44,6 @@ describe("theme codes", () => {
       expect(parseTheme(code)).toEqual(s);
       expect(parseTheme(`  here: ${code}.\n`)).toEqual(s);
     }
-    // The extremes fit.
     const black = parseTheme("000000 000000 000000 000000 000000 000000") as Seeds;
     const white = parseTheme("FFFFFF FFFFFF FFFFFF FFFFFF FFFFFF FFFFFF") as Seeds;
     expect(parseTheme(themeCode(black))).toEqual(black);
@@ -86,7 +81,6 @@ describe("hex lists", () => {
     expect(parseTheme(CONSOLE.toLowerCase().replaceAll("#", ""))).toEqual(want);
     expect(parseTheme(CONSOLE.replaceAll(",", "\n"))).toEqual(want);
     expect(parseTheme(`theme: ${CONSOLE.replaceAll(",", ", ")} (mine)`)).toEqual(want);
-    // A seventh is ignored.
     expect(parseTheme(`${CONSOLE},#123456`)).toEqual(want);
   });
 
@@ -130,7 +124,6 @@ describe("contrast", () => {
   });
 });
 
-/** The palette before themes (decisions/biko.md §2.1). */
 const ORIGINAL: Record<string, string> = {
   well: "#121315",
   wash: "#141517",
@@ -168,7 +161,7 @@ function hex(c: number[]): string {
 
 const css = readFileSync(join(process.cwd(), "src/styles.css"), "utf8");
 
-/** Every token styles.css mixes for these colours, worked out as the browser does. */
+/** styles.css's mixes, worked out as the browser does. */
 function mixed(s: Seeds): Record<string, number[]> {
   const vars: Record<string, number[]> = {};
   for (const [k, v] of Object.entries(themeVars(s))) {

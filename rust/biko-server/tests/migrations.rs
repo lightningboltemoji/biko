@@ -1,5 +1,3 @@
-//! The schema migrator, on fresh databases and on ones from earlier builds.
-
 use sqlx::Row;
 
 #[tokio::test]
@@ -27,7 +25,6 @@ async fn adopts_databases_from_the_old_sqlx_migrator() {
     assert_eq!(v, 3);
     sqlx::query("select sig from entries").fetch_all(&db).await.expect("0002 ran");
 
-    // And a fresh one runs everything.
     let fresh = tempfile::tempdir().unwrap();
     let db = biko_server::state::open_db(fresh.path()).await.unwrap();
     let v: i64 = sqlx::query("pragma user_version").fetch_one(&db).await.unwrap().get(0);

@@ -1,7 +1,3 @@
-// The pages a tab can show besides a note (decisions/biko.md §2.4–2.5): a
-// folder, Home, Trash with the workspace's own history, and a
-// note's history.
-
 import AppKit
 import BikoCore
 import BikoKit
@@ -24,7 +20,6 @@ func notes(under folder: String?, in items: [TreeItem]) -> [TreeItem] {
     return out
 }
 
-/// Who changed a note and when: "jonas · 2m ago", the name in their colour.
 struct ChangedBy: View {
     @EnvironmentObject var model: AppModel
     let item: TreeItem
@@ -71,7 +66,7 @@ struct FolderPage: View {
         }
     }
 
-    /// The folder's contents in its own order, which biko-core sorts the tree by.
+    /// Already in the folder's order: biko-core sorts the tree.
     private func rows(_ items: [TreeItem]) -> [TreeItem] {
         let kids = children(of: folder, in: items)
         let q = filter.trimmingCharacters(in: .whitespaces).lowercased()
@@ -241,7 +236,6 @@ struct FolderPage: View {
     }
 }
 
-/// Who the workspace is shared with: their avatars, or "only you".
 struct SharedWith: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var host: BikoHost
@@ -263,7 +257,7 @@ struct SharedWith: View {
     }
 }
 
-/// One menu per item, wherever it's opened from (decisions/biko.md §2.4).
+/// One menu per item, wherever it's opened from.
 struct ItemMenu: View {
     @EnvironmentObject var model: AppModel
     let item: TreeItem
@@ -295,9 +289,6 @@ struct ItemMenu: View {
 
 // ---------------------------------------------------------------- home
 
-/// Home (⌘T): Go to as a page, then the workspace to work in. Recent notes
-/// are a quiet strip of cards; most of the page is the workspace two levels
-/// at a time, where notes and folders are made, sorted, arranged and moved.
 struct HomePage: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var host: BikoHost
@@ -421,7 +412,6 @@ struct HomePage: View {
     }
 }
 
-/// A recent note, as a small card in Home's strip.
 struct RecentCard: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var host: BikoHost
@@ -502,7 +492,6 @@ struct TrashPage: View {
     }
 }
 
-/// The workspace as it was at a moment, with what's since gone restorable.
 struct WorkspaceHistory: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var host: BikoHost
@@ -741,8 +730,6 @@ struct HistoryPage: View {
     }
 }
 
-/// A version of a note with what changed marked: insertions tinted,
-/// deletions struck through where they were.
 struct VersionText: View {
     let preview: VersionPreview
     let marks: Bool
@@ -764,8 +751,6 @@ struct VersionText: View {
     }
 }
 
-/// Sessions by day: one column per day with edits, longer gaps collapsed,
-/// one bar per session in its author's colour and as tall as its change.
 struct Timeline: View {
     let sessions: [HistorySession]
     let pick: UInt64?

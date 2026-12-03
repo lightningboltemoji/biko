@@ -5,8 +5,7 @@
 #
 # The version has to be in the source at the tag, not just in the tag's name:
 # it's compiled into the web build (biko-core's client version, in the wasm), so
-# building the tag wouldn't reproduce the release's hash otherwise
-# (spec/reproducible-builds.md).
+# building the tag wouldn't reproduce the release's hash otherwise.
 #
 # A tag that was pushed but never released (the workflow failed) is moved to the
 # new commit. A released one is refused.
@@ -33,8 +32,6 @@ git merge-base --is-ancestor origin/main HEAD || die "main is behind origin/main
 current="$(cargo_version)"
 [ -n "$current" ] || die "no version in rust/Cargo.toml's [workspace.package]"
 
-# A tag that exists here or on GitHub can only be reused if nothing was released
-# from it.
 move=
 if git rev-parse -q --verify "refs/tags/$tag" >/dev/null || [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
   command -v gh >/dev/null || die "$tag exists, and without gh there's no checking whether it was released"

@@ -68,7 +68,7 @@ test:
 	$(MAKE) -C apple test
 
 # Playwright in Chromium and WebKit, against the release server serving the web
-# app, then against a split deployment (.agents/docs/deploy.md).
+# app, then against a split deployment.
 e2e: server
 	cd web && bun run e2e && bun run e2e:split
 

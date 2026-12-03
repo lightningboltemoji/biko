@@ -1,7 +1,5 @@
-// Split view (⌘⇧E): the raw note on the left, the rendered one on the right.
-// Two views of one note: each forwards its changes to the other, so an edit in
-// either reaches the engine once, through the main view, and the panes scroll
-// together line for line (decisions/biko.md §2.3).
+// Each pane forwards its changes to the other, so an edit in either reaches the
+// engine once, through the main view.
 
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { searchKeymap } from "@codemirror/search";
@@ -11,10 +9,9 @@ import { editorView, rawView } from "../state/editor";
 import { blameGutter } from "./blame";
 import { cspNonce, language, markdownKeymap, rawExtensions, theme } from "./setup";
 
-/** Marks a transaction forwarded from the other pane, so it isn't sent back. */
+/** So a forwarded transaction isn't sent back. */
 const mirrored = Annotation.define<boolean>();
 
-/** Applies a view's transactions, then repeats their changes in the other pane. */
 export function forwardTo(trs: readonly Transaction[], view: EditorView, to: "raw" | "main") {
   view.update(trs);
   const other = to === "raw" ? rawView.current : editorView.current;
@@ -30,7 +27,6 @@ export function forwardTo(trs: readonly Transaction[], view: EditorView, to: "ra
   }
 }
 
-/** Mounts the raw pane in `parent`, starting from `text`. Returns its view. */
 export function mountRawPane(
   parent: HTMLElement,
   text: string,
@@ -65,7 +61,6 @@ export function unmountRawPane(view: EditorView) {
   view.destroy();
 }
 
-/** The line at the top of a scroller, with how far into it (0–1). */
 function topOf(view: EditorView, sc: HTMLElement): { line: number; frac: number } {
   const offset = sc.getBoundingClientRect().top - view.documentTop;
   const block = view.lineBlockAtHeight(Math.max(0, offset));
@@ -80,10 +75,6 @@ function scrollToLine(view: EditorView, sc: HTMLElement, at: { line: number; fra
   sc.scrollTop = top + at.frac * block.height;
 }
 
-/**
- * Keeps two scrollers on the same line: whichever moved last leads. Returns a
- * stop.
- */
 export function linkScroll(
   a: { view: () => EditorView | null; sc: HTMLElement },
   b: { view: () => EditorView | null; sc: HTMLElement },

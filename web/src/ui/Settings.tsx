@@ -1,6 +1,3 @@
-// Settings, in a tab (decisions/biko.md §2.7): account, password, Secret Key,
-// devices, storage, import, about.
-
 import { useAtomValue, useSetAtom } from "jotai";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { apiUrl, deployedBuild } from "../core/api";
@@ -161,9 +158,8 @@ export function Settings({ space }: { space: string }) {
 }
 
 /**
- * The server's version and this web build's hash (spec/reproducible-builds.md):
- * from config.json when the app is deployed on its own, else from the server
- * that serves it.
+ * The server's version and this web build's hash: from config.json when the
+ * app is deployed on its own, else from the server that serves it.
  */
 function About() {
   const [info, setInfo] = useState<{ server_version: string; web_build: string } | null>(null);

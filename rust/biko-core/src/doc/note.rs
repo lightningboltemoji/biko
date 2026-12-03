@@ -1,5 +1,3 @@
-//! A note: one Loro text, the markdown and nothing else (PLAN §7.4).
-
 use super::text::{TextChange, utf16_len};
 use super::{Doc, loro_err};
 use crate::Error;
@@ -53,7 +51,6 @@ impl NoteDoc {
         self.doc.get_text(BODY).len_utf16()
     }
 
-    /// The start of the note, enough to find a leading heading cheaply.
     pub fn head(&self, max_utf16: usize) -> String {
         let t = self.doc.get_text(BODY);
         let len = t.len_utf16();
@@ -71,7 +68,6 @@ impl NoteDoc {
         }
     }
 
-    /// Applies an editor's changes (original coordinates, ascending).
     pub fn apply_local(&self, changes: &[TextChange]) -> Result<(), Error> {
         let t = self.doc.get_text(BODY);
         let len = t.len_utf16();
@@ -87,7 +83,6 @@ impl NoteDoc {
         Ok(())
     }
 
-    /// Replaces the whole text with `target`, as a minimal edit (used by restore).
     pub fn set_text(&self, target: &str) -> Result<Vec<TextChange>, Error> {
         let current = self.text();
         let changes = diff_changes(&current, target);
@@ -131,9 +126,8 @@ impl NoteDoc {
         }
     }
 
-    /// Imports a remote update. For a watched note, returns the text changes
-    /// to apply to the editor, one batch per event, each in the coordinates of
-    /// the text before it.
+    /// For a watched note, returns the text changes to apply to the editor, one
+    /// batch per event, each in the coordinates of the text before it.
     pub fn import(&self, update: &[u8]) -> Result<Vec<Vec<TextChange>>, Error> {
         let before = if self.watch.is_some() { Some(self.text()) } else { None };
         self.doc.import(update).map_err(loro_err)?;
@@ -211,7 +205,6 @@ fn push_change(out: &mut Vec<TextChange>, c: TextChange) {
     out.push(c);
 }
 
-/// A minimal set of changes turning `a` into `b`, in original coordinates.
 pub fn diff_changes(a: &str, b: &str) -> Vec<TextChange> {
     let mut out = Vec::new();
     let mut pos16 = 0usize;

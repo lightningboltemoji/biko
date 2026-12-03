@@ -1,7 +1,3 @@
-// What the window reads from the open note: its outline and word count (from
-// biko-core, so web and Mac agree), the section being read, and the live
-// editor view.
-
 import type { EditorView } from "@codemirror/view";
 import { atom } from "jotai";
 import type { OutlineItem } from "../core/types";
@@ -23,12 +19,10 @@ export const sectionAtom = atom(-1);
 /** A window event: the open note's lines have been laid out or measured again. */
 export const GEOMETRY = "biko-geometry";
 
-/** The open note's views, for the outline to scroll them. Not state: nothing renders from them. */
+/** Not state: nothing renders from it. */
 export const editorView: { current: EditorView | null } = { current: null };
-/** The raw pane beside it in split view. */
 export const rawView: { current: EditorView | null } = { current: null };
 
-/** A note New note made: the text it started with, and where its caret goes. */
 export interface Fresh {
   text: string;
   cursor: number;
@@ -46,7 +40,6 @@ export function isBlank(text: string): boolean {
   return /^\s*(#[ \t]*)?\s*$/.test(text);
 }
 
-/** Reads the outline and word count off a note's text. */
 export function readNote(text: string) {
   store.set(outlineAtom, coreOutline(text) as OutlineItem[]);
   store.set(wordsAtom, wordCount(text));

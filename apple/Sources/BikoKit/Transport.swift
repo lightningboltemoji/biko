@@ -1,15 +1,9 @@
-// Where the engine's requests and socket go (decisions/embedded.md): a server
-// over the network, or biko-server inside this app, reached without a socket.
-// The engine can't tell them apart: the same paths, the same postcard frames.
-
 import BikoCore
 import Foundation
 
-/// Where an account's notes live.
 public enum NotesLocation: String, Sendable {
     case server
-    /// biko-server inside the app, its data folder in Application Support.
-    /// The raw value marks the kept session and the Secret Keys too.
+    /// The raw value also files the kept session and the Secret Keys.
     case thisMac = "this-mac"
 }
 
@@ -34,7 +28,6 @@ protocol Transport: AnyObject {
 
 // ---------------------------------------------------------------- network
 
-/// A server over the network: URLSession and its WebSocket task.
 @MainActor
 final class NetworkTransport: Transport {
     private let session: URLSession
@@ -110,8 +103,6 @@ final class NetworkTransport: Transport {
 
 // ---------------------------------------------------------------- this Mac
 
-/// biko-server inside this app: requests go straight to its router, and the
-/// socket is a pair of in-memory channels into its hub.
 @MainActor
 final class EmbeddedTransport: Transport {
     let server: LocalServer

@@ -1,9 +1,3 @@
-// Tabs: this device's working set (decisions/biko.md §2.2). Each workspace has
-// its own tabs and its own active tab; each tab has its own back and forward.
-// Pinned notes act as tabs that never close, so one can be active too. The
-// URL follows the active tab, so a reload or a link lands in the same place,
-// and the browser's Back and Forward step the active tab's history.
-
 import { atom } from "jotai";
 import { store } from "./atoms";
 
@@ -66,7 +60,6 @@ function set(next: AllTabs) {
   save(next);
 }
 
-/** Loads this account's tabs from the device, after unlock. */
 export function loadTabs(accountId: string) {
   account = accountId;
   let v: AllTabs = { space: null, bySpace: {} };
@@ -124,7 +117,6 @@ export function activeTab(space: string | null, v = store.get(tabsAtom)): Tab | 
   return t.tabs.find((x) => x.id === t.active) ?? null;
 }
 
-/** Shows a workspace, with the tab it had. */
 export function showSpace(space: string) {
   const v = store.get(tabsAtom);
   if (v.space === space) return;
@@ -132,10 +124,8 @@ export function showSpace(space: string) {
 }
 
 /**
- * Goes to a place. In the active tab by default, keeping where it was for
- * Back; in a new tab with `newTab`. A place already open in another tab, or
- * a pinned note, is shown there instead of a second time; Home isn't a
- * document, so it opens wherever it's asked for, as many times as asked.
+ * A place already open in another tab, or pinned, is shown there instead of a
+ * second time. Home isn't a document, so it opens wherever it's asked for.
  */
 export function open(place: Place, opts: { newTab?: boolean; pinned?: boolean } = {}) {
   const space = place.space;
@@ -164,7 +154,7 @@ export function open(place: Place, opts: { newTab?: boolean; pinned?: boolean } 
   });
 }
 
-/** Replaces the active tab's place without a Back step (a note's history and back). */
+/** Without a Back step. */
 export function replace(place: Place) {
   update(place.space, (t) => {
     const current = t.tabs.find((x) => x.id === t.active);
@@ -177,10 +167,6 @@ export function activate(space: string, id: string) {
   update(space, (t) => ({ ...t, active: id }));
 }
 
-/**
- * Closes a tab; the one to its right takes over, else the one to its left.
- * Closing the last one leaves a fresh Home, as a browser leaves a new tab.
- */
 export function close(space: string, id: string) {
   update(space, (t) => {
     const at = t.tabs.findIndex((x) => x.id === id);
@@ -196,7 +182,6 @@ export function close(space: string, id: string) {
   });
 }
 
-/** Closes every tab showing something that's gone (trashed or deleted). */
 export function closeWhere(space: string, gone: (p: Place) => boolean) {
   const t = spaceTabs(space);
   for (const tab of t.tabs) if (gone(tab.place)) close(space, tab.id);
@@ -250,7 +235,6 @@ export function forward(space: string) {
   });
 }
 
-/** Steps to the next (or previous) tab, pinned notes included first. */
 export function cycle(space: string, pins: string[], dir: 1 | -1) {
   const t = spaceTabs(space);
   const ids = [...pins.map((n) => `pin:${n}`), ...t.tabs.map((x) => x.id)];
@@ -262,7 +246,7 @@ export function cycle(space: string, pins: string[], dir: 1 | -1) {
 
 // ---------------------------------------------------------------- URLs
 
-/** The path for a place. Node IDs (`counter@peer`) are encoded. */
+/** Node IDs (`counter@peer`) are encoded. */
 export function placePath(p: Place): string {
   switch (p.kind) {
     case "note":
@@ -278,7 +262,6 @@ export function placePath(p: Place): string {
   }
 }
 
-/** The place a path names, if it names one. */
 export function parsePath(path: string): Place | null {
   const parts = path.split("/").filter(Boolean).map(decodeURIComponent);
   const [space, a, b] = parts;
@@ -308,7 +291,10 @@ function entryOf(state: unknown): number | null {
 
 /** The number of the browser entry on screen. */
 let entry = (browser && entryOf(history.state)) || 0;
-/** Entries before the first may belong to an earlier load of the page, so Back goes there only from the browser. */
+/**
+ * Entries before the first may belong to an earlier load of the page, so Back
+ * goes there only from the browser.
+ */
 const firstEntry = entry;
 /** The highest number the browser holds: entries ahead of this one, after Back. */
 let lastEntry = entry;
@@ -319,7 +305,6 @@ export function isOwnPath(path: string): boolean {
   return path === ownPath;
 }
 
-/** Puts a place in the URL: a new browser entry for a step within a tab, else the current one. */
 export function writeUrl(
   place: Place,
   current: string,

@@ -1,7 +1,3 @@
-// A past version of a note, rendered and read-only, with what changed marked:
-// insertions tinted, deletions struck through where they were (history,
-// decisions/biko.md §2.5).
-
 import { type Extension, RangeSetBuilder } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType } from "@codemirror/view";
 import type { Preview } from "../core/types";
@@ -43,7 +39,7 @@ function marks(p: Preview, color: string | null): Extension {
   return EditorView.decorations.of(b.finish());
 }
 
-/** Mounts the version in `parent`. `color` tints insertions (an author's), else the accent. */
+/** `color` tints insertions; the accent when absent. */
 export function mountVersion(
   parent: HTMLElement,
   p: Preview,

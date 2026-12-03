@@ -1,5 +1,3 @@
-//! Spaces, members, roles and key epochs (PLAN §11.1).
-
 use crate::state::{ApiError, ApiResult, Auth, State, now_ms, parse_id};
 use axum::Json;
 use axum::extract::{Path, State as S};
@@ -131,7 +129,6 @@ pub async fn create(
     Ok(StatusCode::CREATED)
 }
 
-/// Deletes a space with every log and blob in it.
 pub async fn delete(
     S(st): S<State>,
     auth: Auth,
@@ -149,7 +146,7 @@ pub async fn delete(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Removes a space's rows, files and charged bytes. Caller holds the write lock.
+/// The caller holds the write lock.
 pub async fn delete_space_locked(st: &State, space: &SpaceId) -> ApiResult<()> {
     let mut tx = st.db.begin().await?;
     let owner: Option<Vec<u8>> = sqlx::query("select owner_id from spaces where id = ?")
@@ -185,7 +182,6 @@ pub async fn delete_space_locked(st: &State, space: &SpaceId) -> ApiResult<()> {
     Ok(())
 }
 
-/// The account's Ed25519 key, which signs the keyrings of spaces it owns.
 async fn owner_key(st: &State, account: &AccountId) -> ApiResult<[u8; 32]> {
     let kb: Vec<u8> = sqlx::query("select key_bundle from accounts where id = ?")
         .bind(account.0.to_vec())
@@ -333,7 +329,6 @@ pub async fn add_member(
     Ok(StatusCode::CREATED)
 }
 
-/// The owner removes a member, or a member leaves. The owner can't leave.
 pub async fn remove_member(
     S(st): S<State>,
     auth: Auth,
@@ -396,7 +391,6 @@ pub async fn set_role(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// A new key epoch, sealed to exactly the current members (§6.4).
 pub async fn rotate_keys(
     S(st): S<State>,
     auth: Auth,

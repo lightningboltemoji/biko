@@ -7,8 +7,7 @@ description = "bikō's server: sealed logs and blobs, a WebSocket relay, and the
 
 [features]
 default = ["web"]
-# Embed web/dist into the binary. The Mac app hosts the server without it
-# (decisions/embedded.md).
+# Embed web/dist into the binary. The Mac app hosts the server without it.
 web = []
 
 [dependencies]

@@ -1,9 +1,5 @@
-//! Export a space as markdown files plus `attachments/`, zipped; import a
-//! folder of markdown (Obsidian vaults, Bear exports) (PLAN stage 2).
-
 use std::collections::{HashMap, HashSet};
 
-/// A file name safe on every common filesystem.
 pub fn sanitize(name: &str) -> String {
     let mut s: String = name
         .chars()
@@ -32,7 +28,6 @@ pub fn dedupe(used: &mut HashSet<String>, base: &str, ext: &str) -> String {
     }
 }
 
-/// Percent-encodes a path for a markdown link target.
 pub fn link_path(p: &str) -> String {
     let mut out = String::new();
     for b in p.bytes() {
@@ -90,7 +85,6 @@ pub fn mime_for(name: &str) -> &'static str {
     }
 }
 
-/// Width and height of a PNG, JPEG, GIF or WebP image, read from its header.
 pub fn image_size(b: &[u8]) -> Option<(u32, u32)> {
     let be32 =
         |i: usize| -> Option<u32> { Some(u32::from_be_bytes(b.get(i..i + 4)?.try_into().ok()?)) };
@@ -236,20 +230,15 @@ fn dos_datetime(ms: i64) -> (u16, u16) {
 
 // ------------------------------------------------------------ import parsing
 
-/// A note found in an import, before anything is created.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImportNote {
-    /// Folder path components, from the import root.
     pub folders: Vec<String>,
-    /// File name without extension.
     pub name: String,
     pub text: String,
     /// The directory links resolve against, as a path into the import.
     pub base_dir: String,
 }
 
-/// Splits an import into notes and other files. Drops hidden files, strips a
-/// single common root folder, and opens Bear `.textbundle`s.
 pub fn plan_import(files: &[(String, Vec<u8>)]) -> (Vec<ImportNote>, HashMap<String, usize>) {
     let norm = |p: &str| -> String { p.trim_start_matches('/').replace('\\', "/") };
     let mut paths: Vec<(String, usize)> = files
@@ -301,7 +290,6 @@ fn is_markdown(p: &str) -> bool {
     l.ends_with(".md") || l.ends_with(".markdown")
 }
 
-/// Resolves `rel` against `dir` (both import paths), handling `.` and `..`.
 pub fn resolve_path(dir: &str, rel: &str) -> String {
     let mut parts: Vec<&str> = if rel.starts_with('/') {
         Vec::new()
@@ -340,7 +328,6 @@ pub fn rewrite_links(text: &str, mut find: impl FnMut(&str, bool) -> Option<Stri
                 continue;
             }
         }
-        // Standard links and images: [text](target) or ![alt](target)
         if rest.starts_with("](") {
             let r = &rest[2..];
             if let Some(end) = r.find(')') {

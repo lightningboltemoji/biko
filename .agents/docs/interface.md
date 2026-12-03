@@ -12,7 +12,7 @@ A tab strip on top, the note in the middle with its outline beside it, a status 
 
 - **Tab strip:** the workspace switcher, pins, this device's tabs, the people in the note, Share, Go to and the account.
 - **Pins** sync per workspace and never close. A pinned note opens like a tab, with a dot when someone else changed it since you looked; a pinned folder opens a launcher.
-- **Tabs** are this device's working set, per workspace. Each has its own back and forward (on the web, the browser's). A tab holds a note, a folder, a note's history, Trash, Settings or Home. A place already open is shown in its tab rather than twice, and closing the last tab leaves Home.
+- **Tabs** are this device's working set, per workspace. Each has its own back and forward (on the web, the browser's). A tab holds a note, a folder, a note's history, Trash, Settings or Home. A place already open is shown in its tab rather than twice, except Home, which opens wherever it's asked for. Closing the last tab leaves Home.
 - **Status bar:** the outline toggle, the path (a folder in it opens Browse), the last change (opens history), words, sync, the view switch and Focus.
 - **Outline:** the note's headings, numbered by biko-core, the section being read in the accent, a dot for each collaborator's cursor.
 - **Narrow windows:** under 1000 px the outline lays itself over the page on demand; under 720 px the tab strip and status bar keep only the essentials.
@@ -20,10 +20,12 @@ A tab strip on top, the note in the middle with its outline beside it, a status 
 ## Finding and organising
 
 - **Go to** finds notes, folders, headings, text, commands and workspaces, and always ends with creating a note. **Home** is Go to as a page, with recent notes and the workspace below it.
-- **Browse** and Home show the workspace two columns at a time, never more.
-- **Folder settings** hold the sort order and new notes' template, inherited down the tree.
+- **Browse** and Home show the workspace two columns at a time, never more. Dropping onto a folder moves into it; dropping between rows arranges a folder sorted by hand.
+- **Folder tabs** list subfolders, then notes, with previews, last changes and word counts; they filter, sort and select several at once.
+- **Sort** (beside the columns and on a folder's tab) sets a folder's order, and **folder settings** its new notes' template. Both are inherited down the tree.
 - **New note** goes in the folder you're in, from its template if it has one. A new note closed as it was made is discarded, not trashed.
 - **Move** is a palette of recent destinations and every folder; dropping onto a pin or a path segment moves too.
+- **Trash** is a tab. Below it, the workspace's own history brings back what was deleted for good.
 
 ## Other places
 
@@ -36,6 +38,7 @@ A tab strip on top, the note in the middle with its outline beside it, a status 
 ## Look and motion
 
 - Inter for the interface and the note; IBM Plex Mono for labels, metadata, the status bar, the raw view and code. Both are vendored with their licences.
+- The accent marks the caret, focus, the active view, checked tasks, heading markers in the raw view, pins and primary buttons.
 - People take one of seven colours by account ID (`person_color` in biko-core), so everyone sees the same one; you are always the accent.
 - Only a note's opening and moving carets animate, and nothing does under Reduce Motion.
 - The mark is ※ (kome-jirushi, the mark Japanese text puts before a note; 備考 means remarks), drawn by `apple/scripts/make-icon.py`.

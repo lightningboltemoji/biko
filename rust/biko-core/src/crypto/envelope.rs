@@ -1,5 +1,3 @@
-//! The v1 envelope (spec/envelope.md §3).
-
 use super::Key32;
 use super::pad;
 use crate::Error;
@@ -12,14 +10,10 @@ pub const HEADER: usize = 1 + 4 + 24;
 pub const TAG: usize = 16;
 pub const OVERHEAD: usize = HEADER + TAG;
 
-/// How a payload is padded before sealing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Padding {
-    /// Log entries and device labels: fixed buckets up to 64 KiB.
     Entry,
-    /// Snapshots and chunks: Padmé with a 1 KiB floor.
     Blob,
-    /// Only the length prefix (fixed-size secrets, the local cache).
     None,
 }
 
@@ -57,8 +51,7 @@ pub fn seal(
     Ok(out)
 }
 
-/// The AEAD's associated data: the version and epoch bytes, then the kind's.
-/// So the whole header is authenticated whatever the kind.
+/// Authenticates the whole header, whatever the kind.
 fn header_ad(header: &[u8], ad: &[u8]) -> Vec<u8> {
     let mut v = Vec::with_capacity(5 + ad.len());
     v.extend_from_slice(header);
@@ -66,7 +59,6 @@ fn header_ad(header: &[u8], ad: &[u8]) -> Vec<u8> {
     v
 }
 
-/// The epoch in a sealed object's header, read before choosing a key.
 pub fn sealed_epoch(sealed: &[u8]) -> Result<u32, Error> {
     if sealed.len() < OVERHEAD + 4 || sealed[0] != VERSION {
         return Err(Error::Malformed);
@@ -74,8 +66,7 @@ pub fn sealed_epoch(sealed: &[u8]) -> Result<u32, Error> {
     Ok(u32::from_be_bytes(sealed[1..5].try_into().unwrap()))
 }
 
-/// Opens a sealed object and returns its payload. Fails on a wrong key, wrong
-/// associated data, a tampered byte, or non-zero padding.
+/// Also fails on non-zero padding.
 pub fn open(key: &Key32, ad: &[u8], sealed: &[u8]) -> Result<Vec<u8>, Error> {
     sealed_epoch(sealed)?;
     let nonce = XNonce::from_slice(&sealed[5..HEADER]);

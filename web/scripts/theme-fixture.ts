@@ -1,6 +1,6 @@
-// Writes spec/fixtures/themes.json (spec/themes.md §6) from the presets, the
-// theme code and the colour mixes in styles.css, for both apps' tests to check
-// against. Run after changing any of them: `bun run themes`.
+// Writes spec/fixtures/themes.json from the presets, the theme code and the
+// colour mixes in styles.css, for both apps' tests to check against. Run after
+// changing any of them: `bun run themes`.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -31,7 +31,6 @@ function hex(c: number[]): string {
     .toUpperCase()}`;
 }
 
-/** Every mix in styles.css for these colours, as the browser works it out. */
 function tokens(s: Seeds): Record<string, string> {
   const vars: Record<string, number[]> = {};
   for (const [k, v] of Object.entries(themeVars(s))) {
@@ -52,7 +51,6 @@ function tokens(s: Seeds): Record<string, string> {
   return out;
 }
 
-/** Codes for colours other than the presets', the extremes among them. */
 const vectors = [
   "#000000,#000000,#000000,#000000,#000000,#000000",
   "#FFFFFF,#FFFFFF,#FFFFFF,#FFFFFF,#FFFFFF,#FFFFFF",

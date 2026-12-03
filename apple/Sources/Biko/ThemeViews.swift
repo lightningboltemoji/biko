@@ -1,15 +1,10 @@
-// The account's theme (spec/themes.md), as on the web: picked from the account
-// menu, where pointing at one shows it, or made in the custom theme dialog.
-// The choice syncs in the settings document under the web's keys ("theme",
-// "theme.custom"), so both apps wear the same one; this Mac also keeps the
-// last colours it showed, for the sign-in screen.
+// The account's theme, chosen and synced as spec/themes.md says.
 
 import AppKit
 import BikoKit
 import SwiftUI
 
-/// A preset's ID, or "custom" with its colours. The custom colours are kept
-/// while a preset is chosen, so switching back finds them.
+/// `custom` is kept while a preset is chosen, so switching back finds it.
 struct ThemeChoice: Equatable {
     var id: String
     var custom: ThemeSeeds?
@@ -25,12 +20,10 @@ struct ThemeChoice: Equatable {
 private enum ThemeKeys {
     static let pref = "theme"
     static let custom = "theme.custom"
-    /// UserDefaults: the code of the colours this Mac last showed.
     static let cache = "theme"
 }
 
 extension AppModel {
-    /// At launch, before the engine: the colours this Mac last showed.
     static func showCachedTheme() {
         if let code = UserDefaults.standard.string(forKey: ThemeKeys.cache), let s = Themes.parse(code) {
             Appearance.shared.show(s)
@@ -38,8 +31,7 @@ extension AppModel {
         NSApp.appearance = NSAppearance(named: Console.dark ? .darkAqua : .aqua)
     }
 
-    /// Paints the window in these colours without choosing them, easing into
-    /// them when `animated` (SwiftUI by animation, the editor by a crossfade).
+    /// Paints the window in these colours without choosing them.
     func showTheme(_ s: ThemeSeeds, animated: Bool) {
         if animated, !Console.reduceMotion {
             withAnimation(.easeInOut(duration: 0.3)) { Appearance.shared.show(s, animated: true) }
@@ -49,7 +41,7 @@ extension AppModel {
         NSApp.appearance = NSAppearance(named: Console.dark ? .darkAqua : .aqua)
     }
 
-    /// Shows a theme as a preview; nil goes back to the chosen one.
+    /// nil goes back to the chosen theme.
     func previewTheme(_ s: ThemeSeeds?) {
         showTheme(s ?? theme.seeds, animated: true)
     }
@@ -60,15 +52,12 @@ extension AppModel {
     func loadTheme(force: Bool) {
         let id = host.engine.pref(key: ThemeKeys.pref)
         let custom = host.engine.pref(key: ThemeKeys.custom).flatMap(Themes.parse)
-        // A preset this version doesn't know (from a newer one) shows the
-        // default, and the setting stays as it is.
         let known = id == "custom" || Themes.preset(id) != nil
         let next = ThemeChoice(id: known ? id ?? Themes.defaultPreset.id : Themes.defaultPreset.id, custom: custom)
         guard force || next != theme else { return }
         show(next, animated: !force)
     }
 
-    /// Chooses a theme for this account, on every device.
     func chooseTheme(_ c: ThemeChoice) {
         show(c, animated: true)
         host.call { e in
@@ -91,7 +80,6 @@ extension Color {
     }
 }
 
-/// A theme in small: its ground with a dot of its accent.
 struct Bubble: View {
     let seeds: ThemeSeeds
     var size: CGFloat = 20
@@ -104,8 +92,6 @@ struct Bubble: View {
     }
 }
 
-/// A bubble as a button, ringed in the accent when chosen and in a line's
-/// colour when pointed at.
 struct BubbleButton: View {
     let seeds: ThemeSeeds
     var on = false
@@ -127,7 +113,6 @@ struct BubbleButton: View {
 
 // ---------------------------------------------------------------- account menu
 
-/// You, at the end of the tab strip: opens the account menu.
 struct AccountButton: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var host: BikoHost
@@ -151,8 +136,6 @@ struct AccountButton: View {
     }
 }
 
-/// Your account, from the avatar at the end of the tab strip: Settings, the
-/// theme, Lock and Sign out, as on the web.
 struct AccountMenu: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var host: BikoHost
@@ -218,8 +201,6 @@ struct AccountMenu: View {
         .accessibilityLabel("Your account")
     }
 
-    /// The name at the Theme row's right: the one pointed at, what the row
-    /// does while it's pointed at, or the one chosen.
     private var themeLabel: String {
         switch active {
         case .choice(let i): return Themes.presets[i].name
@@ -282,8 +263,6 @@ struct AccountMenu: View {
         }
     }
 
-    /// Points at a stop; pointing at a theme shows it, and pointing away from
-    /// the grid goes back.
     private func point(_ s: Stop?) {
         let was = active
         active = s
@@ -294,7 +273,6 @@ struct AccountMenu: View {
         }
     }
 
-    /// The stop an arrow key goes to: down the list, or around the grid.
     private func step(_ key: KeyEquivalent) -> Stop? {
         let list = stops
         guard let current = active, let at = list.firstIndex(of: current) else {
@@ -393,8 +371,6 @@ struct PointerTracker: NSViewRepresentable {
 
 // ---------------------------------------------------------------- custom theme
 
-/// A custom theme: six colours, each picked or typed, or all six pasted as a
-/// code. The window wears them while the dialog is open.
 struct ThemeDialog: View {
     @EnvironmentObject var model: AppModel
     @State private var seeds: ThemeSeeds
@@ -524,7 +500,6 @@ struct ThemeDialog: View {
     }
 }
 
-/// One colour: the system picker, and the hex to type or paste into.
 private struct ColorField: View {
     let label: String
     let value: UInt32

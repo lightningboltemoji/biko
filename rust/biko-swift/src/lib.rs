@@ -1,10 +1,6 @@
-//! biko-core for Swift (PLAN stage 3), through UniFFI.
-//!
-//! The Mac app hosts the same sans-IO engine the web app does: it performs the
-//! effects (URLSession, a WebSocket task, SQLite via GRDB, a background task for
-//! Argon2) and feeds results back. Effects cross as a typed enum so bytes stay
-//! bytes; events and query results cross as JSON, decoded with `Codable`.
-//! Positions are UTF-16 code units, the unit NSString uses.
+//! Effects cross as a typed enum so bytes stay bytes; events and query results
+//! cross as JSON, decoded with `Codable`. Positions are UTF-16 code units, the
+//! unit NSString uses.
 
 use biko_core::doc::index::SortOrder;
 use biko_core::doc::md;
@@ -64,7 +60,6 @@ fn role(s: &str) -> R<Role> {
     Role::parse(s).ok_or_else(|| fail("invalid role"))
 }
 
-/// Something the host must do.
 #[derive(Debug, uniffi::Enum)]
 pub enum FfiEffect {
     Http {
@@ -102,11 +97,9 @@ pub enum FfiEffect {
         id: u32,
         key: String,
     },
-    /// An `Event`, as JSON.
     Event {
         json: String,
     },
-    /// An `OpDone` whose result is bytes (an attachment, an export).
     OpBytes {
         op: u32,
         bytes: Vec<u8>,
@@ -160,7 +153,7 @@ pub struct FfiRecord {
     pub value: Vec<u8>,
 }
 
-/// Runs a CPU-heavy job (Argon2 during login). Thread-safe; call it off the main thread.
+/// Blocks for as long as Argon2 takes: call it off the main thread.
 #[uniffi::export]
 pub fn run_compute(job: String) -> String {
     match serde_json::from_str::<ComputeJob>(&job) {
@@ -169,13 +162,11 @@ pub fn run_compute(job: String) -> String {
     }
 }
 
-/// A new Secret Key, formatted to show and save (spec/envelope.md §3.1).
 #[uniffi::export]
 pub fn generate_secret_key() -> String {
     biko_core::crypto::secret_key::SecretKey::new_random().display().to_string()
 }
 
-/// A typed Secret Key in its canonical form, or nil if it isn't valid.
 #[uniffi::export]
 pub fn check_secret_key(key: String) -> Option<String> {
     biko_core::crypto::secret_key::SecretKey::parse(&key).ok().map(|k| k.display().to_string())
@@ -208,20 +199,16 @@ pub fn md_wrap_link(text: String, from: u32, to: u32) -> String {
     json(&md::wrap_link(&text, from as usize, to as usize))
 }
 
-/// The constructs in a note with their ranges (spec/markdown.md §5), as JSON.
 #[uniffi::export]
 pub fn markdown_spans(text: String) -> String {
     json(&biko_core::markdown::spans(&text))
 }
 
-/// The note's outline as JSON: `[{level, number, title, slug, from, line}]`,
-/// without its title heading.
 #[uniffi::export]
 pub fn note_outline(text: String) -> String {
     json(&biko_core::outline::outline(&text))
 }
 
-/// A heading's link anchor ("Day 2 · Strategy" → `day-2-strategy`).
 #[uniffi::export]
 pub fn heading_slug(title: String) -> String {
     biko_core::outline::slug(&title)
@@ -232,20 +219,17 @@ pub fn word_count(text: String) -> u32 {
     biko_core::outline::word_count(&text)
 }
 
-/// Which of the seven person colours an account wears (0–6).
 #[uniffi::export]
 pub fn person_color(account_id: String) -> u8 {
     AccountId::from_b64(&account_id).map_or(0, |a| biko_core::engine::person_color(&a))
 }
 
-/// The notes a new note can start from, as JSON: `[{id, name, body}]`.
 #[uniffi::export]
 pub fn note_templates() -> String {
     json(&biko_core::engine::templates())
 }
 
-/// What a new-note template makes, for its editor's preview, as JSON:
-/// `{text, cursor}`. `offset_minutes` is the offset from UTC, east.
+/// `offset_minutes` is minutes east of UTC.
 #[uniffi::export]
 pub fn preview_template(
     title: String,
@@ -260,9 +244,6 @@ pub fn preview_template(
     json(&biko_core::engine::preview_template(&t, &folder, &workspace, clock))
 }
 
-/// What a template editor explains, each with what it makes now, as JSON:
-/// `{placeholders: [{text, meaning, example}], formats: [{text, example}],
-/// tokens: [{meaning, tokens: [{text, example}]}]}`.
 #[uniffi::export]
 pub fn template_guide(
     folder: String,
@@ -410,7 +391,6 @@ impl BikoEngine {
         self.with(|e| e.lock());
     }
 
-    /// Lock, keeping the session for a Touch ID unlock.
     pub fn lock_keeping_session(&self) {
         self.with(|e| e.lock_keeping_session());
     }
@@ -419,7 +399,7 @@ impl BikoEngine {
         self.with(|e| e.sign_out(op));
     }
 
-    /// Changes the password and/or the Secret Key.
+    /// Pass the same password to add or remove only the Secret Key.
     pub fn change_password(
         &self,
         op: u32,
@@ -529,13 +509,12 @@ impl BikoEngine {
         self.with(|e| e.history_preview(&s, &n, seq, base_seq)).map(|p| json(&p)).map_err(fail)
     }
 
-    /// Names the version after entry `seq` (an empty name removes it).
+    /// An empty name removes the version's name.
     pub fn name_version(&self, space_id: String, note: String, seq: u64, name: String) -> R<()> {
         let (s, n) = (space(&space_id)?, log(&note)?);
         self.with(|e| e.name_version(&s, &n, seq, &name)).map_err(fail)
     }
 
-    /// The pinned node IDs of a space as JSON, in order.
     pub fn pins(&self, space_id: String) -> R<String> {
         let s = space(&space_id)?;
         Ok(self.with(|e| json(&e.pins(&s))))
@@ -562,14 +541,12 @@ impl BikoEngine {
         Ok(())
     }
 
-    /// `[{note, words, preview}]` as JSON for the given note IDs.
     pub fn note_stats(&self, space_id: String, notes: Vec<String>) -> R<String> {
         let s = space(&space_id)?;
         let notes: Vec<LogId> = notes.iter().map(|n| log(n)).collect::<R<_>>()?;
         Ok(self.with(|e| json(&e.note_stats(&s, &notes))))
     }
 
-    /// Who last wrote each line, as JSON: `[{account, name, me, at}]`.
     pub fn blame(&self, space_id: String, note: String) -> R<String> {
         let (s, n) = (space(&space_id)?, log(&note)?);
         self.with(|e| e.blame(&s, &n)).map(|b| json(&b)).map_err(fail)
@@ -611,7 +588,6 @@ impl BikoEngine {
         self.with(|e| e.refresh_usage(op));
     }
 
-    /// Returns `{"node": …, "note": …}`.
     pub fn create_note(
         &self,
         space_id: String,
@@ -624,7 +600,6 @@ impl BikoEngine {
         Ok(json(&serde_json::json!({ "node": node, "note": note.to_b64() })))
     }
 
-    /// Returns `{"node": …, "note": …}`.
     pub fn create_note_with_text(
         &self,
         space_id: String,
@@ -639,16 +614,11 @@ impl BikoEngine {
         Ok(json(&serde_json::json!({ "node": node, "note": note.to_b64() })))
     }
 
-    /// A folder's sort order and new-note template (the workspace's top level
-    /// for no folder), as JSON: what it sets, and what applies from where.
     pub fn folder_settings(&self, space_id: String, folder: Option<String>) -> R<String> {
         let s = space(&space_id)?;
         self.with(|e| e.folder_settings(&s, folder.as_deref())).map(|v| json(&v)).map_err(fail)
     }
 
-    /// Sets a folder's own sort order (`manual`, `name_asc`, `name_desc`,
-    /// `created_desc`, `created_asc`, `changed_desc`); none goes back to the
-    /// one above.
     pub fn set_folder_sort(
         &self,
         space_id: String,
@@ -663,8 +633,6 @@ impl BikoEngine {
         self.with(|e| e.set_folder_sort(&s, folder.as_deref(), sort)).map_err(fail)
     }
 
-    /// Sets a folder's own new-note template; no title and no body (both
-    /// `None`) go back to the one above.
     pub fn set_folder_template(
         &self,
         space_id: String,
@@ -680,9 +648,6 @@ impl BikoEngine {
         self.with(|e| e.set_folder_template(&s, folder.as_deref(), t.as_ref())).map_err(fail)
     }
 
-    /// The text a new note in `parent` starts with, as JSON `{text, cursor}`,
-    /// or `None` when no template applies there. `title` replaces the
-    /// template's.
     pub fn new_note_text(
         &self,
         space_id: String,
@@ -698,7 +663,6 @@ impl BikoEngine {
             .map_err(fail)
     }
 
-    /// Returns the copy's `{"node": …, "note": …}`.
     pub fn duplicate_note(&self, space_id: String, node: String) -> R<String> {
         let s = space(&space_id)?;
         let (node, note) = self.with(|e| e.duplicate_note(&s, &node)).map_err(fail)?;
@@ -761,7 +725,7 @@ impl BikoEngine {
         Ok(())
     }
 
-    /// `changes`: JSON `[{from, to, insert}]`, UTF-16, original coordinates.
+    /// `changes` are in UTF-16, in the original document's coordinates.
     pub fn apply_local(&self, space_id: String, note: String, changes: String) -> R<()> {
         let (s, n) = (space(&space_id)?, log(&note)?);
         let changes: Vec<TextChange> = serde_json::from_str(&changes).map_err(fail)?;
@@ -883,7 +847,8 @@ impl BikoEngine {
         Ok(())
     }
 
-    /// Pins the member's keys as verified if they still give `safety_code`.
+    /// Pins the member's keys as verified only if they still give
+    /// `safety_code`, the code the person compared.
     pub fn verify_member(
         &self,
         space_id: String,

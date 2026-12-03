@@ -35,7 +35,6 @@ async function boot(steal = false) {
     return;
   }
   bind(m, { unlocked: loadTabs, signedOut: forgetTabs, settings: loadTheme });
-  // With "Stay unlocked" material, stay on the splash until the engine answers.
   if (!(await m.resume()))
     store.set(authAtom, { phase: "signedOut", username: null, accountId: null });
 }

@@ -1,5 +1,5 @@
-// Swift mirrors of the values biko-core's engine exchanges as JSON. They
-// match the serde types in biko-core (externally tagged enums).
+// Mirrors of biko-core's serde types (externally tagged enums), decoded from
+// the engine's JSON.
 
 import Foundation
 
@@ -50,7 +50,6 @@ public struct TreeItem: Codable, Identifiable, Equatable, Sendable {
     public var changed_by: String?
     public var changed_by_name: String?
     public var changed_by_me: Bool = false
-    /// Someone else changed it since this account last looked.
     public var unread: Bool = false
     public var isFolder: Bool { kind == "folder" }
 }
@@ -91,12 +90,11 @@ public struct HistorySession: Codable, Identifiable, Equatable, Sendable {
     public var author: String
     public var author_name: String
     public var entries: Int
-    /// A named version; the name always marks the session's last entry.
     public var name: String?
-    /// Lines added and removed, blank lines aside.
+    /// Blank lines aside.
     public var added: Int = 0
     public var removed: Int = 0
-    /// Every entry carries the author's signature (spec/envelope.md §8.6).
+    /// Every entry in the session carries a valid signature by its author.
     public var verified: Bool
     public var id: UInt64 { seq }
 }
@@ -121,13 +119,12 @@ public struct VersionPreview: Codable, Equatable, Sendable {
     public var sections: [SectionChange] = []
 }
 
-/// A heading in a note's outline, numbered by biko-core (1, 2, 2.1…).
 public struct OutlineItem: Codable, Equatable, Identifiable, Sendable {
     public var level: Int
     public var number: String
     public var title: String
     public var slug: String
-    /// UTF-16 offset of the heading line.
+    /// UTF-16.
     public var from: Int
     public var line: Int
     public var id: Int { from }
@@ -152,12 +149,10 @@ public struct Template: Codable, Equatable, Identifiable, Sendable {
     public var body: String
 }
 
-/// How a folder lists what's in it; folders always come first.
 public enum FolderSort: String, Codable, CaseIterable, Identifiable, Sendable {
     case manual, name_asc, name_desc, created_desc, created_asc, changed_desc
     public var id: String { rawValue }
 
-    /// As a menu names it.
     public var label: String {
         switch self {
         case .manual: "Manual"
@@ -169,7 +164,6 @@ public enum FolderSort: String, Codable, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// As a column's header shows it.
     public var short: String {
         switch self {
         case .manual: "Manual"
@@ -182,7 +176,7 @@ public enum FolderSort: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// A folder's (or workspace's) new-note template, placeholders unexpanded.
+/// Placeholders unexpanded.
 public struct NoteTemplate: Codable, Equatable, Sendable {
     public var title: String
     public var body: String
@@ -215,7 +209,6 @@ public struct FolderSettings: Codable, Equatable, Sendable {
     public var template_from: String?
 }
 
-/// Something to type in a template, and what it makes right now.
 public struct TemplateSample: Codable, Equatable, Identifiable, Sendable {
     public var text: String
     public var example: String
@@ -230,23 +223,20 @@ public struct TemplatePlaceholder: Codable, Equatable, Identifiable, Sendable {
     public var id: String { text }
 }
 
-/// The date tokens for one thing: the month's, say.
 public struct TokenGroup: Codable, Equatable, Identifiable, Sendable {
     public var meaning: String
     public var tokens: [TemplateSample]
     public var id: String { meaning }
 }
 
-/// What a template editor explains, from biko-core so both apps say the same:
-/// the placeholders offered as buttons, tokens together as examples, and every
-/// date token by what it stands for.
+/// From biko-core, so both apps explain templates the same way.
 public struct TemplateGuide: Codable, Equatable, Sendable {
     public var placeholders: [TemplatePlaceholder]
     public var formats: [TemplateSample]
     public var tokens: [TokenGroup]
 }
 
-/// A new note's text from a template, and where its caret starts (UTF-16).
+/// The caret offset is UTF-16.
 public struct NewNoteText: Codable, Equatable, Sendable {
     public var text: String
     public var cursor: Int
@@ -305,7 +295,8 @@ public struct PresenceInfo: Codable, Equatable, Sendable {
     public var selection: [Int]?
 }
 
-/// A construct in a note (spec/markdown.md §5). Offsets are UTF-16.
+/// A construct in a note, as spec/markdown.md's fixtures describe it. Offsets
+/// are UTF-16.
 public struct Span: Codable, Equatable, Sendable {
     public var kind: String
     public var from: Int
@@ -323,7 +314,6 @@ private func reencode(_ v: Any) -> Data {
     (try? JSONSerialization.data(withJSONObject: v, options: [.fragmentsAllowed])) ?? Data()
 }
 
-/// The result of an operation: OK, an error, or a tagged JSON value.
 public enum OpResult: Sendable {
     case ok
     case error(code: String, message: String)
@@ -344,7 +334,6 @@ public enum OpResult: Sendable {
         }
     }
 
-    /// The payload, decoded; throws the operation's error if it failed.
     public func get<T: Decodable>(_ type: T.Type = T.self) throws -> T {
         switch self {
         case .value(_, let json): return try JSONDecoder().decode(T.self, from: json)

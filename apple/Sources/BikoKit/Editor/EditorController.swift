@@ -1,12 +1,7 @@
-// Binds one MarkdownTextView to one note in the engine: local edits go to
-// `applyLocal`, remote changes come back as NoteChanged batches, and undo only
-// undoes this device's own edits (PLAN §12.6).
-
 import AppKit
 import BikoCore
 import UniformTypeIdentifiers
 
-/// A heading in the open note, for the outline beside it (PLAN §13.2).
 public struct Heading: Equatable, Identifiable, Sendable {
     public var title: String
     public var level: Int
@@ -41,16 +36,12 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
     private var peers: [String: PresenceInfo] = [:]
     private let overlay = PeersOverlay()
 
-    /// The note's headings, whenever they change.
     public var onOutline: (([Heading]) -> Void)?
-    /// The heading whose section is at the top of the view.
     public var onCurrentHeading: ((Int?) -> Void)?
-    /// The note's text after every change, local or remote (for the outline
-    /// and word count, which come from biko-core).
+    /// The note's text after every change, local or remote.
     public var onText: ((String) -> Void)?
-    /// Where the top of the view is in the text, as it scrolls.
     public var onTop: ((Int) -> Void)?
-    /// Every edit typed here (not remote ones): the margins go quiet.
+    /// Every edit typed here, not remote ones.
     public var onLocalEdit: (() -> Void)?
     /// The other pane of split view: what's typed in either is applied to the
     /// other as well, so the two never differ.
@@ -102,14 +93,11 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         open()
     }
 
-    /// The caret and the selection, in the theme's accent.
     private func paintChrome() {
         textView.insertionPointColor = Console.accent
         textView.selectedTextAttributes = [.backgroundColor: Console.accent.withAlphaComponent(0.24)]
     }
 
-    /// A new theme: the text is styled again in its colours, crossfading
-    /// from the old ones as the rest of the window eases.
     private func themeChanged(animated: Bool) {
         if animated, !Console.reduceMotion, let scroll = textView.enclosingScrollView {
             scroll.wantsLayer = true
@@ -150,7 +138,6 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         }
     }
 
-    /// Call when the note goes away.
     public func close() {
         if let listener { host.unlisten(listener) }
         listener = nil
@@ -166,14 +153,11 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         restyle()
     }
 
-    /// Authors in the raw view: per line, the colour of whoever last wrote it,
-    /// or nil to take them away.
     public func showAuthors(_ lines: [LineAuthor]?) {
         lastAuthors = lines
         overlay.authors = (lines ?? []).map { $0.account.map { Console.color(for: $0, me: overlay.me) } }
     }
 
-    /// The signed-in account, so your presence elsewhere wears your colour.
     public func setMe(_ account: String?) {
         overlay.me = account
     }
@@ -190,12 +174,8 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         }
     }
 
-    /// The editor took or left the keyboard: markers show only while it has
-    /// it (PLAN §12.3).
     public func focusChanged() { scheduleRestyle() }
 
-    /// The text view's frame or insets changed: a table's grid follows the
-    /// column's width.
     func widthMayHaveChanged() {
         if tables.any, textView.tableWidth != tables.width { scheduleRestyle() }
     }
@@ -203,8 +183,8 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
     public func restyle() {
         guard let storage = textView.textStorage else { return }
         let text = storage.string as NSString
-        // Markers reveal only while the note is being edited: an unfocused page
-        // (read from the margins, or under Browse) stays clean.
+        // Markers reveal only while the note has the keyboard, so an unfocused
+        // page stays clean.
         let live = textView.window?.firstResponder === textView
         let selection = live ? textView.selectedRanges.map(\.rangeValue) : []
         let spans = Styler.spans(storage.string)
@@ -245,7 +225,6 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         }
     }
 
-    /// The top of a heading's line, in the text view.
     private func top(of location: Int) -> CGFloat? {
         guard let tlm = textView.textLayoutManager, let tcm = tlm.textContentManager,
               let loc = tcm.location(tcm.documentRange.location, offsetBy: min(location, (textView.string as NSString).length)) else { return nil }
@@ -254,7 +233,6 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         return frag.layoutFragmentFrame.minY + textView.textContainerOrigin.y
     }
 
-    /// Scrolls so the heading sits near the top, and puts the caret after it.
     public func scroll(toHeadingAt location: Int) {
         guard let y = top(of: location), let clip = textView.enclosingScrollView?.contentView else { return }
         let target = NSPoint(x: clip.bounds.minX, y: max(0, y - 72))
@@ -273,7 +251,6 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         textView.window?.makeFirstResponder(textView)
     }
 
-    /// The text position at the top of the visible text (UTF-16).
     public func topLocation() -> Int {
         guard let clip = textView.enclosingScrollView?.contentView, let tlm = textView.textLayoutManager,
               let tcm = tlm.textContentManager else { return 0 }
@@ -282,8 +259,8 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         return tcm.offset(from: tcm.documentRange.location, to: frag.rangeInElement.location)
     }
 
-    /// Scrolls so `location` is in view (following someone), without moving
-    /// the caret or taking the keyboard.
+    /// Scrolls `location` into view without moving the caret or taking the
+    /// keyboard.
     public func reveal(location: Int) {
         guard let y = top(of: location), let clip = textView.enclosingScrollView?.contentView else { return }
         let visible = clip.bounds
@@ -301,8 +278,6 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         textView.enclosingScrollView?.reflectScrolledClipView(clip)
     }
 
-    /// Scrolls so the line holding `location` is at the top of the view, as
-    /// in the other pane of split view.
     public func alignTop(to location: Int) {
         guard let y = top(of: location), let clip = textView.enclosingScrollView?.contentView else { return }
         let target = NSPoint(x: clip.bounds.minX, y: max(0, y - 80))
@@ -311,14 +286,12 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         textView.enclosingScrollView?.reflectScrolledClipView(clip)
     }
 
-    /// Scroll position as a fraction of what can scroll (Focus's progress line).
     public func scrollFraction() -> CGFloat {
         guard let scroll = textView.enclosingScrollView else { return 0 }
         let max = textView.frame.height - scroll.contentView.bounds.height
         return max > 0 ? min(1, scroll.contentView.bounds.minY / max) : 1
     }
 
-    /// Reports which heading's section is at the top of the visible text.
     public func updateCurrentHeading() {
         onTop?(topLocation())
         guard let clip = textView.enclosingScrollView?.contentView else { return }
@@ -331,8 +304,6 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         onCurrentHeading?(current ?? outline.first?.location)
     }
 
-    /// The note's lines settle in: a soft wipe down the page and a slight
-    /// rise (PLAN §13.5). Nothing moves under Reduce Motion.
     public func settle() {
         guard !Console.reduceMotion, let scroll = textView.enclosingScrollView else { return }
         scroll.wantsLayer = true
@@ -351,7 +322,6 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         let wipe = CABasicAnimation(keyPath: "locations")
         wipe.fromValue = [-band, 0, 0, 1].map { NSNumber(value: Double($0)) }
         wipe.toValue = [0, 1, 1 + band, 2].map { NSNumber(value: Double($0)) }
-        // Even through the page, so lines arrive one after another.
         wipe.duration = 0.6
         wipe.timingFunction = CAMediaTimingFunction(controlPoints: 0.3, 0.2, 0.3, 1)
         CATransaction.begin()
@@ -461,7 +431,6 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         scheduleRestyle()
     }
 
-    /// Hidden markers are atomic: the caret steps over them.
     public func textView(_ tv: NSTextView, willChangeSelectionFromCharacterRanges old: [NSValue], toCharacterRanges new: [NSValue]) -> [NSValue] {
         guard mode == .rendered, !hidden.isEmpty else { return new }
         let oldPos = old.first?.rangeValue.location ?? 0
@@ -574,7 +543,6 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         }
     }
 
-    /// Files and images on a pasteboard become attachments; returns whether any did.
     func pasteAttachments(from pb: NSPasteboard, at pos: Int) -> Bool {
         guard canWrite else { return false }
         var files: [(name: String, mime: String, data: Data)] = []

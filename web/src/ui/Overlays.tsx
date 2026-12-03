@@ -1,6 +1,3 @@
-// The window's overlays (decisions/biko.md §2.2, §2.4): a pinned folder's
-// launcher, Browse from the path, the Move palette, and small dialogs.
-
 import { useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -244,11 +241,7 @@ export function Launcher({
 
 // ---------------------------------------------------------------- browse
 
-/**
- * Browse, from a folder in the path (decisions/biko.md §2.4): the workspace
- * two levels at a time, at a size that leaves names room and doesn't change
- * as you go up and down.
- */
+/** At a fixed size, so names have room and nothing jumps going up and down. */
 export function Browse({
   space,
   items,

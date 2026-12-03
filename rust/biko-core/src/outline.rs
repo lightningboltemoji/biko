@@ -1,8 +1,3 @@
-//! What the interface reads off a note's markdown, computed once here so the
-//! web and the Mac agree: the outline with its numbers (1, 2, 2.1…), heading
-//! anchors for links, word counts, one-line previews, and which sections a
-//! change touched.
-
 use crate::doc::text::utf16_len;
 use crate::doc::title::{leading_heading, strip_inline};
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
@@ -13,18 +8,17 @@ fn options() -> Options {
     Options::ENABLE_TABLES | Options::ENABLE_TASKLISTS | Options::ENABLE_STRIKETHROUGH
 }
 
-/// One heading in a note's outline.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OutlineItem {
     pub level: u8,
     /// "1", "2", "2.1": numbered by depth below the shallowest heading.
     pub number: String,
     pub title: String,
-    /// The anchor a link to this heading carries, unique within the note.
+    /// Unique within the note.
     pub slug: String,
     /// UTF-16 offset of the heading line's start.
     pub from: usize,
-    /// Zero-based line of the heading.
+    /// Zero-based.
     pub line: u32,
 }
 
@@ -68,8 +62,6 @@ fn raw_headings(text: &str) -> Vec<RawHeading> {
     out
 }
 
-/// A heading's anchor: lower case, letters and digits kept, every other run
-/// of characters one hyphen. "Day 2 · Strategy" is `day-2-strategy`.
 pub fn slug(title: &str) -> String {
     let mut out = String::new();
     let mut gap = false;
@@ -87,7 +79,6 @@ pub fn slug(title: &str) -> String {
     out
 }
 
-/// The note's headings in order, without its title (the leading `# heading`).
 pub fn outline(text: &str) -> Vec<OutlineItem> {
     let mut heads = raw_headings(text);
     // The title heading is the note's name, not a section of it.
@@ -153,8 +144,6 @@ fn is_table_rule(line: &str) -> bool {
     t.contains('-') && t.chars().all(|c| matches!(c, '|' | '-' | ':' | ' '))
 }
 
-/// Words in a note, the way a reader counts them: markers, fences and table
-/// rules aren't words, and a word needs a letter or a digit.
 pub fn word_count(text: &str) -> u32 {
     text.lines()
         .filter(|l| !is_fence(l) && !is_table_rule(l))
@@ -164,8 +153,6 @@ pub fn word_count(text: &str) -> u32 {
         .count() as u32
 }
 
-/// Removes a line's block markers: heading `#`s, quote `>`s, list bullets,
-/// numbers and task boxes.
 fn strip_block(line: &str) -> &str {
     let mut t = line.trim_start();
     loop {
@@ -196,8 +183,6 @@ fn strip_block(line: &str) -> &str {
     t
 }
 
-/// The note's first lines of prose after its title, without markdown, on one
-/// line and at most `max` characters (an ellipsis marks a cut).
 pub fn preview(text: &str, max: usize) -> String {
     let title_line =
         leading_heading(text).map(|_| text.lines().position(|l| !l.trim().is_empty()).unwrap_or(0));
@@ -246,12 +231,10 @@ pub enum SectionChangeKind {
     Removed,
 }
 
-/// A section that a change touched, for "CHANGED IN 18:30".
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SectionChange {
     pub kind: SectionChangeKind,
-    /// The section's outline number; empty for what comes before the first
-    /// heading.
+    /// Empty for what comes before the first heading.
     pub number: String,
     pub title: String,
     pub slug: String,
@@ -266,7 +249,6 @@ enum LineOp {
     Removed,
 }
 
-/// Encodes each line as one character, the same line always as the same one.
 fn encode_lines<'a>(
     lines: &[&'a str],
     table: &mut HashMap<&'a str, char>,
@@ -284,8 +266,8 @@ fn encode_lines<'a>(
         .collect()
 }
 
-/// A line-level diff, as a sequence of (op, line index in its text). Blank
-/// lines are left out: moving a paragraph break isn't a change worth counting.
+/// Blank lines are left out: moving a paragraph break isn't a change worth
+/// counting.
 fn line_diff(before: &str, after: &str) -> Vec<(LineOp, usize)> {
     // Each distinct line becomes one character in a private use plane, so a
     // character diff of the two encodings is a line diff.
@@ -327,7 +309,6 @@ fn line_diff(before: &str, after: &str) -> Vec<(LineOp, usize)> {
     out
 }
 
-/// Lines added and removed between two texts, blank lines aside.
 pub fn line_stats(before: &str, after: &str) -> (u32, u32) {
     let mut added = 0;
     let mut removed = 0;
@@ -346,7 +327,6 @@ pub fn line_stats(before: &str, after: &str) -> (u32, u32) {
 pub fn changed_sections(before: &str, after: &str) -> Vec<SectionChange> {
     let after_outline = outline(after);
     let before_outline = outline(before);
-    // The section a line belongs to: the last heading at or above it.
     let section_of = |ol: &[OutlineItem], line: usize| -> Option<usize> {
         ol.iter().rposition(|h| (h.line as usize) <= line)
     };

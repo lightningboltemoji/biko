@@ -1,7 +1,5 @@
-// The page's host for biko-core's sans-IO engine: it performs every effect the
-// engine asks for (fetch, WebSocket, IndexedDB, a Worker for Argon2, timers)
-// and feeds the results back. React never calls the engine directly; it goes
-// through the atoms in state/, which go through this.
+// React never calls the engine directly: it goes through the atoms in state/,
+// which go through this.
 
 import init, { BikoEngine } from "../wasm/pkg/biko_wasm";
 import { apiUrl, wsUrl } from "./api";
@@ -64,7 +62,6 @@ export class Biko {
     return m;
   }
 
-  /** Closes the socket now (the browser went offline). */
   dropSocket() {
     const ws = this.ws;
     if (!ws) return;
@@ -73,7 +70,6 @@ export class Biko {
     this.call((e) => e.wsClosed(undefined));
   }
 
-  /** Unlocks from "Stay unlocked" material, if this device has some. */
   async resume(): Promise<boolean> {
     const k = await kept();
     if (!k) return false;
@@ -86,14 +82,13 @@ export class Biko {
     return () => this.listeners.delete(fn);
   }
 
-  /** Calls into the engine, then performs whatever it asked for. */
+  /** Every engine call goes through here, so the effects it asks for are performed. */
   call<T>(f: (e: BikoEngine) => T): T {
     const r = f(this.engine);
     this.pump();
     return r;
   }
 
-  /** Starts an operation that answers with `OpDone`. */
   op(f: (e: BikoEngine, op: number) => void): Promise<OpResult> {
     const id = this.nextOp++;
     const p = new Promise<OpResult>((resolve) => this.ops.set(id, resolve));

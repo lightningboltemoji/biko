@@ -12,7 +12,7 @@ Each device keeps every log it can read, sealed under a key derived from the acc
 - Preview checks the document out at that point, read-only, marked against the version before.
 - Restore writes a new edit that makes the note match the old version. History is never rewritten, so a restore can itself be undone.
 - The index has history too, which brings back deleted notes, renames and moves.
-- Authorship per line comes from Loro's per-character peer IDs, mapped to the account that signed each entry.
+- Authorship per line comes from Loro's per-character peer IDs, mapped to the account that signed each entry. A line is credited to the newest entry that inserted any of its characters.
 
 ## Sharing
 

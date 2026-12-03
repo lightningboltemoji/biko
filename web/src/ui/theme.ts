@@ -1,7 +1,3 @@
-// Themes: six colours, from which styles.css mixes every other token. Presets
-// and custom themes are the same thing, so any of them copies and pastes as a
-// 25-letter code (themeCode), and a list of six hex colours pastes too.
-
 export const SEEDS = ["page", "ink", "muted", "accent", "ok", "danger"] as const;
 export type Seed = (typeof SEEDS)[number];
 /** Each colour as "#RRGGBB". */
@@ -29,30 +25,16 @@ function preset(id: string, name: string, list: string): Preset {
   return { id, name, seeds };
 }
 
-/**
- * Named for places in Japan, in the order the theme menu shows them: two rows
- * of five. The first is the default.
- */
 export const PRESETS: Preset[] = [
-  // Mikan season.
   preset("matsuyama", "Matsuyama", "#FFF7EA,#2C1C10,#7B6553,#D25B05,#3B7D2B,#B4264E"),
-  // Moss, deer and old cedar.
   preset("nara", "Nara", "#EEF0E3,#1E2418,#646F57,#8B5A2B,#2F7A3A,#B33A2D"),
-  // Cobalt on white porcelain.
   preset("arita", "Arita", "#F5F7FB,#111A35,#5C6886,#2142B5,#1A7D4D,#C0352A"),
-  // Neon after the last train.
   preset("tokyo", "Tokyo", "#0B0B17,#EEEDFB,#8E8BB0,#FF3EA5,#2EE6C5,#FF6A4D"),
-  // Indigo denim, orange stitching.
   preset("kurashiki", "Kurashiki", "#141D44,#EEEAE0,#8E97BC,#F5A33F,#6ED7A9,#FF7D88"),
-  // Sakurajima, still smoking across the bay.
   preset("kagoshima", "Kagoshima", "#171413,#F2ECE8,#A0958F,#FF6B2E,#7FD69A,#FF4D8D"),
-  // A coral reef in deep water.
   preset("okinawa", "Okinawa", "#04222A,#E2F5F3,#7CA5A6,#FF8466,#59E0B5,#FF5E7E"),
-  // Dotonbori: eat until you drop.
   preset("osaka", "Osaka", "#1A0F21,#F6EDF4,#A291A8,#FF9139,#A7E56E,#FF557F"),
-  // Matcha, freshly whisked.
   preset("uji", "Uji", "#0E140D,#EEF1E3,#939B83,#B8D85C,#5CD3C0,#FF7C61"),
-  // Hydrangeas in the June rain.
   preset("kamakura", "Kamakura", "#15132C,#ECEAF8,#9592B8,#A3AEFF,#73DDB0,#FF7FA0"),
 ];
 
@@ -66,16 +48,9 @@ export function presetById(id: string | null | undefined): Preset | undefined {
 
 const B62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const CODE_LENGTH = 25;
-/**
- * Six colours are 144 bits, and 25 base-62 letters hold 28.9 times as many
- * values, so the code carries a check from 0 to 27 too. A mistyped code is
- * refused rather than read as other colours, and the first letter ranges
- * over the whole alphabet instead of always being 0, 1 or 2.
- */
 const CHECKS = 28n;
 const BITS = 144n;
 
-/** FNV-1a over the colours' 18 bytes, reduced to a check. */
 function check(n: bigint): bigint {
   let h = 0x811c9dc5;
   for (let i = 17; i >= 0; i--) {
@@ -85,7 +60,6 @@ function check(n: bigint): bigint {
   return BigInt(h) % CHECKS;
 }
 
-/** The theme as 25 letters and digits, to copy and paste. */
 export function themeCode(s: Seeds): string {
   let n = 0n;
   for (const k of SEEDS) n = (n << 24n) | BigInt(Number.parseInt(s[k].slice(1), 16));
@@ -111,11 +85,6 @@ function fromCode(code: string): Seeds | null {
   return out;
 }
 
-/**
- * A theme code anywhere in the text, or else the first six hex colours in
- * it, in order, with or without "#" and between anything: commas, spaces,
- * new lines, a list someone pasted.
- */
 export function parseTheme(text: string): Seeds | null {
   for (const m of text.matchAll(/(?<![0-9A-Za-z])[0-9A-Za-z]{25}(?![0-9A-Za-z])/g)) {
     const s = fromCode(m[0]);
@@ -156,13 +125,11 @@ export function luminance(hex: string): number {
   );
 }
 
-/** WCAG contrast ratio, 1 to 21. */
 export function contrast(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** A light page with dark ink, or the other way round. */
 export function isDark(s: Seeds): boolean {
   return luminance(s.page) < luminance(s.ink);
 }
@@ -172,11 +139,6 @@ export interface ThemeWarning {
   text: string;
 }
 
-/**
- * Colours too close to the background to read. Text needs 4.5:1 (WCAG AA);
- * the accent and the status colours, used for marks, bold labels and the
- * background-coloured text on primary buttons, need 3:1.
- */
 export function themeWarnings(s: Seeds): ThemeWarning[] {
   const need: [Seed, number, string][] = [
     ["ink", 4.5, "Text is hard to read on the background."],
@@ -192,11 +154,7 @@ export function themeWarnings(s: Seeds): ThemeWarning[] {
 
 // ---------------------------------------------------------------- CSS
 
-/**
- * People and code colours for each kind of page, in the order biko-core
- * indexes people. On a light page they're the same hues darker (OKLCH
- * lightness 0.52, code 0.50), each at least 4.8:1 on Paper.
- */
+/** People's colours are in the order biko-core's `person_color` indexes. */
 const SPECTRUM = {
   dark: {
     people: ["#7C9CFF", "#FF7A9A", "#4FD1B5", "#C792EA", "#F78C6C", "#C3E88D", "#89DDFF"],

@@ -1,11 +1,11 @@
--- bikō server schema (PLAN §10.3). Everything meaningful is sealed by clients;
+-- bikō server schema. Everything meaningful is sealed by clients;
 -- the server stores random IDs, sizes, timestamps and ciphertext.
 
 create table accounts (
   id            blob primary key,            -- 16 random bytes, chosen by the client
   username      text not null unique collate nocase,
   opaque_record blob not null,
-  key_bundle    blob not null,               -- postcard KeyBundle (spec/envelope.md §8.1)
+  key_bundle    blob not null,               -- postcard KeyBundle (spec/envelope.md)
   quota_bytes   integer,                     -- null = server default
   used_bytes    integer not null default 0,  -- sealed (padded) bytes in spaces this account owns
   created_at    integer not null

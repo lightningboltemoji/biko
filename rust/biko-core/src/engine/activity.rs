@@ -1,12 +1,3 @@
-//! Who changed what, and what's new to you (decisions/biko.md §3): each note's
-//! last change, whether someone else changed it since this account last
-//! looked, and who last wrote each line.
-//!
-//! Everything here is read from what's already signed and stored: a log's
-//! history points carry each entry's author and time, and Loro records which
-//! peer inserted each character. Only "seen" is new, a sequence number per
-//! note in the settings document.
-
 use super::account::Account;
 use super::{Engine, Event, Io};
 use crate::Error;
@@ -19,17 +10,13 @@ use loro::{PeerID, VersionVector};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-/// The person colours, in the order `person_color` indexes them. "You" is
-/// always the accent instead.
 pub const PERSON_COLORS: usize = 7;
 
-/// Which of the seven person colours an account wears, the same on every
-/// device. Account IDs are random, so their first byte spreads evenly.
+/// Account IDs are random, so their first byte spreads evenly.
 pub fn person_color(account: &AccountId) -> u8 {
     account.0[0] % PERSON_COLORS as u8
 }
 
-/// Who last wrote a line, and when.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LineAuthor {
     /// `None` when the line predates the history this device holds.
@@ -56,8 +43,7 @@ impl Account {
         })
     }
 
-    /// Someone else changed the note after the newest entry this account has
-    /// looked at. A note open in an editor is being looked at.
+    /// A note open in an editor counts as looked at.
     pub(crate) fn is_unread(&self, space: &SpaceId, note: &LogId) -> bool {
         if self.note_is_open(space, note) {
             return false;
@@ -75,7 +61,6 @@ impl Account {
         p.seq > self.settings().map_or(0, |s| s.seen(note))
     }
 
-    /// Fills in each note's last change and unread state.
     pub(crate) fn enrich(&self, space: &SpaceId, items: &mut [TreeItem]) {
         for it in items.iter_mut().filter(|i| i.kind == NodeKind::Note) {
             let Some(note) = it.note else { continue };
@@ -89,7 +74,6 @@ impl Account {
         }
     }
 
-    /// Records that this account has looked at a note up to its newest entry.
     pub(crate) fn mark_seen(&mut self, io: &mut Io, space: SpaceId, note: LogId, now: i64) {
         let Some(seq) = self.spaces.get(&space).and_then(|s| s.logs.get(&note)).map(|l| l.last_seq)
         else {
@@ -106,8 +90,7 @@ impl Account {
         }
     }
 
-    /// Who last wrote each line of a note, from the authors of the entries
-    /// that inserted its characters: a line is credited to its newest one.
+    /// A line is credited to the newest entry that inserted any of it.
     pub(crate) fn blame(&self, space: &SpaceId, note: &LogId) -> Result<Vec<LineAuthor>, Error> {
         let sp = self.spaces.get(space).ok_or_else(|| Error::Other("no such space".into()))?;
         let log = sp.logs.get(note).ok_or_else(|| Error::Other("no such note".into()))?;
@@ -172,14 +155,12 @@ impl Account {
 }
 
 impl Engine {
-    /// Records that a note has been looked at up to its newest entry. Opening
-    /// and closing a note do this already.
+    /// Opening and closing a note do this already.
     pub fn mark_seen(&mut self, space: &SpaceId, note: &LogId) {
         let (space, note) = (*space, *note);
         self.with_account(|a, io, now| a.mark_seen(io, space, note, now));
     }
 
-    /// Who last wrote each line of a note's current text.
     pub fn blame(&self, space: &SpaceId, note: &LogId) -> Result<Vec<LineAuthor>, Error> {
         self.account.as_ref().ok_or_else(|| Error::Other("locked".into()))?.blame(space, note)
     }

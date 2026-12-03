@@ -1,4 +1,3 @@
-// Builds biko-wasm and generates its JS bindings into src/wasm/pkg.
 // `--release` uses the size-optimized profile and runs wasm-opt.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, statSync } from "node:fs";

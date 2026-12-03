@@ -1,8 +1,3 @@
-// Trash, in a tab (decisions/biko.md §2.4): what's in it, when it went, and
-// Restore or Delete now. It empties itself after 30 days. Below it, the
-// workspace's own history brings back what was deleted for good, renamed or
-// moved (PLAN §9.1).
-
 import { useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useMemo, useState } from "react";
 import { type HistorySession, ok, type SpaceSummary, type TreeItem } from "../core/types";

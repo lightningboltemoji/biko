@@ -2,9 +2,9 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Replace `from..to` with `insert`. In a list of changes, every position
-/// refers to the document *before* any of them, and ranges are ascending and
-/// don't overlap (CodeMirror's `ChangeSet` order).
+/// In a list of changes, every position refers to the document *before* any
+/// of them, and ranges are ascending and don't overlap (CodeMirror's
+/// `ChangeSet` order).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TextChange {
     pub from: usize,
@@ -28,7 +28,7 @@ pub fn utf16_len(s: &str) -> usize {
     s.chars().map(char::len_utf16).sum()
 }
 
-/// Byte index of a UTF-16 offset, clamped to the end and floored to a char boundary.
+/// Clamped to the end, and floored to a char boundary.
 pub fn utf16_to_byte(s: &str, pos: usize) -> usize {
     let mut acc = 0;
     for (i, ch) in s.char_indices() {
@@ -37,7 +37,6 @@ pub fn utf16_to_byte(s: &str, pos: usize) -> usize {
         }
         acc += ch.len_utf16();
         if acc > pos {
-            // Inside a surrogate pair: floor to the char start.
             return i;
         }
     }
@@ -54,7 +53,6 @@ pub fn splice_utf16(s: &mut String, from: usize, to: usize, insert: &str) {
     s.replace_range(a..b, insert);
 }
 
-/// Applies changes given in original-document coordinates.
 pub fn apply_changes(s: &str, changes: &[TextChange]) -> String {
     let mut out = s.to_string();
     for c in changes.iter().rev() {
@@ -63,7 +61,6 @@ pub fn apply_changes(s: &str, changes: &[TextChange]) -> String {
     out
 }
 
-/// Maps a position through a list of changes (original coordinates).
 /// `assoc < 0` keeps a position at an insertion point before it, `> 0` after.
 pub fn map_pos(pos: usize, changes: &[TextChange], assoc: i8) -> usize {
     let mut delta: isize = 0;
@@ -73,7 +70,6 @@ pub fn map_pos(pos: usize, changes: &[TextChange], assoc: i8) -> usize {
         }
         let ins = utf16_len(&c.insert) as isize;
         if pos < c.to {
-            // Inside a replaced range: snap to the edge.
             return (c.from as isize + delta + if assoc > 0 { ins } else { 0 }) as usize;
         }
         delta += ins - (c.to - c.from) as isize;

@@ -1,5 +1,3 @@
-//! Plaintext payloads inside envelopes (spec/envelope.md §7–8).
-
 use crate::Error;
 use crate::crypto::envelope::{Padding, open, seal};
 use crate::crypto::pad::CHUNK_PAYLOAD;
@@ -8,7 +6,6 @@ use crate::ids::{AccountId, AttachmentId, BlobId, SpaceId};
 use rand_core::{CryptoRng, RngCore};
 use serde::{Deserialize, Serialize};
 
-/// Where a chunked payload lives and how to open it.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ChunkRef {
     pub id: AttachmentId,
@@ -60,14 +57,12 @@ pub fn decode<'a, T: Deserialize<'a>>(b: &'a [u8]) -> Result<T, Error> {
     postcard::from_bytes(b).map_err(|_| Error::Malformed)
 }
 
-/// One sealed chunk, ready to upload.
 #[derive(Clone, Debug)]
 pub struct SealedChunk {
     pub id: BlobId,
     pub bytes: Vec<u8>,
 }
 
-/// Splits `data` into sealed chunks under a fresh file key.
 pub fn seal_chunks(
     space: &SpaceId,
     data: &[u8],
@@ -101,7 +96,6 @@ pub fn seal_chunks_with(
     Ok((r, chunks))
 }
 
-/// Verifies and opens one chunk of a set.
 pub fn open_chunk(
     space: &SpaceId,
     r: &ChunkRef,
@@ -115,7 +109,6 @@ pub fn open_chunk(
     open(&Key32::from_bytes(r.key), &ad::chunk(space, &r.id, index as u32), sealed)
 }
 
-/// Opens a whole set, given every chunk in order.
 pub fn open_chunks(space: &SpaceId, r: &ChunkRef, sealed: &[Vec<u8>]) -> Result<Vec<u8>, Error> {
     if sealed.len() != r.chunks.len() {
         return Err(Error::Malformed);
@@ -161,11 +154,9 @@ mod tests {
         let sealed: Vec<_> = chunks.iter().map(|c| c.bytes.clone()).collect();
         assert_eq!(open_chunks(&space, &r, &sealed).unwrap(), data);
 
-        // Swapping chunk order fails the hash check.
         let mut swapped = sealed.clone();
         swapped.swap(0, 1);
         assert!(open_chunks(&space, &r, &swapped).is_err());
-        // Another space fails the associated data.
         assert!(open_chunks(&SpaceId::random(&mut rng), &r, &sealed).is_err());
     }
 

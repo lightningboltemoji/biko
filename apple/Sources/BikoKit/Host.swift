@@ -1,9 +1,3 @@
-// The Mac's host for biko-core's sans-IO engine: it performs every effect the
-// engine asks for (requests and a socket through a Transport, SQLite, a
-// background task for Argon2, timers) and feeds results back, then publishes
-// state for SwiftUI. The transport is a server over the network, or the server
-// inside this app when the notes live on this Mac (decisions/embedded.md).
-
 import AppKit
 import Foundation
 import BikoCore
@@ -21,23 +15,19 @@ public final class BikoHost: ObservableObject {
     @Published public private(set) var phase: Phase = .starting
     @Published public private(set) var username: String?
     @Published public private(set) var accountId: String?
-    /// Other members' cursors, by "space/note".
+    /// Keyed "space/note".
     @Published public private(set) var presence: [String: [PresenceInfo]] = [:]
-    /// Each workspace's members, as last fetched.
     @Published public private(set) var members: [String: [Member]] = [:]
-    /// Bumped when the settings document changes: pins, seen marks.
     @Published public private(set) var settingsRev = 0
     @Published public private(set) var spaces: [SpaceSummary] = []
     @Published public private(set) var treeRev = 0
     @Published public private(set) var status = SyncStatus()
     @Published public private(set) var banners: [Banner] = []
     @Published public var toast: String?
-    /// Whether a Touch ID unlock is possible (a session is in the Keychain).
     @Published public private(set) var canUnlock = false
     @Published public var serverAddress: String {
         didSet { UserDefaults.standard.set(serverAddress, forKey: "server") }
     }
-    /// Where the notes live: chosen at sign-in, remembered with the session.
     @Published public var location: NotesLocation {
         didSet { UserDefaults.standard.set(location.rawValue, forKey: "location") }
     }
@@ -45,7 +35,6 @@ public final class BikoHost: ObservableObject {
     /// What the kept session and the Secret Keys are filed under: the
     /// server's address, or `this-mac`.
     public var place: String { onThisMac ? NotesLocation.thisMac.rawValue : serverAddress }
-    /// The data folder of the server inside the app.
     public let localServerURL: URL
     public var lastUsername: String {
         get { UserDefaults.standard.string(forKey: "lastUser") ?? "" }
@@ -56,7 +45,6 @@ public final class BikoHost: ObservableObject {
     private let store: Store
     private let writes = DispatchQueue(label: "zip.tanner.biko.store")
     private var network: NetworkTransport!
-    /// The server inside the app, once opened.
     private var embedded: EmbeddedTransport?
     private var opening: Task<LocalServer, Error>?
     private var nextOp: UInt32 = 1
@@ -90,8 +78,8 @@ public final class BikoHost: ObservableObject {
 
     // ------------------------------------------------------------ lifecycle
 
-    /// Unlocks with Touch ID when a session is kept, else shows sign-in.
-    /// Once per launch: the window's view calls it again whenever it reopens.
+    /// The window's view calls this whenever it reopens; only the first call
+    /// does anything.
     public func start() async {
         guard phase == .starting else { return }
         if canUnlock {
@@ -123,15 +111,12 @@ public final class BikoHost: ObservableObject {
         call { try? $0.resume(accountId: kept.accountId, username: kept.username, token: kept.token, accountKey: kept.accountKey) }
     }
 
-    /// Before quitting or going to the background: edits out, records down.
+    /// Sends edits now and waits for the cache's queued writes.
     public func flush() {
         call { $0.flushNow() }
         writes.sync {}
     }
 
-    /// Before quitting: flushes, then stops the server inside the app cleanly,
-    /// waiting a few seconds at most. An edit that doesn't make it is still in
-    /// the outbox and goes out again at the next launch.
     public func shutdown() {
         flush()
         guard let server = embedded?.server else { return }
@@ -147,18 +132,15 @@ public final class BikoHost: ObservableObject {
 
     // ------------------------------------------------------------ this Mac
 
-    /// ~/Library/Application Support/Biko/server: an ordinary biko-server data folder.
     public static func defaultLocalServerURL() -> URL {
         Store.defaultURL().deletingLastPathComponent().appendingPathComponent("server", isDirectory: true)
     }
 
-    /// Opens the server inside the app, when the notes live on this Mac, so
-    /// it's ready before the engine's first request. Call it before signing
-    /// in or up; it does nothing for a server or once open.
+    /// Call before signing in or up on this Mac, so the server is open before
+    /// the engine's first request.
     public func prepare() async throws {
         guard onThisMac, embedded == nil else { return }
         let dir = localServerURL.path
-        // One open at a time: a second caller waits for the first.
         let task = opening ?? Task { try await LocalServer.open(dataDir: dir) }
         opening = task
         do {
@@ -170,7 +152,6 @@ public final class BikoHost: ObservableObject {
         }
     }
 
-    /// Stops the server inside the app, if it's running.
     public func closeLocalServer() async {
         let server = embedded?.server
         embedded = nil
@@ -178,15 +159,12 @@ public final class BikoHost: ObservableObject {
         await server?.shutdown()
     }
 
-    /// A copy of this Mac's notes folder at `dest` (a new folder), which any
-    /// biko-server can serve.
+    /// `dest` must be a new folder.
     public func backUpLocalNotes(to dest: URL) async throws {
         guard let server = embedded?.server else { throw CoreError(FfiError.Failed(message: "bikō's folder on this Mac isn't open.")) }
         do { try await server.backup(dest: dest.path) } catch { throw CoreError(error) }
     }
 
-    /// Deletes the notes kept on this Mac: signs out, stops the server and
-    /// moves its folder to the Trash.
     public func deleteLocalNotes() async throws {
         if phase == .unlocked { _ = await op { $0.signOut(op: $1) } }
         await closeLocalServer()
@@ -195,7 +173,6 @@ public final class BikoHost: ObservableObject {
         }
     }
 
-    /// Wipes keys from memory; Touch ID unlocks again.
     public func lock() {
         call { $0.lockKeepingSession() }
         canUnlock = Keychain.hasSession
@@ -210,7 +187,6 @@ public final class BikoHost: ObservableObject {
         return r
     }
 
-    /// Starts an operation that answers with `OpDone`.
     public func op(_ f: (BikoEngine, UInt32) throws -> Void) async -> OpResult {
         let id = nextOp
         nextOp += 1
@@ -243,18 +219,16 @@ public final class BikoHost: ObservableObject {
         (try? engine.tree(spaceId: space)).flatMap { decodeJSON([TreeItem].self, $0) } ?? []
     }
 
-    /// The pinned node IDs of a workspace, in order.
     public func pins(_ space: String) -> [String] {
         decodeJSON([String].self, (try? engine.pins(spaceId: space)) ?? "[]") ?? []
     }
 
-    /// A folder's settings, or the workspace's top level's for nil.
+    /// nil is the workspace's top level.
     public func folderSettings(_ space: String, _ folder: String?) -> FolderSettings? {
         (try? engine.folderSettings(spaceId: space, folder: folder)).flatMap { decodeJSON(FolderSettings.self, $0) }
     }
 
-    /// The text a new note in `parent` starts with, from its folder's template,
-    /// or nil when none applies. `title` replaces the template's.
+    /// `title` replaces the template's.
     public func newNoteText(_ space: String, _ parent: String?, title: String? = nil) -> NewNoteText? {
         let now = Int64(Date().timeIntervalSince1970 * 1000)
         let offset = Int32(TimeZone.current.secondsFromGMT() / 60)
@@ -276,7 +250,6 @@ public final class BikoHost: ObservableObject {
         presence["\(space)/\(note)"] ?? []
     }
 
-    /// Fetches a workspace's members.
     public func refreshMembers(_ space: String) async {
         let r = await op { try $0.members(op: $1, spaceId: space) }
         if let list = try? r.get([Member].self) { members[space] = list }
@@ -306,7 +279,6 @@ public final class BikoHost: ObservableObject {
         (try? engine.attachmentInfo(spaceId: space, id: id)).flatMap { decodeJSON(AttachmentInfo.self, $0) }
     }
 
-    /// An attachment's bytes, decrypted.
     public func attachment(_ space: String, _ id: String) async -> Data? {
         let r = await op { try $0.getAttachment(op: $1, spaceId: space, id: id) }
         if case .bytes(let d) = r { return d }

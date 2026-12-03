@@ -1,5 +1,5 @@
-// Shapes of the values biko-wasm exchanges with the page. They mirror the
-// serde types in biko-core's engine (externally tagged enums).
+// Mirrors the serde types in biko-core's engine (externally tagged enums):
+// change both together.
 
 export type Id = string;
 
@@ -99,11 +99,9 @@ export interface HistorySession {
   author: Id;
   author_name: string;
   entries: number;
-  /** Every entry carries the author's signature (spec/envelope.md §8.6). */
   verified: boolean;
-  /** A named version; the name always marks the session's last entry. */
   name: string | null;
-  /** Lines added and removed, blank lines aside. */
+  /** Blank lines aren't counted. */
   added: number;
   removed: number;
 }
@@ -159,12 +157,11 @@ export interface TreeItem {
   created_at: number;
   updated_at: number;
   trashed_at: number | null;
-  /** A note's last change (its log's newest entry); a folder's update time. */
+  /** For a note, its log's newest entry; for a folder, its update time. */
   changed_at: number;
   changed_by: Id | null;
   changed_by_name: string | null;
   changed_by_me: boolean;
-  /** Someone else changed it since this account last looked. */
   unread: boolean;
 }
 
@@ -212,13 +209,12 @@ export interface Preview {
   sections: SectionChange[];
 }
 
-/** A heading in a note's outline (biko_core::outline). */
 export interface OutlineItem {
   level: number;
   number: string;
   title: string;
   slug: string;
-  /** UTF-16 offset of the heading line, which is CodeMirror's position. */
+  /** UTF-16, as CodeMirror counts. */
   from: number;
   line: number;
 }
@@ -242,7 +238,6 @@ export interface Template {
   body: string;
 }
 
-/** How a folder lists what's in it; folders always come first. */
 export type SortOrder =
   | "manual"
   | "name_asc"
@@ -251,52 +246,46 @@ export type SortOrder =
   | "created_asc"
   | "changed_desc";
 
-/** A folder's (or workspace's) new-note template, placeholders unexpanded. */
+/** Placeholders unexpanded. */
 export interface NoteTemplate {
   title: string;
   body: string;
 }
 
-/** Where a setting that applies to a folder is set. */
 export type SettingSource = "own" | "folder" | "workspace" | "default";
 
-/** A folder's (or the workspace's top level's) settings, as biko-core reads them. */
 export interface FolderSettings {
-  /** What the folder sets itself; null is "as the folder above". */
+  /** null: as the folder above. */
   own: { sort: SortOrder | null; template: NoteTemplate | null };
   sort: SortOrder;
   sort_source: SettingSource;
   sort_from: string | null;
-  /** The template that applies, if any (a blank one is none). */
+  /** A blank template counts as none. */
   template: NoteTemplate | null;
   template_source: SettingSource;
   template_from: string | null;
 }
 
-/** A new note's text from a template, and where its caret starts (UTF-16). */
 export interface NewNoteText {
   text: string;
+  /** UTF-16. */
   cursor: number;
 }
 
-/** Something to type in a template, and what it makes right now. */
 export interface Sample {
   text: string;
   example: string;
 }
 
-/** A placeholder, as its button explains it; `{cursor}` makes nothing. */
+/** `{cursor}` makes nothing. */
 export interface Placeholder extends Sample {
   meaning: string;
 }
 
-/** What a template editor explains, from biko-core so both apps say the same. */
+/** From biko-core, so both apps explain templates the same way. */
 export interface TemplateGuide {
-  /** Offered as buttons. */
   placeholders: Placeholder[];
-  /** Tokens together in one pair of braces. */
   formats: Sample[];
-  /** Every date token, by what it stands for. */
   tokens: { meaning: string; tokens: Sample[] }[];
 }
 
@@ -309,7 +298,6 @@ export class OpError extends Error {
   }
 }
 
-/** Unwraps an op result, throwing `OpError` for errors. */
 export function ok<T = unknown>(r: OpResult): T {
   if (r === "Ok") return undefined as T;
   if ("Error" in r) throw new OpError(r.Error.code, r.Error.message);

@@ -17,7 +17,7 @@ Not doing: email of any kind, and so no password reset (a forgotten password los
 
 ## Shape
 
-One crate, `biko-core`, holds everything that must behave the same everywhere: crypto, the documents (Loro CRDTs) and the sync engine. The engine is sans-IO: it asks for effects (requests, a socket, storage) and each host performs them and feeds the results back.
+One crate, `biko-core`, holds everything that must behave the same everywhere: crypto, the documents (Loro CRDTs) and the sync engine. The engine is sans-IO: it asks for effects (requests, a socket, storage) and each host performs them and feeds the results back. The interfaces don't copy the engine's state: engine events bump revision counters (`treeRev`, `settingsRev`; Jotai atoms on the web, published properties on the Mac), and views re-query the engine.
 
 ```
                  biko-core   crypto, CRDT documents, sync engine; no I/O

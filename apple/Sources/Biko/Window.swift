@@ -1,6 +1,3 @@
-// The window (decisions/biko.md §2.2): the tab strip, the page the active tab
-// shows, the status bar, and the overlays.
-
 import AppKit
 import BikoKit
 import SwiftUI
@@ -118,7 +115,7 @@ struct WorkspaceMenu: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var host: BikoHost
     @State private var hover = false
-    /// Its menu is open: the whole switcher stays lit, as on the web.
+    /// Its menu is open: the whole switcher stays lit.
     @State private var open = false
 
     var body: some View {
@@ -126,7 +123,6 @@ struct WorkspaceMenu: View {
         Menu {
             ForEach(Array(host.spaces.enumerated()), id: \.element.id) { i, s in
                 let item = MenuChoice(s.name, on: s.id == model.space) { model.open(space: s.id) }
-                // ⌃1–⌃9 for the first nine; the rest have none.
                 if i < 9 {
                     item.keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .control)
                 } else {
@@ -168,7 +164,6 @@ struct WorkspaceMenu: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        // One box round the tile, the name and the chevron, as on the web.
         .background(hover || open ? Color.press : .clear, in: RoundedRectangle(cornerRadius: 6))
         .onHover { hover = $0 }
         .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { _ in
@@ -187,8 +182,6 @@ struct WorkspaceMenu: View {
 }
 
 extension WorkspaceMenu {
-    /// The switcher's face: the workspace's initial in a tile, its name and a
-    /// chevron, padded to the box that lights behind it (30 high, as on the web).
     @MainActor static func label(_ name: String, lit: Bool) -> NSImage? {
         let face = HStack(spacing: 8) {
             Text(String((name.isEmpty ? "W" : name).prefix(1)).uppercased())
@@ -209,7 +202,6 @@ extension WorkspaceMenu {
     }
 }
 
-/// A pin: a note opens like a tab; a folder is a launcher.
 struct PinButton: View {
     @EnvironmentObject var model: AppModel
     let item: TreeItem
@@ -313,7 +305,7 @@ struct TabButton: View {
         HStack(spacing: 7) {
             if let symbol { Image(systemName: symbol).font(.system(size: 11)).foregroundStyle(Color.muted) }
             Text(title).lineLimit(1).truncationMode(.tail)
-            // Whole, as on the web: the title gives way when tabs are tight.
+            // Whole: the title gives way when tabs are tight.
             if case .note(_, true) = tab.place { Text("history").font(.mono(11)).foregroundStyle(Color.muted).fixedSize() }
             Button {
                 guard let s = model.space else { return }
@@ -351,7 +343,6 @@ struct TabButton: View {
     }
 }
 
-/// The people in the note: an avatar each. Click to follow.
 struct People: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var host: BikoHost
@@ -410,8 +401,6 @@ struct StatusBar: View {
                     .padding(.leading, 4)
                 }
             }
-            // The right-hand group, 14 apart, at least 16 from the path (the
-            // web's gap-3.5 and pl-3 beside the bar's own 4).
             Spacer(minLength: 8)
             HStack(spacing: 14) {
                 if isNote, let node = model.currentNode, !editor.blank, !(node.note.map { model.freshNotes[$0] != nil } == true && editor.unchanged),
@@ -526,9 +515,9 @@ struct SyncState: View {
         let has = { (k: String) in mine.contains { $0.kind == k } }
         let (text, color, help): (String, Color, String) = {
             if has("session_ended") { return ("signed out", .danger, "This session ended. Sign in again to send what's waiting.") }
-            // On this Mac, offline can't happen and there's no quota: edits are
-            // "saved", not "synced". Rollback detection stays: restoring the
-            // folder from a backup older than this cache is what it catches.
+            // On this Mac there's no network to lose and no quota. Rollback
+            // detection stays: restoring the folder from a backup older than
+            // this cache is what it catches.
             if host.onThisMac {
                 if has("rollback_detected") { return ("folder behind", .accent, "bikō's folder on this Mac has less than this window has seen, as after restoring an older backup. Edits stay here until it catches up.") }
                 if !host.status.online { return ("opening…", .muted, "Opening bikō's folder on this Mac.") }

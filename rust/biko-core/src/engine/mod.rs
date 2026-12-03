@@ -1,11 +1,7 @@
-//! The sans-IO sync engine (PLAN §8).
-//!
-//! The engine never performs I/O. Every call may queue [`Effect`]s: HTTP
-//! requests, socket frames, storage writes, CPU-heavy jobs and UI events. The
-//! host drains them with [`Engine::take_effects`], performs them in order, and
-//! feeds results back through the `http_response`, `ws_*`, `computed`,
-//! `records_loaded` and `loaded` methods. The host also calls [`Engine::tick`]
-//! no later than [`Engine::next_wakeup`].
+//! A host drains [`Effect`]s with [`Engine::take_effects`] after every call,
+//! performs them in order, and feeds results back through the `http_response`,
+//! `ws_*`, `computed`, `records_loaded` and `loaded` methods. It also calls
+//! [`Engine::tick`] no later than [`Engine::next_wakeup`].
 
 mod account;
 pub mod activity;
@@ -43,7 +39,6 @@ pub use log::{FLUSH_IDLE_MS, FLUSH_MAX_MS, SNAPSHOT_BYTES, SNAPSHOT_ENTRIES};
 
 pub const CLIENT_VERSION: &str = concat!("biko-core/", env!("CARGO_PKG_VERSION"));
 
-/// Runs a [`ComputeJob`]. Pure and thread-safe: call it from a worker.
 pub fn run_compute(job: &ComputeJob) -> ComputeResult {
     match job {
         ComputeJob::LoginFinish { state, input, response } => {
@@ -75,7 +70,6 @@ pub fn run_compute(job: &ComputeJob) -> ComputeResult {
 
 #[derive(Clone, Debug)]
 pub struct Config {
-    /// Shown in the device list, e.g. "Safari on macOS".
     pub device_label: String,
     pub client_version: String,
 }
@@ -86,18 +80,12 @@ impl Default for Config {
     }
 }
 
-/// Why a blob is being fetched.
 #[derive(Clone, Debug)]
 pub(crate) enum JobKind {
-    /// A checkpoint's snapshot blob (opened with the snapshot associated data).
     Checkpoint { log: LogId, checkpoint: Checkpoint },
-    /// The chunks of an oversized snapshot.
     SnapshotChunks { log: LogId, covered_seq: u64 },
-    /// The chunks of an oversized entry.
     EntryChunks { log: LogId, seq: u64 },
-    /// An attachment the UI asked for.
     Attachment { op: OpId },
-    /// An attachment needed by an export.
     Export { export: u32, attachment: AttachmentId },
 }
 
@@ -110,7 +98,6 @@ pub(crate) struct BlobJob {
     pub failed: bool,
 }
 
-/// What an in-flight HTTP request is for.
 pub(crate) enum Pending {
     SignupStart {
         op: OpId,
@@ -139,7 +126,6 @@ pub(crate) enum Pending {
         export_key: Vec<u8>,
         with_secret: bool,
     },
-    /// Proving the current password to the server before changing it.
     Reauth {
         op: OpId,
         new_input: Zeroizing<Vec<u8>>,
@@ -217,7 +203,6 @@ pub(crate) enum Pending {
         space: SpaceId,
         log: LogId,
     },
-    // Stage 4.
     UserKeys {
         op: OpId,
         space: Option<SpaceId>,
@@ -227,7 +212,6 @@ pub(crate) enum Pending {
     Members {
         op: Option<OpId>,
         space: SpaceId,
-        /// Rotate the key once the fresh list is in (and report to `op`).
         rotate: bool,
     },
     AddMember {
@@ -255,28 +239,19 @@ pub(crate) enum Pending {
 #[derive(Clone, Debug)]
 pub(crate) enum LoginPurpose {
     /// `with_secret`: a Secret Key was given, so failures mention it.
-    SignIn { with_secret: bool },
-    /// Proving the current password before a change.
-    PasswordCheck { new_input: Zeroizing<Vec<u8>> },
+    SignIn {
+        with_secret: bool,
+    },
+    PasswordCheck {
+        new_input: Zeroizing<Vec<u8>>,
+    },
 }
 
-/// What a blob upload belongs to.
 #[derive(Clone, Debug)]
 pub(crate) enum PutPurpose {
-    /// A snapshot (or one of its chunks) for a checkpoint.
-    Snapshot {
-        log: LogId,
-        checkpoint: Checkpoint,
-        old: Option<BlobId>,
-    },
-    /// An oversized entry's chunks.
-    Entry {
-        log: LogId,
-        client_id: crate::ids::ClientEntryId,
-    },
-    Attachment {
-        attachment: AttachmentId,
-    },
+    Snapshot { log: LogId, checkpoint: Checkpoint, old: Option<BlobId> },
+    Entry { log: LogId, client_id: crate::ids::ClientEntryId },
+    Attachment { attachment: AttachmentId },
 }
 
 pub(crate) enum ComputeFor {
@@ -364,7 +339,6 @@ impl Io {
         self.fx.push(Effect::Load { id, key });
     }
 
-    /// Cancels everything in flight (on lock or sign-out).
     pub fn reset(&mut self) {
         self.pending.clear();
         self.computes.clear();
@@ -373,7 +347,6 @@ impl Io {
     }
 }
 
-/// An HTTP response, decoded.
 pub(crate) struct Response {
     pub status: u16,
     pub body: Vec<u8>,
@@ -493,8 +466,6 @@ impl Engine {
         self.on_server_msg(msg, now);
     }
 
-    /// The socket closed with a close code. 4001 means the token is no good
-    /// (signed out elsewhere, revoked, or a password change): back to sign-in.
     pub fn ws_closed_code(&mut self, code: u16) {
         if code == crate::protocol::CLOSE_BAD_TOKEN && self.account.is_some() {
             return self.session_ended();
@@ -522,7 +493,6 @@ impl Engine {
         }
     }
 
-    /// Advance timers: flushes, retries, pings, persistence and cleanup.
     pub fn tick(&mut self) {
         let now = self.now();
         let Engine { io, account, .. } = self;
@@ -531,12 +501,11 @@ impl Engine {
         }
     }
 
-    /// When `tick` should next run, in ms since the epoch.
+    /// Milliseconds since the epoch.
     pub fn next_wakeup(&self) -> Option<i64> {
         self.account.as_ref().map(|a| a.next_wakeup(self.now()))
     }
 
-    /// Flush everything now: local edits to the outbox, records to storage.
     /// Call before the page or app goes away.
     pub fn flush_now(&mut self) {
         let now = self.now();

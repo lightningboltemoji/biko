@@ -1,5 +1,3 @@
-// Menus, popovers, dialogs, fields and buttons, in the Console look.
-
 import { useAtom } from "jotai";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -14,7 +12,6 @@ export interface MenuItem {
   danger?: boolean;
   disabled?: boolean;
   checked?: boolean;
-  /** Levels to indent the label, for a list of folders. */
   indent?: number;
   onSelect: () => void;
 }
@@ -22,7 +19,6 @@ export interface MenuItem {
 /** One of a picker's choices: a round swatch, named only when pointed at. */
 export interface MenuChoice {
   label: string;
-  /** What the swatch shows (Bubble). */
   colors: string[];
   checked?: boolean;
   /** Pointed at, by the pointer or the keyboard: show it without choosing it. */
@@ -115,7 +111,6 @@ function hintText(h: Shortcut | string): string {
   return typeof h === "string" ? h : label(h);
 }
 
-/** Keeps a box of the given size inside the window, near a point. */
 function keepInside(x: number, y: number, w: number, h: number, above = false) {
   let left = x;
   let top = above ? y - h : y;
@@ -165,7 +160,6 @@ export function useDismiss(ref: React.RefObject<HTMLElement | null>, onClose: ()
   }, [ref, onClose]);
 }
 
-/** A popover menu at a point or under an element. */
 export function Menu({
   items,
   at,
@@ -303,7 +297,6 @@ export function Menu({
   );
 }
 
-/** A picker's title row and its grid of choices. */
 function PickerRows({
   picker,
   pointed,
@@ -386,10 +379,7 @@ export interface MenuAt {
   placement?: "below" | "above";
 }
 
-/**
- * Menu state: where it opens and what it lists. `reopen` swaps in another list
- * at the same place, for a step such as Move to….
- */
+/** `reopen` swaps in another list at the same place. */
 export function useMenu() {
   const [state, setState] = useState<{ at: MenuAt; items: MenuEntry[]; seq: number } | null>(null);
   const last = useRef<MenuAt>({ x: 0, y: 0 });
@@ -424,10 +414,7 @@ export function menuAtButton(el: HTMLElement, alignRight = false, width = 240): 
     : { x, y: r.bottom + 6 };
 }
 
-/**
- * A popover anchored at a point: a dark card that closes on a click outside
- * or Esc. Position is kept inside the window.
- */
+/** Closes on a click outside or Esc, and stays inside the window. */
 export function Popover({
   at,
   onClose,
@@ -468,7 +455,6 @@ export function Popover({
   );
 }
 
-/** A small question in a card over a dimmed window: a name, a confirmation. */
 export function Dialog({
   title,
   children,
@@ -529,7 +515,7 @@ export function Button({
 
 let fieldIds = 0;
 
-/** A labelled input. The hint describes the field; it isn't part of its name. */
+/** The hint describes the field; it isn't part of its name. */
 export function Field({
   label: name,
   hint,
@@ -563,10 +549,7 @@ export function Kbd({ k }: { k: Shortcut | string }) {
   return <kbd className="c-kbd">{hintText(k)}</kbd>;
 }
 
-/**
- * The status line, for screens without a status bar (sign in). Inside the
- * window, the status bar shows it instead.
- */
+/** The status line, for screens without a status bar. */
 export function Toast() {
   const [t, set] = useAtom(toastAtom);
   if (!t) return null;

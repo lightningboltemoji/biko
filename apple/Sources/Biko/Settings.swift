@@ -1,8 +1,3 @@
-// Settings, in a tab (decisions/biko.md §2.7): account, password, Secret
-// Key, devices and storage. Also export and import. With the notes on this Mac
-// (decisions/embedded.md), there are no other devices, and storage is a folder
-// to show and back up.
-
 import AppKit
 import BikoCore
 import BikoKit
@@ -13,7 +8,6 @@ extension Array {
     subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil }
 }
 
-/// A page in a tab: a title, and sections with their label at the left.
 struct PageShell<Content: View>: View {
     let title: String
     @ViewBuilder let content: () -> Content
@@ -59,7 +53,6 @@ struct SettingsPage: View {
     @State private var new = ""
     @State private var again = ""
     @State private var message: String?
-    // The Secret Key: whether this Mac keeps one, and the add/remove flow.
     @State private var hasKey = false
     @State private var keyMode: KeyMode = .idle
     @State private var keyPassword = ""
@@ -222,7 +215,6 @@ struct SettingsPage: View {
         }
     }
 
-    /// A copy of this Mac's notes folder, made with the server's own backup.
     private func backUp() {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "bikō backup \(Date().formatted(.iso8601.year().month().day()))"
@@ -280,7 +272,6 @@ struct SettingsPage: View {
 
     private func change() async {
         message = nil
-        // The Secret Key, if any, stays as it is.
         let key = hasKey ? SecretKeys.load(username: user, server: host.place) : nil
         let (cur, nxt) = (current, new)
         let r = await host.op { $0.changePassword(op: $1, current: cur, currentSecret: key, new: nxt, newSecret: key) }

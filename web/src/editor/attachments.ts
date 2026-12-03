@@ -1,5 +1,3 @@
-// Decrypted attachments as blob: URLs, cached per space and attachment.
-
 import type { Biko } from "../core/biko";
 import { type AttachmentInfo, ok } from "../core/types";
 
@@ -13,7 +11,6 @@ export function attachmentInfo(biko: Biko, space: string, id: string): Attachmen
   }
 }
 
-/** A blob: URL for an attachment, fetched and decrypted once. */
 export function attachmentUrl(biko: Biko, space: string, id: string): Promise<string> {
   const key = `${space}/${id}`;
   let p = urls.get(key);
@@ -55,7 +52,6 @@ export function humanSize(n: number): string {
   return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${units[i]}`;
 }
 
-/** The attachment ID in an `attachment:<id>` URL. */
 export function attachmentId(url: string): string | null {
   const m = /^attachment:([A-Za-z0-9_-]{22})$/.exec(url.trim());
   return m?.[1] ?? null;

@@ -1,5 +1,3 @@
-//! The unlocked account: its spaces, socket, persistence and timers.
-
 use super::log::{Log, Outgoing};
 use super::space::{Space, SpaceSync, Upload};
 use super::store::{self, AccountRecord, LogRecord, OutboxRecord, SpaceRecord, UploadRecord};
@@ -12,14 +10,12 @@ use crate::protocol::{ClientMsg, Role};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 pub const PING_MS: i64 = 30_000;
-/// Close the socket if nothing arrives for this long.
 pub const SOCKET_TIMEOUT_MS: i64 = 75_000;
 pub const PERSIST_MS: i64 = 1_000;
 pub const MAINTENANCE_MS: i64 = 6 * 3600 * 1000;
 pub const TRASH_DAYS: i64 = 30;
 pub const GC_GRACE_MS: i64 = 7 * 24 * 3600 * 1000;
 
-/// What's known while unlocking, before the account is built.
 pub struct Unlocking {
     pub op: OpId,
     pub account_id: AccountId,
@@ -29,9 +25,7 @@ pub struct Unlocking {
     pub account_key: Key32,
     pub key_bundle: Option<KeyBundle>,
     pub stay: bool,
-    /// A password sign-in on this device: label the session.
     pub fresh_login: bool,
-    /// Just signed up: create the settings space and a first space.
     pub new_account: bool,
 }
 
@@ -70,7 +64,6 @@ pub struct Account {
     pub(crate) status: SyncStatus,
     pub(crate) exports: HashMap<u32, super::blobs::ExportJob>,
     pub(crate) presence: super::share::PresenceState,
-    /// Notes with an editor attached: (space, note).
     pub(crate) open_notes: Vec<(SpaceId, LogId)>,
     /// Lines added and removed between two versions of a note, by (log, seq
     /// before, seq after). Old versions never change, so neither do these.
@@ -109,7 +102,6 @@ impl Account {
         }
     }
 
-    /// Rebuilds spaces, logs, outboxes and uploads from cached records.
     /// Records that fail to open are skipped and rebuilt from the server: a
     /// space missing one of its logs syncs again from cursor 0, since the
     /// server only announces spaces whose cursor is behind.
@@ -231,7 +223,6 @@ impl Account {
         s
     }
 
-    /// Visible spaces in the user's order.
     pub(crate) fn ordered_spaces(&self) -> Vec<SpaceId> {
         let mut order: Vec<SpaceId> = self
             .settings()
@@ -319,7 +310,6 @@ impl Account {
         io.store(key.clone(), store::seal_record(&self.keys.cache, &self.id, &key, r));
     }
 
-    /// Drops a space and everything stored for it.
     pub(crate) fn forget_space(&mut self, io: &mut Io, id: &SpaceId) {
         if let Some(sp) = self.spaces.remove(id) {
             for log in sp.logs.values() {
@@ -340,7 +330,6 @@ impl Account {
 
     // ------------------------------------------------------------ flushing
 
-    /// Seals pending local edits in one log into an outbox entry and sends it.
     pub(crate) fn flush_log(&mut self, io: &mut Io, space: SpaceId, log: LogId, now: i64) {
         let me = self.id;
         let order = self.order;
@@ -402,7 +391,6 @@ impl Account {
         }
     }
 
-    /// Whether appends may go out for this space.
     fn can_send(&self, sp: &Space) -> bool {
         matches!(self.socket, Socket::Open { welcomed: true, .. })
             && !sp.creating
@@ -411,7 +399,6 @@ impl Account {
             && !self.quota_hit
     }
 
-    /// Sends every unsent outbox entry whose blobs are uploaded.
     pub(crate) fn send_outbox(&mut self, io: &mut Io) {
         let ids: Vec<SpaceId> = self.spaces.keys().copied().collect();
         for id in ids {
@@ -425,7 +412,6 @@ impl Account {
                         continue;
                     }
                     o.sent = true;
-                    // Signed edits (spec/envelope.md §8.6).
                     let msg = entry_sig_message(&id, &log.id, &self.id, &entry_hash(&o.sealed));
                     let frame = ClientMsg::Append {
                         space_id: id,
@@ -443,7 +429,6 @@ impl Account {
     // ------------------------------------------------------------ timers
 
     pub(crate) fn tick(&mut self, io: &mut Io, now: i64) {
-        // Flush logs whose debounce ran out.
         let due: Vec<(SpaceId, LogId)> = self
             .spaces
             .values()
@@ -519,7 +504,6 @@ impl Account {
         }
     }
 
-    /// Role of the account in a space.
     pub(crate) fn role(&self, space: &SpaceId) -> Option<Role> {
         self.spaces.get(space).map(|s| s.role)
     }

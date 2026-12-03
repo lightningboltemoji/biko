@@ -1,5 +1,3 @@
-//! Identity keys and the key bundle the server keeps (spec/envelope.md §8.1).
-
 use super::envelope::{Padding, open, seal};
 use super::{Key32, ad, hpke, kdf};
 use crate::Error;
@@ -9,7 +7,6 @@ use rand_core::{CryptoRng, RngCore};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroize;
 
-/// A member's long-term keys: X25519 for receiving space keys, Ed25519 for signing.
 #[derive(Clone)]
 pub struct Identity {
     x25519_secret: Key32,
@@ -61,8 +58,6 @@ impl Identity {
     }
 }
 
-/// What an entry's author signs (spec/envelope.md §8.6): the entry's place,
-/// its author, and the BLAKE3 hash of its sealed bytes.
 pub fn entry_sig_message(
     space: &SpaceId,
     log: &LogId,
@@ -83,7 +78,6 @@ pub fn entry_hash(sealed: &[u8]) -> [u8; 32] {
     *blake3::hash(sealed).as_bytes()
 }
 
-/// Checks an entry signature; `sig` of any length other than 64 fails.
 pub fn verify_entry(
     ed25519_public: &[u8; 32],
     space: &SpaceId,
@@ -96,9 +90,6 @@ pub fn verify_entry(
     verify(ed25519_public, &entry_sig_message(space, log, author, sealed_hash), &sig)
 }
 
-/// What a space's owner signs when sealing an epoch key to a member
-/// (spec/envelope.md §8.4): the space, the epoch, the recipient, and the
-/// BLAKE3 hash of the sealed key.
 pub fn keyring_sig_message(
     space: &SpaceId,
     epoch: u32,
@@ -115,7 +106,6 @@ pub fn keyring_sig_message(
     m
 }
 
-/// Signs a sealed space key as the space's owner.
 pub fn sign_keyring(
     owner: &Identity,
     space: &SpaceId,
@@ -126,7 +116,6 @@ pub fn sign_keyring(
     owner.sign(&keyring_sig_message(space, epoch, recipient, &entry_hash(sealed))).to_vec()
 }
 
-/// Checks the owner's signature on a sealed space key.
 pub fn verify_keyring(
     owner_ed25519: &[u8; 32],
     space: &SpaceId,
@@ -146,7 +135,6 @@ pub fn verify(ed25519_public: &[u8; 32], msg: &[u8], sig: &[u8; 64]) -> bool {
         .unwrap_or(false)
 }
 
-/// What the server stores for an account besides its OPAQUE record.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct KeyBundle {
     pub v: u8,
@@ -211,7 +199,7 @@ impl KeyBundle {
         Key32::from_slice(&k).ok_or(Error::Malformed)
     }
 
-    /// Opens the identity keys and checks they match the published public keys.
+    /// Also checks the keys match the published public keys.
     pub fn open_identity(
         &self,
         account: &AccountId,

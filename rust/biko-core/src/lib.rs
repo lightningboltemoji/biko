@@ -1,9 +1,3 @@
-//! biko-core: everything that must behave the same on every platform.
-//!
-//! Crypto and envelope formats, OPAQUE, the CRDT documents, protocol types and
-//! the sans-IO sync engine. No I/O happens here: hosts perform the effects the
-//! engine asks for and feed the results back in.
-
 pub mod crypto;
 pub mod doc;
 pub mod engine;

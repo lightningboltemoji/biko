@@ -1,6 +1,5 @@
-// What can be done to a workspace's notes and folders. Browse, folder tabs,
-// pinned folders, Go to and the shortcuts all go through here, so each offers
-// the same things in the same words (decisions/biko.md §2.4).
+// Browse, folder tabs, pinned folders, Go to and the shortcuts all act
+// through here, so each offers the same things in the same words.
 
 import { useSetAtom } from "jotai";
 import type { NewNoteText, SortOrder, SpaceSummary, TreeItem } from "../core/types";
@@ -21,7 +20,7 @@ export function noteSlot(items: TreeItem[], parent: string | null): string | und
   return items.find((i) => (i.parent ?? null) === parent && i.kind === "folder")?.id;
 }
 
-/** A node and everything under it. Items come depth first. */
+/** Relies on `items` coming depth first. */
 export function subtree(items: TreeItem[], id: string): Set<string> {
   const out = new Set([id]);
   const at = items.findIndex((i) => i.id === id);
@@ -34,7 +33,6 @@ export function subtree(items: TreeItem[], id: string): Set<string> {
   return out;
 }
 
-/** The sibling after `it` (past its subtree), for putting it back where it was. */
 export function nextSibling(items: TreeItem[], it: TreeItem): string | undefined {
   const idx = items.indexOf(it);
   for (let i = idx + 1; i < items.length; i++) {
@@ -45,18 +43,16 @@ export function nextSibling(items: TreeItem[], it: TreeItem): string | undefined
   return undefined;
 }
 
-/** A folder's name for a sentence: “Work”, or the workspace. */
 function placeName(items: TreeItem[], parent: string | null, space: string): string {
   const f = parent ? items.find((i) => i.id === parent) : undefined;
   return f ? f.title : space;
 }
 
-/** The link to a note, opening at a heading when one is given. */
 export function noteLink(space: string, note: string, slug?: string): string {
   return `${location.origin}/${space}/${note}${slug ? `#${slug}` : ""}`;
 }
 
-/** The actions for one workspace's items; with no workspace (still loading) nothing is writable. */
+/** With no workspace yet (still loading), nothing is writable. */
 export function useActions(space: SpaceSummary | undefined, items: TreeItem[]) {
   const toast = useSetAtom(toastAtom);
   const setOverlay = useSetAtom(overlayAtom);
@@ -82,7 +78,6 @@ export function useActions(space: SpaceSummary | undefined, items: TreeItem[]) {
     else if (it.note) openNote(it.note, newTab);
   };
 
-  /** What a new note in `parent` starts as: its folder's template filled in, if it has one. */
   const startingText = (parent: string | null, title?: string): NewNoteText | null => {
     try {
       return biko().engine.newNoteText(
@@ -97,11 +92,7 @@ export function useActions(space: SpaceSummary | undefined, items: TreeItem[]) {
     }
   };
 
-  /**
-   * A new note in a folder, opened in a tab: its folder's template filled in,
-   * or an empty title line ("# ") for the first thing typed, since a note's
-   * title is its leading heading. Closed as it was made, it's discarded.
-   */
+  /** Without a template, a note starts on an empty title line ("# "). */
   const newNote = (parent: string | null, body?: string) =>
     run(() => {
       const start = body ? null : (startingText(parent) ?? { text: "# ", cursor: 2 });
@@ -117,7 +108,6 @@ export function useActions(space: SpaceSummary | undefined, items: TreeItem[]) {
       return made.note;
     });
 
-  /** A note titled `title`, as Go to's "Create note “…”" makes it, with its folder's template's body. */
   const newNoteTitled = (parent: string | null, title: string) =>
     run(() => {
       const text = startingText(parent, title)?.text ?? `# ${title}\n\n`;
@@ -135,14 +125,8 @@ export function useActions(space: SpaceSummary | undefined, items: TreeItem[]) {
   const setSort = (folder: string | null, sort: SortOrder | null) =>
     run(() => biko().call((e) => e.setFolderSort(s, folder ?? undefined, sort ?? undefined)));
 
-  /** Opens a folder's (or the workspace's) settings: sort order and new-note template. */
   const folderSettings = (folder: string | null) => setOverlay({ kind: "folderSettings", folder });
 
-  /**
-   * Puts `ids` just before `before` among `parent`'s children (last with no
-   * `before`), for arranging a folder by hand. Anything that changed folder
-   * says so in the status bar, with Undo.
-   */
   const arrange = (ids: string[], parent: string | null, before: string | undefined) => {
     const moving = ids
       .map(byId)
@@ -178,7 +162,6 @@ export function useActions(space: SpaceSummary | undefined, items: TreeItem[]) {
     });
   };
 
-  /** A new folder, then a name for it. */
   const newFolder = (parent: string | null) =>
     run(() => {
       const id = biko().call((e) =>
@@ -196,10 +179,6 @@ export function useActions(space: SpaceSummary | undefined, items: TreeItem[]) {
     if (it && v && v !== it.title) run(() => biko().call((e) => e.renameNode(s, id, v)));
   };
 
-  /**
-   * Moves items into a folder (or the top), and says where they went in the
-   * status bar, with Undo to put each back in its old place.
-   */
   const moveTo = (ids: string[], parent: string | null) => {
     const moving = ids
       .map(byId)
@@ -241,7 +220,6 @@ export function useActions(space: SpaceSummary | undefined, items: TreeItem[]) {
     });
   };
 
-  /** Moves to the trash, with Undo. Tabs showing what went close. */
   const trash = (ids: string[]) => {
     const going = ids.map(byId).filter((it): it is TreeItem => Boolean(it));
     if (!going.length) return;
@@ -319,7 +297,6 @@ export function useActions(space: SpaceSummary | undefined, items: TreeItem[]) {
 
   const history = (note: string) => open({ kind: "note", space: s, note, history: true });
 
-  /** One menu per item, wherever it's opened from (decisions/biko.md §2.4). */
   const menuFor = (it: TreeItem): MenuEntry[] => {
     const folderEntries: MenuEntry[] =
       it.kind === "folder"

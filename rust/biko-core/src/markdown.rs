@@ -1,7 +1,3 @@
-//! Markdown constructs with their source ranges, for the Mac editor's styling
-//! (spec/markdown.md §5). The web editor finds the same spans with Lezer; both
-//! are checked against `spec/fixtures/markdown.json`.
-
 use crate::doc::text::utf16_len;
 use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, LinkType, Options, Parser, Tag, TagEnd};
 use serde::{Deserialize, Serialize};
@@ -17,7 +13,6 @@ pub enum SpanKind {
     Link,
     Image,
     Autolink,
-    /// A bare URL or email address (GFM's extended autolinks).
     Url,
     Bullet,
     Ordered,
@@ -28,7 +23,7 @@ pub enum SpanKind {
     Table,
 }
 
-/// One construct. Offsets are UTF-16 code units.
+/// Offsets are UTF-16 code units.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Span {
     pub kind: SpanKind,
@@ -51,7 +46,6 @@ impl Span {
     }
 }
 
-/// Converts byte offsets to UTF-16 quickly for increasing positions.
 struct Utf16Map<'a> {
     text: &'a str,
 }
@@ -62,7 +56,6 @@ impl Utf16Map<'_> {
     }
 }
 
-/// Trims trailing newlines (and spaces) from a byte range.
 fn trim_end(text: &str, from: usize, mut to: usize) -> usize {
     while to > from && matches!(text.as_bytes()[to - 1], b'\n' | b'\r' | b' ' | b'\t') {
         to -= 1;
@@ -89,7 +82,6 @@ fn is_word(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
 
-/// `[\w-]+` at `at`: its end.
 fn label_end(b: &[u8], at: usize, end: usize) -> usize {
     let mut i = at;
     while i < end && (is_word(b[i]) || b[i] == b'-') {
@@ -248,9 +240,7 @@ fn bare_urls(text: &str, from: usize, to: usize, out: &mut Vec<(usize, usize, St
 
 /// A list item, for finding the empty ones pulldown-cmark doesn't.
 struct Item {
-    /// Where its first line ends.
     first_end: usize,
-    /// Where the item ends.
     end: usize,
     level: usize,
     /// Its content's column, from the start of its line.
@@ -360,7 +350,6 @@ pub fn spans(text: &str) -> Vec<Span> {
                     open_end += 1;
                 }
                 let mut marks = vec![(u(s), u(open_end))];
-                // A closing run of #s preceded by a space.
                 let body = &text[open_end..end];
                 let without = body.trim_end_matches('#');
                 if without.len() < body.len()
@@ -454,7 +443,6 @@ pub fn spans(text: &str) -> Vec<Span> {
                     mark_end += 1;
                 }
                 let kind = if checked.is_some() {
-                    // Through the box and the space after it.
                     let close =
                         text[mark_end..end].find(']').map_or(mark_end, |i| mark_end + i + 1);
                     mark_end =
@@ -467,7 +455,6 @@ pub fn spans(text: &str) -> Vec<Span> {
                 };
                 let mut sp = Span::new(kind, u(s), u(end), vec![(u(s), u(mark_end))]);
                 sp.checked = checked;
-                // How deeply the item is nested: 1 in a top-level list.
                 sp.level = Some(lists.len().min(u8::MAX as usize) as u8);
                 out.push(sp);
                 let start = text[..s].rfind('\n').map_or(0, |n| n + 1);

@@ -1,7 +1,4 @@
-// The web build's hash (spec/reproducible-builds.md): SHA-256 of a manifest
-// listing every file under dist/ as `<sha256>  <path>`, one per line, sorted
-// by path. biko-server computes the same over what it embeds and reports it
-// at /v1/info as `web_build`; scripts/pages.mjs puts it in config.json.
+// The web build's hash, as spec/reproducible-builds.md defines it.
 //
 //   node scripts/build-hash.mjs            # prints the hash
 //   node scripts/build-hash.mjs --manifest # prints the manifest, then the hash
@@ -22,7 +19,7 @@ function walk(dir) {
 
 export const sha256 = (b) => createHash("sha256").update(b).digest("hex");
 
-/** The manifest of `paths` (relative, `/`-separated) under `dir`, and its hash. */
+/** `paths` are relative to `dir` and `/`-separated. */
 export function manifestOf(
   dir,
   paths = walk(dir).map((p) => relative(dir, p).split(sep).join("/")),

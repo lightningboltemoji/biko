@@ -1,5 +1,3 @@
-//! The socket, server messages, catch-up and the space list (PLAN §8.1–8.5).
-
 use super::account::{Account, PING_MS, SOCKET_TIMEOUT_MS, Socket};
 use super::log::{Incoming, Log};
 use super::space::{Space, SpaceSync};
@@ -18,14 +16,12 @@ use crate::protocol::{
 use std::collections::{BTreeMap, HashSet};
 
 impl Account {
-    /// Called once the account is unlocked.
     pub(crate) fn start(&mut self, io: &mut Io, now: i64, fresh_login: bool, new_account: bool) {
         if new_account {
             self.create_space(io, now, 0, "", true);
             let notes = self.create_space(io, now, 0, "Notes", false);
             let _ = notes;
         }
-        // Spaces created offline in an earlier session: ask again.
         let creating: Vec<SpaceId> =
             self.spaces.values().filter(|s| s.creating).map(|s| s.id).collect();
         for id in creating {
@@ -132,10 +128,7 @@ impl Account {
                 self.socket = Socket::Open { welcomed: true, last_rx: now, last_ping: now };
                 let ids: Vec<SpaceId> = self.spaces.keys().copied().collect();
                 self.subscribe(io, ids.clone());
-                // Once a session, each space checks every log against a full
-                // listing (§8.5). The server only announces spaces whose cursor
-                // is behind, so a cache that lost a log some other way would
-                // otherwise never notice.
+                // A full listing once a session catches a log the cache lost.
                 for id in ids {
                     if self.spaces.get(&id).is_some_and(|s| !s.verified && !s.creating) {
                         self.start_catchup(io, id, true);
@@ -210,7 +203,6 @@ impl Account {
                 });
             }
             "forbidden" => {
-                // Not allowed to write here any more: these edits can't be sent.
                 io.emit(Event::Banner {
                     kind: BannerKind::WriteRefused,
                     space: Some(space),
@@ -229,7 +221,6 @@ impl Account {
         let _ = now;
     }
 
-    /// Applies whatever can be applied in a log and reports the effects.
     pub(crate) fn drain_log(
         &mut self,
         io: &mut Io,
@@ -347,7 +338,6 @@ impl Account {
             return self.retry_later(space, now);
         };
         let Some(sp) = self.spaces.get_mut(&space) else { return };
-        // Rollback checks (§8.5).
         let mut rolled_back = resp.cursor < sp.cursor;
         for h in &resp.logs {
             if let Some(l) = sp.logs.get(&h.id)
@@ -378,7 +368,6 @@ impl Account {
             return self.rollback(io, space, now);
         }
         if full && sp.rollback {
-            // The server has caught back up with everything we've seen.
             sp.rollback = false;
             sp.persist_dirty = true;
             io.emit(Event::Banner {
@@ -414,7 +403,6 @@ impl Account {
         }
     }
 
-    /// Fetches a log from its checkpoint or from `last_seq`.
     pub(crate) fn fetch_log(&mut self, io: &mut Io, space: SpaceId, log_id: LogId) {
         let Some(log) = self.spaces.get_mut(&space).and_then(|s| s.logs.get_mut(&log_id)) else {
             return;
@@ -539,7 +527,6 @@ impl Account {
                 io.emit(Event::SpacesChanged);
             }
             sp.sync = SpaceSync::Idle;
-            // Check again later, with a full listing.
             sp.verified = false;
             sp.retry_at = now + 60_000;
         }
@@ -581,11 +568,11 @@ impl Account {
     }
 
     /// The keyring entries of a listing this account can trust: sealed to us
-    /// and signed by the space's owner (spec/envelope.md §8.4). The owner is
-    /// pinned in the settings document the first time a space appears, so the
-    /// server can't name another one later, or on another device. `None`
-    /// means "not yet": a shared space met before the settings document has
-    /// loaded waits, since that's where the pins live.
+    /// and signed by the space's owner. The owner is pinned in the settings
+    /// document the first time a space appears, so the server can't name
+    /// another one later, or on another device. `None` means "not yet": a
+    /// shared space met before the settings document has loaded waits, since
+    /// that's where the pins live.
     fn trusted_keyring(&mut self, info: &SpaceInfo, now: i64) -> Option<Vec<KeyringEntry>> {
         let claimed = info.owner.account_id;
         let pinned = self.settings().and_then(|s| s.space_owner(&info.id));
@@ -651,7 +638,6 @@ impl Account {
         let mut new_ids = Vec::new();
         let mut rekeyed = Vec::new();
         for info in list {
-            // Keys the space's owner didn't sign are never used (§8.4).
             let trusted = self.trusted_keyring(&info, now);
             let keyring = trusted.clone().unwrap_or_default();
             match self.spaces.get_mut(&info.id) {
@@ -691,7 +677,6 @@ impl Account {
                 }
             }
         }
-        // Spaces that vanished: deleted, or we were removed.
         let gone: Vec<SpaceId> = self
             .spaces
             .values()
@@ -701,7 +686,6 @@ impl Account {
         for id in gone {
             self.forget_space(io, &id);
         }
-        // Spaces created offline that the server never got.
         let unsent: Vec<SpaceId> = self
             .spaces
             .values()
@@ -731,7 +715,6 @@ impl Account {
         io.emit(Event::SpacesChanged);
     }
 
-    /// Makes sure the settings document lists every space we can see.
     pub(crate) fn ensure_space_order(&mut self, now: i64) {
         let Some(settings) = self.spaces.get(&self.settings_id) else { return };
         if !settings.ready {
@@ -757,7 +740,6 @@ impl Account {
         }
     }
 
-    /// Creates a space here and asks the server to create it.
     pub(crate) fn create_space(
         &mut self,
         io: &mut Io,
@@ -936,9 +918,7 @@ impl Account {
         }
     }
 
-    /// Called after the index of a space changes (local or remote).
     pub(crate) fn index_changed(&mut self, io: &mut Io, space: SpaceId, now: i64) {
-        // Notes the index references but we've never fetched: start them.
         let Some(sp) = self.spaces.get_mut(&space) else { return };
         let Some(ix) = sp.index() else { return };
         let notes: Vec<LogId> = ix.notes().into_iter().filter_map(|(_, d)| d.note).collect();
@@ -948,7 +928,6 @@ impl Account {
         let _ = (io, now);
     }
 
-    /// Drops a document locally (purged or deleted).
     pub(crate) fn drop_log(&mut self, io: &mut Io, space: SpaceId, log: LogId) {
         if let Some(sp) = self.spaces.get_mut(&space)
             && let Some(l) = sp.logs.remove(&log)

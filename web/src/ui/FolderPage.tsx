@@ -1,7 +1,3 @@
-// A folder tab (decisions/biko.md §2.4): the folder's notes and subfolders in
-// a table with previews, last changes and word counts; filter, sort, select
-// several, and drag rows onto a pinned folder or a path segment to move them.
-
 import { useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SpaceSummary, TreeItem } from "../core/types";
@@ -23,7 +19,6 @@ import { ago, colorOf, initial } from "./people";
 import { menuAtButton, useMenu } from "./primitives";
 import { DRAG_NODE } from "./TabStrip";
 
-/** Who a workspace is shared with, as the design writes it. */
 export function SharedWith({ space }: { space: SpaceSummary }) {
   const members = useMembers(space.id);
   const me = useAtomValue(authAtom).accountId;
@@ -62,7 +57,7 @@ export function FolderPage({
   const setOverlay = useSetAtom(overlayAtom);
   const it = items.find((i) => i.id === folder);
   const [filter, setFilter] = useState("");
-  // The folder's own order, shared with the workspace: biko-core sorts the tree by it.
+  // biko-core sorts the tree by it.
   const settings = useFolderSettings(space.id, folder);
   const sort = settings?.sort ?? "manual";
   const [sel, setSel] = useState<Set<string>>(new Set());
@@ -81,7 +76,6 @@ export function FolderPage({
     kids.filter((k) => k.note).map((k) => k.note as string),
   );
 
-  // Selection forgets rows that went away.
   useEffect(() => {
     setSel((s) => {
       const ids = new Set(kids.map((k) => k.id));
@@ -90,7 +84,6 @@ export function FolderPage({
     });
   }, [kids]);
 
-  // "/" filters; Esc clears the selection.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;

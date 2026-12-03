@@ -30,7 +30,6 @@ test("two browsers edit one note offline, reconnect, and converge", async ({ bro
   await goTo(b.page, "Shared");
   await expect.poll(() => editorText(b.page)).toBe("# Shared\n\nstart\n");
 
-  // Both go offline and edit.
   await a.context.setOffline(true);
   await b.context.setOffline(true);
   await expect(a.page.getByRole("status").filter({ hasText: "offline" })).toBeVisible();
@@ -89,7 +88,6 @@ test("plaintext canary never reaches the server's data folder", async ({ browser
   await signUp(a.page, user, PW);
   await newNote(a.page);
   await a.page.keyboard.insertText(`# ${canary} title\n\nbody ${canary} text\n`);
-  // A folder and a workspace with the canary in their names.
   await a.page.keyboard.press("ControlOrMeta+Alt+Shift+KeyN");
   await a.page.getByRole("textbox", { name: "Name" }).fill(`${canary} folder`);
   await a.page.keyboard.press("Enter");

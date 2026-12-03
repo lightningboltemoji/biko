@@ -1,5 +1,3 @@
-//! History: sessions, preview with differences, restore (PLAN §9.1).
-
 use super::account::Account;
 use super::log::{Incoming, Log, LogDoc, Signers, check_entry, decode_vv, recheck, update_end_vv};
 use super::store::{HistoryPoint, SigCheck};
@@ -18,17 +16,14 @@ use crate::protocol::{EntriesResp, limits};
 use loro::VersionVector;
 use std::collections::{BTreeMap, HashMap};
 
-/// A session ends after five minutes without an edit.
 pub const SESSION_GAP_MS: i64 = 5 * 60 * 1000;
 
 fn no_log() -> Error {
     Error::Other("no such document".into())
 }
 
-/// Groups history points into sessions, newest first. A session is one
-/// author, no gap over five minutes, and one verification state, so a forged
-/// entry never hides among its claimed author's real ones. `verified` settles
-/// each point, checking pending signatures with the keys known now.
+/// Newest first. Sessions also split where verification changes, so a forged
+/// entry never hides among its claimed author's real ones.
 pub fn sessions(
     points: &[HistoryPoint],
     name: impl Fn(&AccountId) -> String,
@@ -75,7 +70,6 @@ pub fn sessions(
     out
 }
 
-/// Whether a point's signature checks out with the keys known now.
 fn is_verified(space: &SpaceId, log: &LogId, p: &HistoryPoint, signers: &Signers) -> bool {
     recheck(space, log, &p.author, &p.check, signers) == SigCheck::Verified
 }
@@ -139,7 +133,6 @@ fn add_line_stats(
 }
 
 impl Account {
-    /// A log's sessions, named and with their line counts.
     fn session_list(&mut self, space: &SpaceId, log_id: &LogId) -> Vec<HistorySession> {
         let mut cache = std::mem::take(&mut self.line_stats);
         let list = self.sessions_counted(space, log_id, &mut cache);
@@ -250,8 +243,8 @@ impl Account {
 }
 
 impl Engine {
-    /// The sessions of a note (or of the space's index, with `note: None`).
-    /// Older entries are fetched first if this device started from a snapshot.
+    /// `note: None` is the space's index. Older entries are fetched first if
+    /// this device started from a snapshot.
     pub fn history(&mut self, op: OpId, space: &SpaceId, note: Option<LogId>) {
         let space = *space;
         let r = self.with_account(|a, io, _| {
@@ -280,7 +273,7 @@ impl Engine {
         }
     }
 
-    /// A note as it was after entry `seq`, with what changed since `base_seq`.
+    /// The note after entry `seq`, marked against `base_seq`.
     pub fn history_preview(
         &self,
         space: &SpaceId,
@@ -304,8 +297,7 @@ impl Engine {
         })
     }
 
-    /// Names the version after entry `seq` of a note (an empty name removes
-    /// it). The name lives in the space's index, so every member sees it.
+    /// An empty name removes it.
     pub fn name_version(
         &mut self,
         space: &SpaceId,
@@ -325,7 +317,6 @@ impl Engine {
         .unwrap_or_else(|| Err(Error::Other("locked".into())))
     }
 
-    /// Makes the note match an old version, as a new edit (so it can be undone).
     pub fn restore_version(
         &mut self,
         space: &SpaceId,
@@ -349,7 +340,7 @@ impl Engine {
         .unwrap_or_else(|| Err(Error::Other("locked".into())))
     }
 
-    /// The tree as it was after index entry `seq`, trashed nodes included.
+    /// Trashed nodes included.
     pub fn index_preview(&self, space: &SpaceId, seq: u64) -> Result<Vec<TreeItem>, Error> {
         let a = self.account.as_ref().ok_or_else(no_log)?;
         let sp = a.spaces.get(space).ok_or_else(no_log)?;
@@ -361,8 +352,6 @@ impl Engine {
         Ok(items)
     }
 
-    /// Brings a node back as it was in index version `seq`: recreated if it
-    /// was deleted, otherwise renamed, moved and restored to match.
     pub fn restore_node_version(
         &mut self,
         space: &SpaceId,

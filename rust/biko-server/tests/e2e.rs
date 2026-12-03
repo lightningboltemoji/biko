@@ -1,13 +1,11 @@
-//! End-to-end: the real engine against the real server.
-
 mod common;
 use biko_core::engine::{Event, HttpBody, Method, OpResult};
 use biko_server::embedded::{Embedded, OpenError};
 use common::*;
 
 /// Runs a scenario twice: against a server on a port, and against the one the
-/// Mac app hosts in process (decisions/embedded.md). The tests are
-/// `<scenario>::network` and `<scenario>::in_process`.
+/// Mac app hosts in process. The tests are `<scenario>::network` and
+/// `<scenario>::in_process`.
 macro_rules! both {
     ($name:ident) => {
         mod $name {
@@ -31,7 +29,6 @@ async fn signup_create_and_sync_to_second_device(kind: Kind) {
     let r = sign_up(&mut a, "alice", "correct horse battery", None).await;
     assert!(is_ok(&r), "{r:?}");
     assert!(a.unlocked());
-    // Signup creates a first space called "Notes".
     let spaces = a.engine.spaces();
     assert_eq!(spaces.len(), 1, "{spaces:?}");
     assert_eq!(spaces[0].name, "Notes");
@@ -47,7 +44,6 @@ async fn signup_create_and_sync_to_second_device(kind: Kind) {
     assert_eq!(tree.len(), 2);
     assert_eq!(tree[1].title, "API sketch", "heading becomes the title");
 
-    // A second device signs in and catches up.
     let mut b = Device::new("b", &server);
     let r = sign_in(&mut b, "alice", "correct horse battery").await;
     assert!(is_ok(&r), "{r:?}");
@@ -59,7 +55,6 @@ async fn signup_create_and_sync_to_second_device(kind: Kind) {
     assert_eq!(t, vec!["Server", "API sketch"]);
     assert_eq!(b.text(&space, &note), "# API sketch\n\nEverything sits under /v1.");
 
-    // Live: b opens the note, a types, b's editor gets the change.
     b.engine.open_note(&space, &note).unwrap();
     let len = a.text(&space, &note).encode_utf16().count();
     a.type_text(&space, &note, len, " More.");
@@ -120,7 +115,6 @@ async fn a_web_app_deployed_elsewhere_gets_cors_and_no_pages() {
         http.get(url("/v1/info")).header("Origin", WEB).send().await.unwrap().json().await.unwrap();
     assert_eq!(info["web_build"], "", "the deployed app reports its own build");
 
-    // The API itself works as ever: invite-only signup, then sync.
     let mut a = Device::new("a", &server);
     let r = sign_up(&mut a, "alice", "pw", Some(server.invite(1))).await;
     assert!(is_ok(&r), "{r:?}");
@@ -182,7 +176,6 @@ async fn two_devices_edit_offline_and_converge(kind: Kind) {
     a.type_text(&space, &note, 0, "from a\n");
     let end = b.text(&space, &note).encode_utf16().count();
     b.type_text(&space, &note, end, "from b\n");
-    // Both also retitle and restructure while apart.
     a.engine.create_folder(&space, None, None, "A folder").unwrap();
     b.engine.create_folder(&space, None, None, "B folder").unwrap();
     settle(&mut [&mut a, &mut b]).await;
@@ -371,7 +364,6 @@ async fn server_rollback_is_detected_and_recovers() {
     let new = backups.path().join("new");
     biko_server::admin::backup(&server.data(), &new).await.unwrap();
 
-    // The operator restores the old database.
     server.kill();
     restore_db(&server, &old);
     server.start();
@@ -389,12 +381,10 @@ async fn server_rollback_is_detected_and_recovers() {
     assert!(warned, "rollback banner");
     assert!(a.engine.spaces().iter().find(|s| s.id == space).unwrap().rollback);
     assert_eq!(a.text(&space, &note), "v1\nv2\n", "local state kept");
-    // Editing continues, but nothing is sent to that space.
     a.type_text(&space, &note, 0, "x");
     settle_for(&mut [&mut a], 200).await;
     assert!(a.pending() > 0);
 
-    // The right backup comes back: the warning clears and the edit goes out.
     server.kill();
     restore_db(&server, &new);
     server.start();
@@ -442,7 +432,6 @@ async fn sharing_roles_and_rotation() {
         "both see the same safety code"
     );
 
-    // Bob edits; alice sees it.
     b.type_text(&space, &note, b.text(&space, &note).encode_utf16().count(), "from bob\n");
     settle(&mut [&mut a, &mut b]).await;
     assert!(a.text(&space, &note).contains("from bob"));
@@ -566,7 +555,6 @@ async fn new_device_loads_from_a_checkpoint_and_sees_history() {
     assert!(!sessions.is_empty());
     let total: usize = sessions.iter().map(|s| s.entries).sum();
     assert!(total >= 500, "older entries were fetched for the timeline: {total}");
-    // The oldest session previews as a prefix of the text.
     let first = sessions.last().unwrap();
     let p = c.engine.history_preview(&space, &note, first.seq, 0).unwrap();
     assert!(expected.starts_with(&p.text), "{:?}", &p.text[..p.text.len().min(40)]);
@@ -611,7 +599,6 @@ async fn secret_key_is_needed_to_sign_in_and_can_change() {
     a.type_text(&space, &note, 0, "# Kept\nbody");
     settle(&mut [&mut a]).await;
 
-    // The password alone, or with another key, doesn't sign in.
     let mut b = Device::new("b", &server);
     let r = sign_in(&mut b, "alice", "weak").await;
     assert!(matches!(&r, OpResult::Error { code, .. } if code == "login_failed"), "{r:?}");
@@ -622,7 +609,6 @@ async fn secret_key_is_needed_to_sign_in_and_can_change() {
     );
     let r = sign_in_with(&mut b, "alice", "weak", Some("M1-not-a-key")).await;
     assert!(matches!(&r, OpResult::Error { code, .. } if code == "bad_secret_key"), "{r:?}");
-    // Typed loosely, it still works.
     let loose = key.to_lowercase().replace('-', " ");
     assert!(is_ok(&sign_in_with(&mut b, "alice", "weak", Some(&loose)).await));
     settle(&mut [&mut a, &mut b]).await;
@@ -848,7 +834,6 @@ async fn signed_edits_verify_and_forged_authorship_shows() {
         let OpResult::History(s) = r else { panic!("{r:?}") };
         s
     };
-    // Each side verifies the other's edits.
     for d in [&mut a, &mut b] {
         let op = history(d);
         let s = sessions(wait_op(d, op).await);
@@ -1028,7 +1013,6 @@ async fn a_log_missing_from_a_current_cache_is_fetched_again() {
     assert_eq!(a2.text(&space, &note), "kept on the server");
 }
 
-/// Bob's account keys as the server holds them.
 async fn keys_in_db(
     db: &sqlx::SqlitePool,
     account: &biko_core::ids::AccountId,
@@ -1189,7 +1173,6 @@ async fn a_session_token_alone_cant_change_the_password() {
         .await
         .unwrap();
     assert_eq!(r.status(), 403);
-    // The owner, who knows the password, still can.
     let op = a.op();
     a.engine.change_password(op, "pw", None, "pw2", None);
     let r = wait_op(&mut a, op).await;
@@ -1198,9 +1181,6 @@ async fn a_session_token_alone_cant_change_the_password() {
     assert!(is_ok(&sign_in(&mut b, "alice", "pw2").await));
 }
 
-/// What the Console interface reads off the engine (decisions/biko.md §3):
-/// each note's last change and unread state, pins that follow the account,
-/// authors per line, named versions with line counts, duplicates.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn console_activity_pins_versions_and_copies() {
     let server = TestServer::new(true);
@@ -1222,7 +1202,6 @@ async fn console_activity_pins_versions_and_copies() {
     let alice = a.engine.account_id().unwrap();
     let bob = b.engine.account_id().unwrap();
 
-    // Bob hasn't looked at alice's note yet.
     let r = row(&b);
     assert_eq!(r.changed_by, Some(alice));
     assert_eq!(r.changed_by_name.as_deref(), Some("alice"));
@@ -1253,7 +1232,6 @@ async fn console_activity_pins_versions_and_copies() {
     let r = row(&a);
     assert!(r.unread && r.changed_by_name.as_deref() == Some("bob"));
 
-    // Authors per line.
     let lines = a.engine.blame(&space, &note).unwrap();
     let who: Vec<Option<&str>> = lines.iter().map(|l| l.name.as_deref()).collect();
     assert_eq!(who, vec![Some("alice"), Some("alice"), Some("alice"), Some("bob"), None]);
@@ -1289,7 +1267,6 @@ async fn console_activity_pins_versions_and_copies() {
     let p = b.engine.history_preview(&space, &note, newest.seq, newest.first_seq - 1).unwrap();
     assert_eq!(p.sections.len(), 1, "{:?}", p.sections);
 
-    // Copies land after the original with " copy" on the title.
     let (copy, copy_log) = a.engine.duplicate_note(&space, &node).unwrap();
     assert!(a.text(&space, &copy_log).starts_with("# Plan copy\nfrom alice\n"));
     let order: Vec<String> = a.engine.tree(&space).into_iter().map(|i| i.id).collect();

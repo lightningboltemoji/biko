@@ -16,7 +16,6 @@ let package = Package(
         .binaryTarget(name: "BikoCoreFFI", path: "BikoCore.xcframework"),
         // UniFFI's generated Swift for it.
         .target(name: "BikoCore", dependencies: ["BikoCoreFFI"], path: "Sources/BikoCore"),
-        // Everything but the views: the engine host, storage, Keychain, models, editor logic.
         .target(
             name: "BikoKit",
             dependencies: ["BikoCore", .product(name: "GRDB", package: "GRDB.swift")],

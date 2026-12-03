@@ -1,5 +1,3 @@
-//! Signup, login (OPAQUE), password changes, sessions and `/me` (PLAN §11.1).
-
 use crate::state::{
     ApiError, ApiResult, Auth, Peer, PendingLogin, State, client_ip, hash, new_token, now_ms,
     parse_id,
@@ -251,7 +249,6 @@ pub async fn reauth(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// How long a password proof lasts for changing it.
 const REAUTH_MS: i64 = 10 * 60 * 1000;
 
 async fn require_reauth(st: &State, auth: &Auth) -> ApiResult<()> {
@@ -289,8 +286,6 @@ pub async fn password_start(
     Ok(Json(PasswordStartResp { registration_response: response }))
 }
 
-/// Swaps the OPAQUE record and the wrapped account key together, and signs
-/// every other device out.
 pub async fn password_finish(
     axum::extract::State(st): axum::extract::State<State>,
     auth: Auth,
@@ -404,7 +399,6 @@ pub async fn delete_session(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// The quota for an account: its own, else the server default; 0 = unlimited.
 pub fn effective_quota(st: &State, own: Option<i64>) -> Option<u64> {
     match own.map(|q| q as u64).or(st.cfg.default_quota) {
         Some(0) | None => None,

@@ -1,10 +1,3 @@
-// A folder's settings, or the workspace's (decisions/biko.md §2.4): what a
-// new note in it starts as. It applies to the folders inside it too, unless
-// they set their own, and lives in the workspace's index, so everyone in it
-// shares it. Its sort order is set from the Sort menu beside the columns and
-// on the folder's page, not here. The web's FolderSettings.tsx is the same
-// dialog.
-
 import AppKit
 import BikoCore
 import BikoKit
@@ -51,9 +44,6 @@ struct FolderSettingsSheet: View {
 
     private var workspace: String { model.currentSpace?.name ?? "" }
 
-    /// The placeholders and date tokens, each with what it makes now. They
-    /// come from biko-core, which fills templates in, so the web's dialog
-    /// says the same.
     private var guide: TemplateGuide? {
         let c = deviceClock()
         return decodeJSON(TemplateGuide.self, templateGuide(folder: name, workspace: workspace, nowMs: c.now, offsetMinutes: c.offset))
@@ -112,16 +102,12 @@ struct FolderSettingsSheet: View {
         .onAppear(perform: load)
     }
 
-    /// Closes the date tokens' card if it's open, else the dialog.
     private func dismiss() {
         if tokens { tokens = false } else { model.overlay = nil }
     }
 
     private static let templateEnd = "template-end"
 
-    /// The date tokens' card, its foot just above the row with "See all", as
-    /// tall as the window allows above it. A click anywhere else in the
-    /// dialog closes it.
     private func tokensCard(_ guide: TemplateGuide, above link: Anchor<CGRect>) -> some View {
         GeometryReader { geo in
             let at = geo[link]
@@ -190,7 +176,7 @@ struct FolderSettingsSheet: View {
                             .font(.mono(13)).foregroundStyle(Color.ink)
                             .scrollContentBackground(.hidden)
                             .focused($field, equals: .body)
-                            // An example, as the web's shows; the editor's text sits 5 points in.
+                            // An example; the editor's text sits 5 points in.
                             .overlay(alignment: .topLeading) {
                                 if body_.isEmpty {
                                     Text("## Morning\n\n## Evening\n\n- [ ] {cursor}")
@@ -329,9 +315,6 @@ private struct TokenChipStyle: ButtonStyle {
     }
 }
 
-/// A note's text as the rendered view sets it, read-only, at `scale` of its
-/// own size, with a caret in the accent at `caret` (BikoKit's
-/// RenderedNoteView).
 struct RenderedNote: NSViewRepresentable {
     let text: String
     var caret: Int?
@@ -350,8 +333,6 @@ struct RenderedNote: NSViewRepresentable {
     }
 }
 
-/// Every date token, with what it makes now: what "See all" opens. The web's
-/// FolderSettings.tsx shows the same table.
 private struct DateTokens: View {
     let guide: TemplateGuide
 

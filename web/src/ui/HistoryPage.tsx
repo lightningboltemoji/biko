@@ -1,7 +1,3 @@
-// A note's history (decisions/biko.md §2.5), in the note's own tab: the
-// sections a version changed, the version itself with its changes marked, a
-// timeline of sessions by day, and restore as a new version on top.
-
 import { useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { HistorySession, Preview, SpaceSummary, TreeItem } from "../core/types";
@@ -321,7 +317,6 @@ export function HistoryPage({
     }
   };
 
-  // Keys: Esc returns to now (or cancels the question), ↵ restores when asked, ←→ step.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (document.querySelector("[role='dialog'], [role='menu']")) return;

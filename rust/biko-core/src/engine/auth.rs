@@ -1,5 +1,3 @@
-//! Signing up, signing in, unlocking, locking and changing the password.
-
 use super::account::{Account, Unlocking};
 use super::store::{self, AccountRecord};
 use super::{
@@ -20,8 +18,8 @@ use crate::protocol::{
 use zeroize::Zeroizing;
 
 impl Engine {
-    /// `secret_key`, when given, is mixed into the password (spec/envelope.md
-    /// §3.1); the host generates it with `SecretKey::generate` and keeps it.
+    /// `secret_key`, when given, is mixed into the password; the host generates
+    /// it with `SecretKey::generate` and keeps it.
     pub fn sign_up(
         &mut self,
         op: OpId,
@@ -113,7 +111,6 @@ impl Engine {
         );
     }
 
-    /// Unlocks with material kept by "Stay unlocked on this device".
     pub fn resume(
         &mut self,
         account_id: AccountId,
@@ -160,7 +157,6 @@ impl Engine {
             }
         }
         let Some(kb) = u.key_bundle.clone() else {
-            // Nothing cached: ask the server for the key bundle.
             let token = u.token.clone();
             self.unlocking = Some(u);
             self.pending_records = Some(records);
@@ -206,7 +202,7 @@ impl Engine {
         self.io.done(u.op, OpResult::Ok);
     }
 
-    /// Wipes keys and the session from memory; the sealed cache stays.
+    /// The sealed cache stays.
     pub fn lock(&mut self) {
         let username = self.username();
         if let Some(mut a) = self.account.take() {
@@ -230,8 +226,8 @@ impl Engine {
         self.io.emit(Event::Auth(AuthState::SignedOut { username }));
     }
 
-    /// Wipes keys from memory but keeps the server session and whatever the
-    /// host keeps for `resume` (the Mac's Keychain item behind Touch ID).
+    /// Like `lock`, but keeps the server session and whatever the host keeps
+    /// for `resume`.
     pub fn lock_keeping_session(&mut self) {
         let username = self.username();
         if let Some(mut a) = self.account.take() {
@@ -244,7 +240,7 @@ impl Engine {
         self.io.emit(Event::Auth(AuthState::SignedOut { username }));
     }
 
-    /// Ends the session and deletes this device's copy of everything.
+    /// Deletes this device's copy of everything.
     pub fn sign_out(&mut self, op: OpId) {
         if let Some(a) = self.account.take() {
             let token = a.token.clone();
@@ -267,7 +263,7 @@ impl Engine {
         self.io.done(op, OpResult::Ok);
     }
 
-    /// The server rejected our token: back to sign-in, keeping the cache.
+    /// Back to sign-in, keeping the cache.
     pub(crate) fn session_ended(&mut self) {
         let username = self.username();
         if let Some(mut a) = self.account.take() {
@@ -281,9 +277,8 @@ impl Engine {
         self.io.emit(Event::Auth(AuthState::SignedOut { username }));
     }
 
-    /// Changes the password, the Secret Key, or both: adding a key is a
-    /// change to the same password with `new_secret` set, removing one the
-    /// other way round.
+    /// Adding a Secret Key is a change to the same password with `new_secret`
+    /// set; removing one is the other way round.
     pub fn change_password(
         &mut self,
         op: OpId,
@@ -461,7 +456,6 @@ impl Engine {
                         self.finish_unlock(records);
                     }
                     None => {
-                        // Offline with no cache: can't unlock yet.
                         let username = Some(u.username.clone());
                         self.io.emit(Event::Auth(AuthState::SignedOut { username }));
                         self.io.done(u.op, r.op_error());

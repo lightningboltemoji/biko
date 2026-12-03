@@ -1,7 +1,3 @@
-// The status bar (decisions/biko.md §2.2): the path, the last change, words,
-// sync, the view switch and Focus. Undo lines, following, a version being
-// viewed and every banner show here instead of floating over the page.
-
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
 import type { SpaceSummary, TreeItem } from "../core/types";

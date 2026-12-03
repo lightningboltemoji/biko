@@ -1,5 +1,3 @@
-//! What the engine asks of its host, and what it tells the UI.
-
 use crate::doc::text::TextChange;
 use crate::ids::{AccountId, AttachmentId, LogId, SessionId, SpaceId};
 use crate::protocol::Role;
@@ -77,8 +75,6 @@ pub enum ComputeResult {
     },
 }
 
-/// Something for the host to do. Drain them with `Engine::take_effects` after
-/// every call, and perform them in order.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Effect {
     Http(HttpRequest),
@@ -90,7 +86,7 @@ pub enum Effect {
         id: u32,
         job: ComputeJob,
     },
-    /// Write a record. Writes and removes must be applied in order.
+    /// Writes and removes must be applied in order.
     Store {
         key: String,
         #[serde(with = "serde_bytes")]
@@ -124,12 +120,9 @@ pub enum AuthState {
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum BannerKind {
-    /// The server reported less than this device has seen (§8.5).
     RollbackDetected,
     QuotaExceeded,
-    /// Writes were refused (a viewer, or removed from the space).
     WriteRefused,
-    /// The session was revoked or expired.
     SessionEnded,
 }
 
@@ -144,7 +137,6 @@ pub enum Event {
         #[serde(with = "serde_bytes")]
         account_key: Vec<u8>,
     },
-    /// Forget anything kept for `resume`.
     ForgetSession,
     OpDone {
         op: OpId,
@@ -167,9 +159,7 @@ pub enum Event {
         space: Option<SpaceId>,
         active: bool,
     },
-    /// Another member's cursor in a note (stage 4).
     Presence(PresenceInfo),
-    /// An attachment upload finished or failed.
     UploadState {
         space: SpaceId,
         attachment: AttachmentId,
@@ -181,9 +171,7 @@ pub enum Event {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, Default)]
 pub struct SyncStatus {
     pub online: bool,
-    /// Entries written here and not yet acknowledged by the server.
     pub pending: usize,
-    /// Spaces still catching up.
     pub syncing: usize,
 }
 
@@ -242,10 +230,9 @@ pub struct SpaceSummary {
     pub ready: bool,
 }
 
-/// One session in a document's history: one author, no gap over 5 minutes.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct HistorySession {
-    /// The last entry in the session; preview and restore use it.
+    /// The session's last entry.
     pub seq: u64,
     pub first_seq: u64,
     pub start: i64,
@@ -253,10 +240,7 @@ pub struct HistorySession {
     pub author: AccountId,
     pub author_name: String,
     pub entries: usize,
-    /// Every entry in it carries the author's signature (spec/envelope.md §8.6).
     pub verified: bool,
-    /// The name given to this version, if any. A named version ends its
-    /// session, so the name always marks the session's last entry.
     pub name: Option<String>,
     /// Lines the session added and removed (blank lines aside); zero for the
     /// space's index.
@@ -264,12 +248,10 @@ pub struct HistorySession {
     pub removed: u32,
 }
 
-/// A note as it was, with what changed against the version before.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Preview {
     pub text: String,
     pub spans: Vec<DiffSpan>,
-    /// The sections that differ from the version compared with.
     pub sections: Vec<crate::outline::SectionChange>,
 }
 
@@ -305,7 +287,6 @@ pub struct Member {
     pub username: String,
     pub role: Role,
     pub is_me: bool,
-    /// Safety code to compare out of band (stage 4).
     pub safety_code: String,
     pub verified: bool,
     /// The keys differ from the ones first seen for this account.
@@ -328,7 +309,6 @@ pub struct AttachmentInfo {
     pub mime: String,
     pub size: u64,
     pub image: Option<(u32, u32)>,
-    /// Still uploading from this device.
     pub uploading: bool,
 }
 

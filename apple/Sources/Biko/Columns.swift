@@ -1,34 +1,20 @@
-// Two levels of the workspace at a time (decisions/biko.md §2.4): a folder on
-// the left and the one picked in it on the right, like Finder's columns but
-// never more than two, so names have room. ← and the path go back up; a
-// folder on the right goes one level down. The path ends with the folder it's
-// on, and beside it, that folder's count, sort and settings (and in Browse,
-// New note and New folder in it). Each column takes drops: onto a folder to
-// move into it, between rows to arrange a folder sorted by hand. Browse (from
-// the path in the status bar) and Home both show it. The web's Columns.tsx is
-// the same design.
-
 import AppKit
 import BikoCore
 import BikoKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Where the columns are: the folders down to the left one, and the one
-/// picked in it.
 struct ColumnsAt: Equatable {
     /// Root first; the left column shows the last (the top level when empty).
     var base: [String] = []
     /// The folder picked in the left column, shown on the right.
     var sel: String?
 
-    /// Columns opened on a folder: its parent on the left, it on the right.
     static func on(_ folder: String?, in items: [TreeItem]) -> ColumnsAt {
         guard let folder else { return ColumnsAt() }
         return ColumnsAt(base: ancestors(of: folder, in: items).map(\.id), sel: folder)
     }
 
-    /// Only the part that still exists.
     func valid(in items: [TreeItem]) -> ColumnsAt {
         var out: [String] = []
         var parent: String?
@@ -69,7 +55,6 @@ struct Columns: View {
     var compact = false
     /// New note and New folder beside the path (Home has its own, above).
     var makes = true
-    /// After a note or folder opens (Browse closes then).
     var onOpened: () -> Void = {}
     @State private var active: Active?
     @State private var target: DropTarget?
@@ -117,8 +102,6 @@ struct Columns: View {
         at = next
     }
 
-    /// Up a level: the folder on the left is picked in its own folder, or at
-    /// the top, nothing is.
     private func up(_ items: [TreeItem]) {
         let at = self.at.valid(in: items)
         if let left = at.base.last {
@@ -199,9 +182,6 @@ struct Columns: View {
         .hairline(.bottom, .selectedRow)
     }
 
-    /// The folder the columns are on, after the path: how many things are in
-    /// it, its sort, its settings, and, where nothing else does, New note and
-    /// New folder in it.
     private func here(_ folder: String?, items: [TreeItem]) -> some View {
         let settings = model.space.flatMap { host.folderSettings($0, folder) }
         let count = children(of: folder, in: items).count
@@ -283,8 +263,6 @@ struct Columns: View {
         .accessibilityLabel("Sort: \(sort.short)")
     }
 
-    /// Opens the folder's settings (the workspace's at the top), styled as the
-    /// Sort menu beside it.
     private func settingsButton(folder: String?, title: String) -> some View {
         let what = folder == nil ? "Workspace Settings" : "Folder Settings"
         return Button { model.overlay = .folderSettings(folder) } label: {
@@ -361,7 +339,6 @@ struct Columns: View {
         }
     }
 
-    /// Lands a drop: into a folder, or before or after a row to arrange.
     private func drop(_ ids: [String], on row: TreeItem, zone: Zone, folder: String?, list: [TreeItem], items: [TreeItem]) {
         let into = zone == .into ? row.id : folder
         // Nothing goes inside itself.
@@ -423,7 +400,6 @@ struct Columns: View {
     }
 }
 
-/// A node and everything under it.
 func subtreeIDs(_ id: String, in items: [TreeItem]) -> Set<String> {
     var out: Set<String> = [id]
     guard let at = items.firstIndex(where: { $0.id == id }) else { return out }
@@ -491,7 +467,6 @@ private struct RowDrop: DropDelegate {
     }
 }
 
-/// A drop on a column's empty space: into its folder.
 private struct ColumnDrop: DropDelegate {
     let col: Int
     let folder: String?

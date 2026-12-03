@@ -1,7 +1,3 @@
-//! The embedded web build, served with strict security headers (PLAN §10.1),
-//! or, when the web app is deployed elsewhere (.agents/docs/deploy.md), CORS
-//! for it and nothing but the API.
-
 use crate::state::State;
 use axum::body::Body;
 use axum::http::{HeaderValue, Method, Response, StatusCode, Uri, header};
@@ -18,7 +14,6 @@ mod embedded {
 static ASSETS: LazyLock<HashMap<&'static str, &'static [u8]>> =
     LazyLock::new(|| embedded::ASSETS.iter().copied().collect());
 
-/// The embedded web build's hash (spec/reproducible-builds.md).
 pub const WEB_BUILD: &str = embedded::WEB_BUILD;
 
 fn asset(path: &str) -> Option<&'static [u8]> {
@@ -84,7 +79,6 @@ fn index(nonce: &str) -> Response<Body> {
     res
 }
 
-/// Serves a built file, or `index.html` for app routes like `/<space>/<note>`.
 pub async fn serve(uri: Uri) -> Response<Body> {
     let n = nonce();
     let path = uri.path().trim_start_matches('/');
@@ -147,8 +141,8 @@ pub fn cors(origins: &[String]) -> Option<CorsLayer> {
     )
 }
 
-/// Everything but the API, when the web app lives elsewhere. This server never
-/// serves a page then, so a sign-in page at its address is never genuine.
+/// Never serves a page, so a sign-in page at the API's address is never
+/// genuine.
 pub async fn api_only(axum::extract::State(st): axum::extract::State<State>) -> Response<Body> {
     let msg = format!(
         "Not found. This server answers bikō's API only; the web app is at {}.",

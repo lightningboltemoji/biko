@@ -1,6 +1,3 @@
-// Hooks that read the engine. Each re-reads when the atom that says its data
-// changed is bumped, so a remote edit re-renders only what shows it.
-
 import { useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useMemo } from "react";
 import {
@@ -40,7 +37,6 @@ export function useTrash(space: string | undefined): TreeItem[] {
   }, [space, rev]);
 }
 
-/** The pinned notes and folders, in order, as tree items. */
 export function usePins(space: string | undefined, items: TreeItem[]): TreeItem[] {
   const rev = useAtomValue(settingsRevAtom);
   // biome-ignore lint/correctness/useExhaustiveDependencies: rev invalidates the engine query
@@ -56,7 +52,6 @@ export function usePins(space: string | undefined, items: TreeItem[]): TreeItem[
   }, [space, items, rev]);
 }
 
-/** Fetches a workspace's members (once, and again when asked). */
 export async function refreshMembers(space: string) {
   try {
     const r = await biko().op((e, op) => e.members(op, space));
@@ -78,7 +73,6 @@ export function useMembers(space: string | undefined): Member[] {
   return list ?? [];
 }
 
-/** Word counts and previews for notes a folder view shows. */
 export function useNoteStats(space: string | undefined, notes: string[]): Map<string, NoteStats> {
   const rev = useAtomValue(treeRevAtom);
   const key = notes.join(",");
@@ -95,13 +89,11 @@ export function useNoteStats(space: string | undefined, notes: string[]): Map<st
   }, [space, key, rev]);
 }
 
-/** Children of a folder (or the root, for `null`), folders first, in tree order. */
 export function childrenOf(items: TreeItem[], parent: string | null): TreeItem[] {
   const kids = items.filter((i) => (i.parent ?? null) === parent);
   return [...kids.filter((i) => i.kind === "folder"), ...kids.filter((i) => i.kind === "note")];
 }
 
-/** Notes under a folder, at any depth. */
 export function notesUnder(items: TreeItem[], folder: string | null): TreeItem[] {
   if (folder === null) return items.filter((i) => i.kind === "note");
   const at = items.findIndex((i) => i.id === folder);
@@ -116,7 +108,6 @@ export function notesUnder(items: TreeItem[], folder: string | null): TreeItem[]
   return out;
 }
 
-/** The folders from the root down to `id` (not including it). */
 export function ancestors(items: TreeItem[], id: string | null | undefined): TreeItem[] {
   const byId = new Map(items.map((i) => [i.id, i]));
   const out: TreeItem[] = [];
@@ -130,7 +121,7 @@ export function ancestors(items: TreeItem[], id: string | null | undefined): Tre
   return out;
 }
 
-/** A folder's settings (the workspace's top level for `null`), re-read as the tree changes. */
+/** `null` asks for the workspace's top level. */
 export function useFolderSettings(
   space: string | undefined,
   folder: string | null,
@@ -147,7 +138,6 @@ export function useFolderSettings(
   }, [space, folder, rev]);
 }
 
-/** The sort orders, as menus name them. */
 export const SORTS: { id: SortOrder; label: string; short: string }[] = [
   { id: "manual", label: "Manual", short: "Manual" },
   { id: "name_asc", label: "Name, A to Z", short: "Name A–Z" },
@@ -161,12 +151,11 @@ export function sortLabel(s: SortOrder): string {
   return SORTS.find((x) => x.id === s)?.short ?? "Manual";
 }
 
-/** The device's offset from UTC, minutes east, for filling in templates. */
+/** Minutes east of UTC (getTimezoneOffset counts west). */
 export function utcOffset(): number {
   return -new Date().getTimezoneOffset();
 }
 
-/** Setter for the members cache, for Share after it changes someone's access. */
 export function useSetMembers() {
   return useSetAtom(membersAtom);
 }

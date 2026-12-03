@@ -1,7 +1,3 @@
-// Share (decisions/biko.md §2.6): the workspace is what's shared. Add people by
-// username with a role, compare safety codes, change roles, remove people, and
-// copy a link that opens at the heading you're on.
-
 import { useAtomValue, useSetAtom } from "jotai";
 import { type FormEvent, useState } from "react";
 import { type Member, ok, type Role, type SafetyCheck, type SpaceSummary } from "../core/types";
@@ -18,7 +14,6 @@ import { menuAtButton, Popover, useMenu } from "./primitives";
 
 const ROLE: Record<Role, string> = { owner: "owner", editor: "can edit", viewer: "can view" };
 
-/** The heading the reader is on, for a link that opens there. */
 export function currentSlug(): string | undefined {
   const s = store.get(sectionAtom);
   if (s < 0 || !editorView.current) return undefined;

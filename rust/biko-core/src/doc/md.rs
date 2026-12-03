@@ -1,9 +1,6 @@
-//! Markdown editing helpers both editors use, so Enter, Tab, ⌘B and friends
-//! behave identically on the web and the Mac (PLAN §12.5).
-//!
 //! Every function takes the whole text and UTF-16 offsets and returns the
 //! changes to apply plus where the selection goes, or `None` to fall back to
-//! the editor's default behaviour.
+//! the editor's default.
 
 use super::text::{TextChange, apply_changes, map_pos, utf16_len, utf16_to_byte};
 use serde::{Deserialize, Serialize};
@@ -15,10 +12,8 @@ pub struct Edit {
     pub head: usize,
 }
 
-/// A parsed list or quote prefix at the start of a line.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Prefix {
-    /// Leading spaces.
     indent: String,
     /// `>` markers (with their spaces), for quotes; may precede a list marker.
     quote: String,
@@ -40,7 +35,6 @@ impl Prefix {
             && task_box(&line[p.len..]).is_some()
     }
 
-    /// The prefix for the next line.
     fn continued(&self, task: bool) -> String {
         let mut s = format!("{}{}", self.indent, self.quote);
         match self.kind {
@@ -75,7 +69,6 @@ fn parse_prefix(line: &str) -> Option<Prefix> {
     }
     let rest = &line[i..];
     let rb = rest.as_bytes();
-    // Bullet
     if let Some(&c) = rb.first()
         && matches!(c, b'-' | b'*' | b'+')
         && (rb.len() == 1 || rb[1] == b' ')
@@ -89,7 +82,6 @@ fn parse_prefix(line: &str) -> Option<Prefix> {
             len,
         });
     }
-    // Ordered
     let digits = rb.iter().take_while(|c| c.is_ascii_digit()).count();
     if (1..=9).contains(&digits)
         && rb.get(digits).is_some_and(|&d| d == b'.' || d == b')')
@@ -146,8 +138,6 @@ fn u16(text: &str, byte: usize) -> usize {
     utf16_len(&text[..byte])
 }
 
-/// Enter in a list, task or quote continues it; Enter on an empty item ends it.
-/// Applies only to an empty selection.
 pub fn enter(text: &str, from: usize, to: usize) -> Option<Edit> {
     if from != to {
         return None;
@@ -180,7 +170,6 @@ pub fn enter(text: &str, from: usize, to: usize) -> Option<Edit> {
     Some(Edit { changes: vec![TextChange::insert(from, ins)], anchor: caret, head: caret })
 }
 
-/// Tab / Shift-Tab on list lines: indent or outdent every selected list line.
 pub fn indent(text: &str, from: usize, to: usize, outdent: bool) -> Option<Edit> {
     let (start, _) = line_at(text, from);
     let (_, end) = line_at(text, to);
@@ -219,7 +208,7 @@ pub fn indent(text: &str, from: usize, to: usize, outdent: bool) -> Option<Edit>
     Some(Edit { anchor: map_pos(from, &changes, 1), head: map_pos(to, &changes, 1), changes })
 }
 
-/// Toggles `[ ]` ↔ `[x]` on the task at UTF-16 offset `pos` (anywhere in its line).
+/// `pos` can be anywhere in the task's line.
 pub fn toggle_task(text: &str, pos: usize) -> Option<TextChange> {
     let (ls, le) = line_at(text, pos);
     let line = &text[ls..le];
@@ -229,8 +218,6 @@ pub fn toggle_task(text: &str, pos: usize) -> Option<TextChange> {
     Some(TextChange { from: at, to: at + 1, insert: if checked { " " } else { "x" }.into() })
 }
 
-/// ⌘B / ⌘I: wrap the selection in `marker`, or unwrap it if already wrapped.
-/// With an empty selection, inserts a pair and puts the caret between.
 pub fn toggle_wrap(text: &str, from: usize, to: usize, marker: &str) -> Edit {
     let m = utf16_len(marker);
     let ch = marker.chars().next().expect("non-empty marker");
@@ -241,7 +228,6 @@ pub fn toggle_wrap(text: &str, from: usize, to: usize, marker: &str) -> Edit {
     // (bold and italic together). A `**` run never matches `*`.
     let matches = |run: usize| run == marker.len() || run == 3;
 
-    // The selection includes the markers: strip them.
     let rs = sel.chars().take_while(|&c| c == ch).count();
     let re = sel.chars().rev().take_while(|&c| c == ch).count();
     if rs == re && matches(rs) && sel.len() > 2 * rs {
@@ -251,7 +237,6 @@ pub fn toggle_wrap(text: &str, from: usize, to: usize, marker: &str) -> Edit {
         ];
         return Edit { changes, anchor: from, head: to - 2 * m };
     }
-    // The markers sit just outside the selection: remove them.
     let rl = text[..a].chars().rev().take_while(|&c| c == ch).count();
     let rr = text[b..].chars().take_while(|&c| c == ch).count();
     if rl == rr && matches(rl) && !sel.is_empty() {
@@ -265,7 +250,6 @@ pub fn toggle_wrap(text: &str, from: usize, to: usize, marker: &str) -> Edit {
     Edit { changes, anchor: from + m, head: to + m }
 }
 
-/// ⌘K: turn the selection into `[selection](url)` and select `url`.
 pub fn wrap_link(text: &str, from: usize, to: usize) -> Edit {
     let a = utf16_to_byte(text, from);
     let b = utf16_to_byte(text, to);
@@ -281,7 +265,7 @@ pub fn wrap_link(text: &str, from: usize, to: usize) -> Edit {
     Edit { changes, anchor: url_start, head: url_start + 3 }
 }
 
-/// Applies an edit to a string (for tests and the Mac editor's model checks).
+/// For tests and the Mac editor's model checks.
 pub fn apply(text: &str, e: &Edit) -> String {
     apply_changes(text, &e.changes)
 }

@@ -1,5 +1,5 @@
-//! A native host for the sans-IO engine, and a killable server: on a port, or
-//! in process the way the Mac app hosts it (decisions/embedded.md).
+//! A native host for the engine, and a server tests can kill: on a port, or in
+//! process the way the Mac app hosts it.
 #![allow(dead_code)]
 
 use biko_core::engine::{
@@ -19,17 +19,14 @@ use tokio_tungstenite::tungstenite::Message;
 
 // ------------------------------------------------------------ server
 
-/// How devices reach the server.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    /// HTTP and a WebSocket on a port, as every client does today.
     Network,
-    /// In this process, without a socket, as the Mac app hosts it.
     InProcess,
 }
 
-/// The in-process server, while it runs. Devices look it up for each request,
-/// so killing it (taking it out) is like a crash for them.
+/// Devices look the server up for each request, so taking it out is like a
+/// crash for them.
 pub type Local = Arc<Mutex<Option<Embedded>>>;
 
 pub struct TestServer {
@@ -60,7 +57,6 @@ impl TestServer {
         TestServer::with_quota(open_signup, None)
     }
 
-    /// An open-signup server of either kind.
     pub fn of(kind: Kind) -> TestServer {
         match kind {
             Kind::Network => TestServer::new(true),
@@ -68,8 +64,6 @@ impl TestServer {
         }
     }
 
-    /// The server inside the Mac app: open signup, no quota, sessions that
-    /// never expire.
     pub fn in_process() -> TestServer {
         let mut s = TestServer {
             dir: tempfile::tempdir().unwrap(),
@@ -89,7 +83,6 @@ impl TestServer {
         TestServer::with_config(open_signup, quota, Vec::new())
     }
 
-    /// A server for a web app deployed elsewhere (`--web-origin`).
     pub fn api_only(web_origin: &str) -> TestServer {
         TestServer::with_config(false, None, vec![web_origin.to_string()])
     }
@@ -118,8 +111,6 @@ impl TestServer {
         format!("127.0.0.1:{}", self.port)
     }
 
-    /// Runs the server on a thread with its own runtime, or opens the folder
-    /// in process.
     pub fn start(&mut self) {
         if self.kind == Kind::InProcess {
             let data = self.data();
@@ -177,7 +168,6 @@ impl TestServer {
         self.running = Some((handle, stop_tx));
     }
 
-    /// Stops the server abruptly, as a crash would.
     pub fn kill(&mut self) {
         // In process: dropped without a shutdown, its tasks stop mid-flight.
         drop(self.local.lock().unwrap().take());
@@ -192,7 +182,6 @@ impl TestServer {
         self.start();
     }
 
-    /// Stops the in-process server cleanly, as the Mac app does when it quits.
     pub async fn shutdown(&mut self) {
         let e = self.local.lock().unwrap().take();
         if let Some(e) = e {
@@ -200,7 +189,6 @@ impl TestServer {
         }
     }
 
-    /// A GET with a token, outside any engine: its status.
     pub async fn get_status(&self, path: &str, token: &str) -> u16 {
         match self.kind {
             Kind::Network => reqwest::Client::new()
@@ -254,23 +242,19 @@ type WsSink = futures_util::stream::SplitSink<
     Message,
 >;
 
-/// A device's open socket: a WebSocket, or an in-memory connection.
 enum Sink {
     Ws(WsSink),
     Local(mpsc::UnboundedSender<Vec<u8>>),
 }
 
-/// Where a device's requests go.
 #[derive(Clone)]
 enum Remote {
     Network(String),
     InProcess(Local),
 }
 
-/// A finished request: its ID and (status, body), or `None` if it failed.
 type HttpDone = (u32, Option<(u16, Vec<u8>)>);
 
-/// One device: an engine, its storage, and its network.
 pub struct Device {
     pub name: String,
     pub engine: Engine,
@@ -361,7 +345,6 @@ impl Device {
         self.online = true;
     }
 
-    /// Requests still on the wire.
     pub fn inflight(&self) -> usize {
         self.inflight
     }
@@ -382,7 +365,6 @@ impl Device {
             worked = true;
             self.perform(e).await;
         }
-        // Frames from the socket.
         let mut frames = Vec::new();
         let mut closed = None;
         if let Some(rx) = &mut self.rx {
@@ -642,7 +624,6 @@ impl Device {
     }
 }
 
-/// Runs devices until nothing moves for a while (or `max_rounds` passes).
 /// Each round lets real network traffic arrive and moves the fake clocks on.
 pub async fn settle(devices: &mut [&mut Device]) {
     settle_for(devices, 3000).await
@@ -677,7 +658,6 @@ pub async fn settle_for(devices: &mut [&mut Device], max_rounds: usize) {
     }
 }
 
-/// Runs until `op` completes on `d`.
 pub async fn wait_op(d: &mut Device, op: OpId) -> OpResult {
     for _ in 0..8000 {
         if let Some(r) = d.op_result(op) {
@@ -731,7 +711,6 @@ pub fn is_ok(r: &OpResult) -> bool {
     !matches!(r, OpResult::Error { .. })
 }
 
-/// Every file under a directory, recursively.
 pub fn files_under(dir: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     let mut stack = vec![dir.to_path_buf()];

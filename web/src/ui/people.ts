@@ -1,7 +1,3 @@
-// People: one colour per account, the same on every device (biko-core picks
-// the index), and the accent for you. The colours themselves come from the
-// theme (theme.ts), so these are CSS variables, not values.
-
 import { personColor } from "../wasm/pkg/biko_wasm";
 
 export function colorOf(account: string | null | undefined, me?: string | null): string {
@@ -14,7 +10,7 @@ export function initial(name: string): string {
   return (name.trim()[0] ?? "?").toUpperCase();
 }
 
-/** "now", "2m ago", "1h ago", "yesterday", "Nov 18": short, as the design writes it. */
+/** "now", "2m ago", "1h ago", "yesterday", "Nov 18". */
 export function ago(ms: number, now = Date.now()): string {
   if (!ms) return "";
   const d = Math.max(0, now - ms);

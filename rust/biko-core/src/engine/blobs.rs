@@ -1,6 +1,3 @@
-//! Blobs: fetching (cache first), uploading attachments and oversized entries,
-//! snapshots and checkpoints, and cleanup (PLAN §8.4, §8.6).
-
 use super::account::{Account, GC_GRACE_MS, TRASH_DAYS};
 use super::log::LogDoc;
 use super::space::{SpaceSync, Upload};
@@ -19,7 +16,6 @@ use crate::payload::{self, ChunkRef, SealedChunk, SnapshotBody, SnapshotPayload}
 use crate::protocol::{BlobsMissingReq, BlobsMissingResp, Checkpoint};
 use std::collections::HashSet;
 
-/// An export waiting on attachments (see `export.rs`).
 pub struct ExportJob {
     pub op: OpId,
     pub space: SpaceId,
@@ -659,7 +655,6 @@ impl Account {
 
     // ------------------------------------------------------------ cleanup
 
-    /// Purges old trash and deletes blobs nothing references (§7.6, §8.6).
     pub(crate) fn maintenance(&mut self, io: &mut Io, now: i64) {
         let ids: Vec<SpaceId> = self.spaces.keys().copied().collect();
         for id in ids {
@@ -673,7 +668,6 @@ impl Account {
             if sp.is_settings || !sp.can_write() || !caught_up {
                 continue;
             }
-            // Trash older than 30 days.
             let old: Vec<loro::TreeID> = sp
                 .index()
                 .map(|ix| ix.trash_items())
@@ -686,7 +680,6 @@ impl Account {
                 let _ = self.purge_node(io, id, node, now);
             }
             self.collect_attachments(id, now);
-            // Blobs dereferenced more than 7 days ago.
             let sp = &self.spaces[&id];
             let due: Vec<BlobId> = sp
                 .index()
@@ -708,8 +701,6 @@ impl Account {
         }
     }
 
-    /// Marks attachments no note mentions; after the grace period, drops their
-    /// manifests and queues their chunks for deletion.
     fn collect_attachments(&mut self, space: SpaceId, now: i64) {
         let Some(sp) = self.spaces.get_mut(&space) else { return };
         let Some(ix) = sp.index() else { return };
@@ -793,7 +784,6 @@ impl Account {
     }
 }
 
-/// Every `attachment:<id>` link target in a note.
 pub fn attachment_refs(text: &str) -> Vec<AttachmentId> {
     let mut out = Vec::new();
     let mut rest = text;
@@ -811,8 +801,8 @@ pub fn attachment_refs(text: &str) -> Vec<AttachmentId> {
 }
 
 impl Engine {
-    /// Encrypts and uploads a file; returns its ID at once so the editor can
-    /// insert `![name](attachment:<id>)` while the upload runs.
+    /// Returns the ID at once, so the editor can insert the link while the
+    /// upload runs.
     pub fn add_attachment(
         &mut self,
         space: &SpaceId,
@@ -825,7 +815,7 @@ impl Engine {
             .unwrap_or_else(|| Err(Error::Other("locked".into())))
     }
 
-    /// Fetches and decrypts an attachment; the bytes arrive as `OpDone`.
+    /// The bytes arrive as `OpDone`.
     pub fn get_attachment(&mut self, op: OpId, space: &SpaceId, id: &AttachmentId) {
         let (space, id) = (*space, *id);
         let r = self.with_account(|a, io, _| {
@@ -863,7 +853,7 @@ impl Engine {
         self.account.as_ref()?.attachment_info(space, id)
     }
 
-    /// Runs trash purging and blob cleanup now (normally every few hours).
+    /// Runs on its own every few hours anyway.
     pub fn run_maintenance(&mut self) {
         self.with_account(|a, io, now| {
             a.last_maintenance = now;

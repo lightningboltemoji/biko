@@ -1,8 +1,3 @@
-// Ties one CodeMirror view to one note in the engine (PLAN §12.6): local
-// transactions go to `applyLocal`; remote changes arrive as transactions
-// annotated as remote, kept out of the undo history so ⌘Z only undoes your
-// own typing.
-
 import {
   Annotation,
   type Extension,
@@ -17,7 +12,6 @@ import { colorOf } from "../ui/people";
 
 export const remote = Annotation.define<boolean>();
 
-/** Sends local edits and the selection (for live cursors) to the engine. */
 export function engineSync(
   biko: Biko,
   space: string,
@@ -48,7 +42,7 @@ export function engineSync(
   });
 }
 
-/** Applies remote batches; each is in the coordinates of the text before it. */
+/** Each batch is in the coordinates of the text before it. */
 export function applyRemote(view: EditorView, batches: TextChange[][]) {
   for (const batch of batches) {
     const len = view.state.doc.length;
@@ -64,7 +58,6 @@ export function applyRemote(view: EditorView, batches: TextChange[][]) {
   }
 }
 
-/** Replaces the editor's text if it ever drifts from the engine's. */
 export function resync(view: EditorView, text: string) {
   if (view.state.doc.toString() === text) return false;
   view.dispatch({
@@ -75,8 +68,6 @@ export function resync(view: EditorView, text: string) {
 }
 
 // ---------------------------------------------------------------- presence
-
-// Deep enough to read as small text on white (4.5:1), since names sit in the margin.
 
 class CaretWidget extends WidgetType {
   constructor(

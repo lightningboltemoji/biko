@@ -1,13 +1,11 @@
-// Themes (spec/themes.md): six colours, from which every other colour is
-// mixed the way web/src/styles.css mixes them, so a theme looks the same in
-// both apps. The presets, the codes and the mixes are checked against
-// spec/fixtures/themes.json, which the web app's tests check too.
+// Implements spec/themes.md, mixing colours as web/src/styles.css does;
+// spec/fixtures/themes.json checks both apps.
 
 import AppKit
 import Foundation
 import Observation
 
-/// The six colours a theme is made of, each 0xRRGGBB.
+/// Each 0xRRGGBB.
 public struct ThemeSeeds: Hashable, Sendable {
     public var page: UInt32
     public var ink: UInt32
@@ -44,9 +42,7 @@ public struct ThemePreset: Identifiable, Sendable {
 }
 
 public enum Themes {
-    /// Named for places in Japan, in the order the theme menu shows them: two
-    /// rows of five. The first is the default. The same as the web's
-    /// (web/src/ui/theme.ts).
+    /// In the theme menu's order. Order and values match web/src/ui/theme.ts.
     public static let presets: [ThemePreset] = [
         preset("matsuyama", "Matsuyama", "#FFF7EA,#2C1C10,#7B6553,#D25B05,#3B7D2B,#B4264E"),
         preset("nara", "Nara", "#EEF0E3,#1E2418,#646F57,#8B5A2B,#2F7A3A,#B33A2D"),
@@ -73,12 +69,10 @@ public enum Themes {
 
     // ------------------------------------------------------------ text
 
-    /// "#RRGGBB".
     public static func hex(_ v: UInt32) -> String {
         String(format: "#%06X", v & 0xFFFFFF)
     }
 
-    /// A colour from "#RRGGBB", "rrggbb" or "#rgb"; nil if it isn't one.
     public static func parseHex(_ text: String) -> UInt32? {
         var h = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if h.hasPrefix("#") { h.removeFirst() }
@@ -91,7 +85,7 @@ public enum Themes {
     private static let alphabet = Array("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
     private static let codeLength = 25
     /// Six colours are 144 bits and 25 base-62 letters hold 28.9 times as many
-    /// values, so a code carries a check from 0 to 27 (spec/themes.md §3).
+    /// values, so a code carries a check from 0 to 27.
     private static let checks = 28
 
     /// A number as 20 base-256 digits, most significant first: room for a code.
@@ -107,7 +101,6 @@ public enum Themes {
             }
         }
 
-        /// Divides in place and returns the remainder.
         mutating func divide(by d: Int) -> Int {
             var rest = 0
             for i in digits.indices {
@@ -119,7 +112,6 @@ public enum Themes {
         }
     }
 
-    /// FNV-1a over the colours' 18 bytes, reduced to a check.
     private static func check(_ bytes: ArraySlice<UInt8>) -> Int {
         var h: UInt32 = 0x811C_9DC5
         for b in bytes {
@@ -129,7 +121,6 @@ public enum Themes {
         return Int(h % UInt32(checks))
     }
 
-    /// The theme as 25 letters and digits, to copy and paste.
     public static func code(_ s: ThemeSeeds) -> String {
         var n = Wide()
         for (i, c) in s.list.enumerated() {
@@ -163,8 +154,6 @@ public enum Themes {
     private static let codePattern = try! NSRegularExpression(pattern: "(?<![0-9A-Za-z])[0-9A-Za-z]{25}(?![0-9A-Za-z])")
     private static let hexPattern = try! NSRegularExpression(pattern: "(?<![0-9a-fA-F])#?[0-9a-fA-F]{6}(?![0-9a-fA-F])")
 
-    /// A theme code anywhere in the text, or else the first six hex colours in
-    /// it, in order, with or without "#" and between anything.
     public static func parse(_ text: String) -> ThemeSeeds? {
         let ns = text as NSString
         let all = NSRange(location: 0, length: ns.length)
@@ -186,13 +175,11 @@ public enum Themes {
         return 0.2126 * channel(v >> 16) + 0.7152 * channel(v >> 8) + 0.0722 * channel(v)
     }
 
-    /// WCAG contrast ratio, 1 to 21.
     public static func contrast(_ a: UInt32, _ b: UInt32) -> Double {
         let (x, y) = (luminance(a), luminance(b))
         return (max(x, y) + 0.05) / (min(x, y) + 0.05)
     }
 
-    /// A light page with dark ink, or the other way round.
     public static func isDark(_ s: ThemeSeeds) -> Bool {
         luminance(s.page) < luminance(s.ink)
     }
@@ -251,7 +238,6 @@ public struct ThemeRGB: Equatable, Sendable {
     }
 }
 
-/// Every colour the interface uses, mixed from a theme's six.
 public struct ThemeTokens: Equatable, Sendable {
     public let seeds: ThemeSeeds
     public let dark: Bool
@@ -262,8 +248,7 @@ public struct ThemeTokens: Equatable, Sendable {
 
     /// Each mix: its name, the two it's mixed from, and how far toward the
     /// second (web/src/styles.css, :root). "hi" is white on a dark page and
-    /// black on a light one. Fitted to the original Console palette, which
-    /// they reproduce to within 1/255.
+    /// black on a light one.
     static let mixes: [(String, String, String, Double)] = [
         ("well", "page", "muted", 0.0232),
         ("wash", "page", "muted", 0.04),

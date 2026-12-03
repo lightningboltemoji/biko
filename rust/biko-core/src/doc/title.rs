@@ -1,24 +1,15 @@
-//! Note titles (PLAN §7.5).
-//!
-//! If the first non-blank line is an ATX level-1 heading, its text with inline
-//! markdown stripped is the title. Otherwise the node's `name` is. If both are
-//! empty, the title is "Untitled".
-
 use super::text::{TextChange, utf16_len};
 
 pub const UNTITLED: &str = "Untitled";
 
-/// The leading level-1 heading of a note, if it has one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Heading {
-    /// The title text, inline markdown stripped.
     pub title: String,
     /// UTF-16 range of the heading's raw content (after `# `, before any closing `#`s).
     pub content_from: usize,
     pub content_to: usize,
 }
 
-/// Finds the leading `# heading`. Only the first non-blank line counts.
 pub fn leading_heading(text: &str) -> Option<Heading> {
     let mut offset16 = 0usize;
     for line in text.split_inclusive('\n') {
@@ -55,7 +46,6 @@ fn parse_h1(line: &str) -> Option<(usize, usize)> {
     }
     let content_start = indent + 1 + (after.len() - after.trim_start_matches([' ', '\t']).len());
     let mut end = line.trim_end_matches([' ', '\t']).len().max(content_start);
-    // An optional closing sequence of #s, preceded by a space (or the whole content).
     let trimmed = &line[content_start..end];
     let without_hashes = trimmed.trim_end_matches('#');
     if without_hashes.len() < trimmed.len()
@@ -66,7 +56,6 @@ fn parse_h1(line: &str) -> Option<(usize, usize)> {
     Some((content_start, end.max(content_start)))
 }
 
-/// The displayed title.
 pub fn title(heading: Option<&str>, name: &str) -> String {
     match heading.map(str::trim) {
         Some(h) if !h.is_empty() => h.to_string(),
@@ -75,8 +64,8 @@ pub fn title(heading: Option<&str>, name: &str) -> String {
     }
 }
 
-/// A rename from the sidebar. With a leading heading, the edit to the body that
-/// retitles it; without, `None`, and the caller sets `name` instead.
+/// With a leading heading, the edit to the body that retitles it; without,
+/// `None`, and the caller sets `name` instead.
 pub fn rename_change(text: &str, new_title: &str) -> Option<TextChange> {
     let h = leading_heading(text)?;
     Some(TextChange {
@@ -107,9 +96,6 @@ pub fn escape_inline(s: &str) -> String {
     out
 }
 
-/// Removes inline markdown from heading text: emphasis and strikethrough
-/// delimiters, code span backticks, link and image syntax (keeping the text),
-/// autolink brackets and backslash escapes. Raw HTML is left as literal text.
 pub fn strip_inline(s: &str) -> String {
     let chars: Vec<char> = s.chars().collect();
     let mut out = String::with_capacity(s.len());
@@ -161,7 +147,6 @@ fn strip_into(c: &[char], out: &mut String) {
                 }
             }
             '<' => {
-                // Autolink <scheme:...> or <user@host>.
                 if let Some(close) = c[i + 1..].iter().position(|&x| x == '>') {
                     let inner: String = c[i + 1..i + 1 + close].iter().collect();
                     if is_autolink(&inner) {

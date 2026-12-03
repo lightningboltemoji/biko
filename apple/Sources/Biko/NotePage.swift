@@ -1,14 +1,9 @@
-// A note's page (decisions/biko.md §2.2–2.3): the outline beside the note,
-// the raw pane beside it in split view, Focus's progress line and
-// collaborator ticks, and the frame round the page while following someone.
-
 import AppKit
 import BikoCore
 import BikoKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Where the note's text starts below the top of its area.
 private let topInset: CGFloat = 48
 /// The text column (the design's 680 less 40 either side).
 private let textColumn: CGFloat = 600
@@ -46,7 +41,6 @@ struct NotePage: View {
 
     @ViewBuilder
     private func content(space: SpaceSummary, canWrite: Bool) -> some View {
-        // A new note, still as New note made it: blank, or its folder's template.
         let fresh = model.freshNotes[note] != nil && (editor.blank || editor.unchanged)
         // The page's top; a new note's location row above the title (and split
         // view's label) pushes the title down, and its hints follow the title.
@@ -71,7 +65,7 @@ struct NotePage: View {
                 )
                 .id("\(space.id)/\(note)")
                 .overlay(alignment: .top) {
-                    // Below a new note's location row, as on the web.
+                    // Below a new note's location row.
                     if model.mode == .split {
                         MonoLabel(text: "Rendered").frame(maxWidth: .infinity, alignment: .leading)
                             .frame(width: textColumn).padding(.top, 36 + (fresh ? 40 : 0))
@@ -94,7 +88,6 @@ struct NotePage: View {
         .onChange(of: host.presence) { _, _ in follow() }
     }
 
-    /// Following someone: their cursor stays in view.
     private func follow() {
         guard let f = model.follow, let space = model.space,
               let p = host.people(space, note).first(where: { $0.account == f.account }),
@@ -163,15 +156,12 @@ struct OutlineColumn: View {
 
 // ---------------------------------------------------------------- a new note
 
-/// A new note: where it lives and who can see it above the title, and, while
-/// it's blank, how markdown works and notes to start from below it.
 struct FreshNote: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var host: BikoHost
     @EnvironmentObject var editor: EditorBridge
     let space: SpaceSummary
     let node: TreeItem?
-    /// Still empty; a note its folder's template filled in has no hints.
     var blank = true
     /// Where the location row sits, and where the title line starts.
     let top: CGFloat
@@ -242,8 +232,6 @@ struct FreshNote: View {
 
     private var templates: [Template] { decodeJSON([Template].self, noteTemplates()) ?? [] }
 
-    /// Text to start from: it replaces the note, with the caret after the
-    /// title's blank line (or at the end), as on the web.
     private func use(_ body: String) {
         guard let c = editor.controller, let storage = c.textView.textStorage else { return }
         let r = NSRange(location: 0, length: storage.length)
@@ -258,8 +246,6 @@ struct FreshNote: View {
         c.textView.window?.makeFirstResponder(c.textView)
     }
 
-    /// Markdown files to start from, as on the web: the first becomes this
-    /// note and each of the rest a new note in its folder.
     private func importFiles() {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
@@ -319,8 +305,7 @@ struct FocusMarks: View {
 
 // ---------------------------------------------------------------- editors
 
-/// Hosts the TextKit 2 editor; one controller per note. The text view spans
-/// its area and centres the column with its inset.
+/// The text view spans its area and centres the column with its inset.
 struct EditorView: NSViewRepresentable {
     @EnvironmentObject var host: BikoHost
     @EnvironmentObject var model: AppModel
@@ -365,12 +350,10 @@ struct EditorView: NSViewRepresentable {
                 let text = tv.string as NSString
                 let blank = text.length <= 8 && (text as String).range(of: #"^\s*(#[ \t]*)?\s*$"#, options: .regularExpression) != nil
                 if blank {
-                    // The caret on the title line.
                     var end = NSMaxRange(text.lineRange(for: NSRange(location: 0, length: 0)))
                     if end > 0, text.character(at: end - 1) == 10 { end -= 1 }
                     tv.setSelectedRange(NSRange(location: end, length: 0))
                 } else if tv.string == fresh.text {
-                    // Where its template puts it.
                     tv.setSelectedRange(NSRange(location: min(fresh.cursor, text.length), length: 0))
                     tv.scrollRangeToVisible(tv.selectedRange())
                 }
@@ -421,7 +404,6 @@ struct EditorView: NSViewRepresentable {
         return scroll
     }
 
-    /// The text column, centred in the editor's area.
     static func centre(_ tv: NSTextView, in scroll: NSScrollView, top: CGFloat, column: CGFloat) {
         let w = scroll.contentSize.width
         let side = max(24, (w - column) / 2)
@@ -438,7 +420,6 @@ struct EditorView: NSViewRepresentable {
             c.layout = (top, column)
             Self.centre(controller.textView, in: view, top: top, column: column)
         }
-        // Authors in the raw view, refreshed as the note changes.
         let wantBlame = model.authorsOn && mode == .raw
         if wantBlame, c.blameRev != host.treeRev {
             c.blameRev = host.treeRev

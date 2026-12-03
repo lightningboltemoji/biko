@@ -1,5 +1,3 @@
-//! Shared server state, the database, errors and small helpers.
-
 use crate::hub::Hub;
 use crate::ratelimit::Limits;
 use axum::Json;
@@ -30,19 +28,11 @@ pub struct Config {
     pub open_signup: bool,
     /// Bytes per account; `None` = unlimited.
     pub default_quota: Option<u64>,
-    /// Take the client address from `X-Forwarded-For` (behind a reverse proxy).
     pub trust_proxy: bool,
-    /// Where the web app is deployed, when it isn't served from here
-    /// (.agents/docs/deploy.md). Non-empty means: answer the API only, and
-    /// allow these origins to call it.
     pub web_origins: Vec<String>,
-    /// End sessions unused for `SESSION_IDLE_DAYS`. Off for the server inside
-    /// the Mac app (decisions/embedded.md), whose one device may stay closed
-    /// for weeks and should still unlock with Touch ID.
     pub expire_sessions: bool,
 }
 
-/// A login between `login/start` and `login/finish`.
 pub struct PendingLogin {
     pub account: Option<(AccountId, Vec<u8>)>, // id, key bundle
     pub state: Vec<u8>,
@@ -82,7 +72,7 @@ pub async fn open_db(data: &Path) -> anyhow::Result<SqlitePool> {
     Ok(pool)
 }
 
-/// Schema migrations, in order. `PRAGMA user_version` records how many ran.
+/// Append only: `PRAGMA user_version` counts how many have run.
 const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0001_init.sql"),
     include_str!("../migrations/0002_entry_signatures.sql"),
@@ -93,8 +83,9 @@ async fn migrate(pool: &SqlitePool) -> anyhow::Result<()> {
     let mut conn = pool.acquire().await?;
     let mut version: i64 = sqlx::query("pragma user_version").fetch_one(&mut *conn).await?.get(0);
     if version == 0 {
-        // Early builds used sqlx's migrator, which kept its own table; adopt
-        // it. (Without that table the query fails, which means a fresh start.)
+        // A folder set up by sqlx's migrator counts its migrations in that
+        // migrator's own table; adopt the count. Without the table the query
+        // fails, which means a fresh folder.
         let legacy: Option<i64> = sqlx::query("select max(version) from _sqlx_migrations")
             .fetch_optional(&mut *conn)
             .await
@@ -198,14 +189,13 @@ pub fn hash(s: &[u8]) -> Vec<u8> {
     Sha256::digest(s).to_vec()
 }
 
-/// The caller's session, from `Authorization: Bearer <token>`.
 #[derive(Clone, Copy, Debug)]
 pub struct Auth {
     pub account: AccountId,
     pub session: SessionId,
 }
 
-/// Looks up a token; refreshes `last_seen_at` at most once a minute.
+/// Refreshes `last_seen_at` at most once a minute.
 pub async fn session_for_token(st: &AppState, token: &str) -> ApiResult<Auth> {
     let db = &st.db;
     let now = now_ms();
@@ -248,7 +238,6 @@ impl FromRequestParts<State> for Auth {
     }
 }
 
-/// The peer address, when the server was started with connect info.
 pub struct Peer(pub Option<SocketAddr>);
 
 impl<S: Send + Sync> FromRequestParts<S> for Peer {
@@ -259,7 +248,6 @@ impl<S: Send + Sync> FromRequestParts<S> for Peer {
     }
 }
 
-/// The client's address, honouring `X-Forwarded-For` only when configured.
 pub fn client_ip(
     parts_headers: &axum::http::HeaderMap,
     peer: Option<SocketAddr>,

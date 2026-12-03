@@ -1,5 +1,3 @@
-//! Search over the decrypted notes held in memory, for Go to (PLAN §13.3).
-
 use super::{Engine, SearchHit};
 use crate::doc::index::{NodeKind, TreeItem};
 use crate::doc::text::utf16_len;
@@ -49,7 +47,6 @@ pub fn search_notes(
     hits
 }
 
-/// About 120 characters around the first match, on one line.
 fn snippet(body: &str, body_l: &str, terms: &[String]) -> (String, Vec<(usize, usize)>) {
     // Lowercasing can change byte lengths; work in chars to stay aligned.
     let chars: Vec<char> = body.chars().collect();
@@ -91,8 +88,6 @@ fn snippet(body: &str, body_l: &str, terms: &[String]) -> (String, Vec<(usize, u
     (s, highlights)
 }
 
-/// Fuzzy subsequence score for quick open: every query char must appear in
-/// order. Consecutive and word-start matches score higher.
 pub fn fuzzy_score(query: &str, title: &str) -> Option<i64> {
     let q: Vec<char> = query.to_lowercase().chars().filter(|c| !c.is_whitespace()).collect();
     if q.is_empty() {
@@ -119,7 +114,7 @@ pub fn fuzzy_score(query: &str, title: &str) -> Option<i64> {
 }
 
 impl Engine {
-    /// Full-text search in one space (live notes only).
+    /// Live notes only.
     pub fn search(&self, space: &SpaceId, query: &str) -> Vec<SearchHit> {
         let Some(sp) = self.account.as_ref().and_then(|a| a.spaces.get(space)) else {
             return Vec::new();
@@ -138,7 +133,6 @@ impl Engine {
         search_notes(&items, query, 50)
     }
 
-    /// Notes whose titles fuzzily match, best first (⌘P).
     pub fn quick_open(&self, space: &SpaceId, query: &str) -> Vec<TreeItem> {
         let mut scored: Vec<(i64, TreeItem)> = self
             .tree(space)

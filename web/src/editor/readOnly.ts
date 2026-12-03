@@ -1,7 +1,5 @@
-// A note's text as the rendered view sets it, read-only: a past version in
-// history, a template's preview in folder settings. The editor's own
-// language, decorations and theme, so it shows what the note will open as.
-// The Mac's RenderedNoteView is the same.
+// Read-only, with the editor's own extensions, so it shows what the note will
+// open as. The Mac's twin is RenderedNoteView.
 
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType } from "@codemirror/view";
@@ -9,7 +7,6 @@ import { rendered } from "./preview";
 import { cspNonce, language, theme, titleHint } from "./setup";
 import type { WidgetContext } from "./widgets";
 
-/** Mounts `doc`, rendered and read-only, in `parent`, with `extra` decorating it. */
 export function mountRendered(
   parent: HTMLElement,
   doc: string,
@@ -46,11 +43,6 @@ class Caret extends WidgetType {
   }
 }
 
-/**
- * Mounts a template's preview in `parent`: the note it makes, with a caret in
- * the accent where typing will start, and "Untitled" on an empty title line,
- * as a new note shows.
- */
 export function mountNotePreview(parent: HTMLElement, ctx: WidgetContext) {
   const caret = new Compartment();
   const view = mountRendered(parent, "", ctx, [titleHint, caret.of([])]);

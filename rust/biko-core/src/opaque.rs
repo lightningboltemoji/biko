@@ -1,5 +1,3 @@
-//! OPAQUE login (RFC 9807) with Argon2id as the key-stretching function.
-//!
 //! Client steps return and accept plain bytes, so a host can carry the state
 //! across a network round trip or hand the expensive finish step to a worker.
 
@@ -16,12 +14,9 @@ use opaque_ke::{
 };
 use rand_core::OsRng;
 
-/// Argon2id memory in KiB. Chosen in stage 0
-/// (.agents/docs/decisions/login-cost.md).
 pub const ARGON2_M_KIB: u32 = 128 * 1024;
-/// Argon2id passes.
 pub const ARGON2_T: u32 = 3;
-/// Argon2id lanes. WASM has one thread, so more lanes would only cost time.
+/// WASM has one thread, so more lanes would only cost time.
 pub const ARGON2_P: u32 = 1;
 
 pub struct Suite;
@@ -60,7 +55,6 @@ fn proto(e: ProtocolError) -> Error {
     }
 }
 
-/// The identifier OPAQUE binds a record to: the username, lowercased.
 pub fn credential_identifier(username: &str) -> Vec<u8> {
     username.to_ascii_lowercase().into_bytes()
 }
@@ -69,9 +63,7 @@ pub fn credential_identifier(username: &str) -> Vec<u8> {
 
 #[derive(Clone, Debug)]
 pub struct Started {
-    /// Send to the server.
     pub request: Vec<u8>,
-    /// Keep for the finish step.
     pub state: Vec<u8>,
 }
 
@@ -134,7 +126,6 @@ pub fn login_finish(
 
 // ---------------------------------------------------------------- server
 
-/// The server's long-term OPAQUE secrets (OPRF seed and key pair).
 pub struct Server {
     setup: ServerSetup<Suite>,
 }
@@ -159,7 +150,6 @@ impl Server {
         Ok(r.message.serialize().to_vec())
     }
 
-    /// Turns the client's upload into the record to store.
     pub fn registration_finish(upload: &[u8]) -> Result<Vec<u8>, Error> {
         let upload = RegistrationUpload::<Suite>::deserialize(upload).map_err(proto)?;
         Ok(ServerRegistration::<Suite>::finish(upload).serialize().to_vec())
@@ -188,7 +178,6 @@ impl Server {
         Ok((r.message.serialize().to_vec(), r.state.serialize().to_vec()))
     }
 
-    /// Succeeds only if the client proved knowledge of the password.
     pub fn login_finish(state: &[u8], finalization: &[u8]) -> Result<(), Error> {
         let state = ServerLogin::<Suite>::deserialize(state).map_err(proto)?;
         let fin = CredentialFinalization::<Suite>::deserialize(finalization).map_err(proto)?;
@@ -213,14 +202,12 @@ mod tests {
         let record = Server::registration_finish(&fin.upload).unwrap();
         assert_eq!(fin.export_key.len(), 64);
 
-        // Right password: same export key, server accepts.
         let login = login_start(b"correct horse").unwrap();
         let (resp, sstate) = server.login_start(Some(&record), &login.request, &id).unwrap();
         let lf = login_finish(&login.state, b"correct horse", &resp).unwrap();
         assert_eq!(lf.export_key, fin.export_key);
         Server::login_finish(&sstate, &lf.finalization).unwrap();
 
-        // Wrong password fails on the client.
         let login = login_start(b"wrong").unwrap();
         let (resp, _) = server.login_start(Some(&record), &login.request, &id).unwrap();
         assert!(matches!(login_finish(&login.state, b"wrong", &resp), Err(Error::WrongPassword)));

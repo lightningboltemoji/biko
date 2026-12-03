@@ -1,5 +1,3 @@
-//! Content-addressed blobs in the data folder (PLAN §10.2, §11.1).
-
 use crate::auth::effective_quota;
 use crate::spaces::{require_writer, role_in};
 use crate::state::{ApiError, ApiResult, Auth, State, now_ms, parse_id};
@@ -13,7 +11,6 @@ use biko_core::protocol::*;
 use sqlx::Row;
 use std::path::PathBuf;
 
-/// `blobs/<space>/<first two hex chars>/<blob>`
 pub fn blob_path(st: &State, space: &SpaceId, id: &BlobId) -> PathBuf {
     let hex = id.to_hex();
     st.blob_dir().join(space.to_hex()).join(&hex[..2]).join(hex)
@@ -128,7 +125,6 @@ pub async fn get(
         .into_response())
 }
 
-/// Client-driven cleanup (§8.6). Refuses a blob a checkpoint still points to.
 pub async fn delete(
     S(st): S<State>,
     auth: Auth,

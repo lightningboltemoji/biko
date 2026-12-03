@@ -1,5 +1,3 @@
-//! Login and signup rate limits (PLAN §10.5).
-
 use governor::clock::DefaultClock;
 use governor::state::keyed::DefaultKeyedStateStore;
 use governor::{Quota, RateLimiter};
@@ -26,8 +24,6 @@ impl Limits {
         }
     }
 
-    /// Effectively unlimited: for tests, and the server inside the Mac app,
-    /// whose only client is the app itself.
     pub fn relaxed() -> Limits {
         Limits {
             login_user: RateLimiter::keyed(Quota::per_second(n(1000))),

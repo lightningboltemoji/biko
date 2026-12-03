@@ -1,5 +1,3 @@
-//! In-memory fan-out of entries and presence to connected devices.
-
 use biko_core::ids::{AccountId, SessionId, SpaceId};
 use biko_core::protocol::ServerMsg;
 use std::collections::{HashMap, HashSet};
@@ -8,11 +6,9 @@ use tokio::sync::mpsc::UnboundedSender;
 
 pub type ConnId = u64;
 
-/// What a connection's writer task sends.
 #[derive(Debug, Clone)]
 pub enum Out {
     Msg(ServerMsg),
-    /// Close the socket with this code (the session ended).
     Close(u16),
 }
 
@@ -49,7 +45,6 @@ impl Hub {
         id
     }
 
-    /// Closes the sockets of one session (signed out or revoked).
     pub fn close_session(&self, session: &SessionId) {
         let g = self.inner.lock().unwrap();
         for c in g.conns.values().filter(|c| c.session == *session) {
@@ -57,7 +52,6 @@ impl Hub {
         }
     }
 
-    /// Closes every socket of an account except one session's.
     pub fn close_other_sessions(&self, account: &AccountId, keep: &SessionId) {
         let g = self.inner.lock().unwrap();
         for c in g.conns.values().filter(|c| c.account == *account && c.session != *keep) {
@@ -88,7 +82,6 @@ impl Hub {
         self.inner.lock().unwrap().conns.get(&id).is_some_and(|c| c.spaces.contains(space))
     }
 
-    /// Sends to every connection subscribed to `space`, except `except`.
     pub fn broadcast(&self, space: &SpaceId, msg: &ServerMsg, except: Option<ConnId>) {
         let g = self.inner.lock().unwrap();
         if let Some(set) = g.by_space.get(space) {
@@ -102,7 +95,6 @@ impl Hub {
         }
     }
 
-    /// Tells an account's devices to fetch `/spaces` again.
     pub fn spaces_changed(&self, account: &AccountId) {
         let g = self.inner.lock().unwrap();
         for c in g.conns.values().filter(|c| c.account == *account) {
@@ -110,7 +102,6 @@ impl Hub {
         }
     }
 
-    /// Stops sending a space to an account (removed, or the space deleted).
     pub fn unsubscribe_account(&self, account: &AccountId, space: &SpaceId) {
         let mut g = self.inner.lock().unwrap();
         let ids: Vec<ConnId> =

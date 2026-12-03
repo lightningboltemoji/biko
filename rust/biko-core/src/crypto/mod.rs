@@ -1,5 +1,3 @@
-//! Sealing, padding, key derivation and key sealing (spec/envelope.md).
-
 pub mod ad;
 pub mod envelope;
 pub mod hpke;
@@ -14,7 +12,6 @@ use rand_core::{CryptoRng, RngCore};
 use std::fmt;
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
-/// A 256-bit symmetric key, wiped on drop.
 #[derive(Clone, Zeroize, ZeroizeOnDrop, PartialEq, Eq)]
 pub struct Key32(pub(crate) [u8; 32]);
 
@@ -37,7 +34,7 @@ impl Key32 {
         <[u8; 32]>::try_from(b).ok().map(Key32)
     }
 
-    /// The raw key. Callers must not let it outlive the `Key32` unprotected.
+    /// Callers must not let it outlive the `Key32` unprotected.
     pub fn expose(&self) -> &[u8; 32] {
         &self.0
     }

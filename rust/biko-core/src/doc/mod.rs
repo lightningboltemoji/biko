@@ -1,5 +1,3 @@
-//! The CRDT documents (PLAN §7) and the markdown helpers both editors share.
-
 pub mod index;
 pub mod md;
 pub mod note;
@@ -14,7 +12,6 @@ pub(crate) fn loro_err(e: impl std::fmt::Display) -> Error {
     Error::Other(format!("crdt: {e}"))
 }
 
-/// What every document type shares: export, import, snapshots and history.
 pub trait Doc: Sized {
     fn loro(&self) -> &LoroDoc;
     fn from_loro(doc: LoroDoc) -> Self;
@@ -24,13 +21,11 @@ pub trait Doc: Sized {
         Ok(Self::from_loro(doc))
     }
 
-    /// Full snapshot with history, for the local cache.
     fn snapshot(&self) -> Vec<u8> {
         self.loro().commit();
         self.loro().export(ExportMode::Snapshot).expect("snapshot export")
     }
 
-    /// A snapshot containing exactly the history up to `version`.
     fn snapshot_at(&self, version: &Frontiers) -> Result<Vec<u8>, Error> {
         self.loro().commit();
         self.loro()
@@ -38,7 +33,6 @@ pub trait Doc: Sized {
             .map_err(loro_err)
     }
 
-    /// Everything after `vv`, or `None` if there's nothing new.
     fn export_since(&self, vv: &VersionVector) -> Option<Vec<u8>> {
         self.loro().commit();
         if self.loro().oplog_vv() == *vv {
@@ -62,7 +56,6 @@ pub trait Doc: Sized {
         self.loro().oplog_vv()
     }
 
-    /// A read-only copy as it was at `vv`.
     fn fork_at_vv(&self, vv: &VersionVector) -> Result<Self, Error> {
         self.loro().commit();
         let f = self.loro().vv_to_frontiers(vv);

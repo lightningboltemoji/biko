@@ -1,7 +1,3 @@
-// A note's page (decisions/biko.md §2.2–2.3): the outline beside the note, the
-// raw pane beside it in split view, Focus's progress line and collaborator
-// ticks, and the frame round the page while following someone.
-
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import type { NoteInfo, SpaceSummary, Template, TreeItem } from "../core/types";
@@ -46,7 +42,6 @@ function Outline({ space, note }: { space: string; note: string }) {
   const me = useAtomValue(authAtom).accountId;
   const [over, setOver] = useAtom(outlineOverAtom);
   const people = presence[`${space}/${note}`] ?? [];
-  // Which section each person's cursor is in.
   const here = new Map<number, { color: string; name: string; account: string }[]>();
   for (const p of people) {
     if (!p.selection) continue;
@@ -225,7 +220,6 @@ function StartHints({ act, parent }: { act: Actions; parent: string | null }) {
   );
 }
 
-/** Focus: a progress line on top, collaborators as ticks on the right edge. */
 function FocusMarks({ space, note }: { space: string; note: string }) {
   const [focus, setFocus] = useAtom(focusAtom);
   const words = useAtomValue(wordsAtom);
@@ -363,7 +357,6 @@ export function NotePage({
   const blank = freshNotes.has(note) && docBlank;
   const fresh = freshNotes.has(note) && docFresh;
 
-  // Scrolling, clicking or Esc stops following.
   useEffect(() => {
     if (!follow) return;
     const stop = () => setFollow(null);

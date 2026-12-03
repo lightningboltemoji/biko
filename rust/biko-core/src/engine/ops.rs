@@ -1,5 +1,3 @@
-//! Operations the UI calls: spaces, the tree, notes, devices and preferences.
-
 use super::account::Account;
 use super::{
     Device, Engine, Event, HttpBody, Io, Method, NoteInfo, OpId, OpResult, Pending, Response,
@@ -45,8 +43,7 @@ impl Engine {
             .collect()
     }
 
-    /// The live tree in display order, each note with its last change and
-    /// unread state.
+    /// Live nodes, in display order.
     pub fn tree(&self, space: &SpaceId) -> Vec<TreeItem> {
         let Some(a) = self.account.as_ref() else { return Vec::new() };
         let Some(ix) = a.spaces.get(space).and_then(|s| s.index()) else { return Vec::new() };
@@ -94,7 +91,6 @@ impl Engine {
     pub fn last_open(&self, space: &SpaceId) -> Option<LogId> {
         let a = self.account.as_ref()?;
         let note = a.settings()?.last_open(space)?;
-        // Only if it still exists and isn't trashed.
         let ix = a.spaces.get(space)?.index()?;
         ix.find_note(&note).filter(|&n| ix.is_live(n)).map(|_| note)
     }
@@ -173,7 +169,6 @@ impl Engine {
         }
     }
 
-    /// Moves a space to position `to` in the switcher.
     pub fn move_space(&mut self, space: &SpaceId, to: usize) {
         self.with_account(|a, io, now| {
             let sid = a.settings_id;
@@ -185,7 +180,6 @@ impl Engine {
         });
     }
 
-    /// Refreshes the space list and usage from the server.
     pub fn refresh(&mut self, op: OpId) {
         self.with_account(|a, io, _| {
             a.refresh_spaces(io, Some(op));
@@ -203,7 +197,6 @@ impl Engine {
         s.filter(|s| !s.is_empty()).map(parse_node_id).transpose()
     }
 
-    /// Creates an empty note named "Untitled". Returns its node and log IDs.
     pub fn create_note(
         &mut self,
         space: &SpaceId,
@@ -242,8 +235,8 @@ impl Engine {
         .unwrap_or_else(|| Err(locked()))
     }
 
-    /// Renames from the sidebar: edits the note's heading line when it has one,
-    /// and sets the name when it doesn't (§7.5).
+    /// Edits a note's heading line when it has one, and sets the name when it
+    /// doesn't.
     pub fn rename_node(&mut self, space: &SpaceId, node: &str, name: &str) -> Result<(), Error> {
         let id = parse_node_id(node)?;
         self.with_account(|a, io, now| {
@@ -316,7 +309,7 @@ impl Engine {
         .unwrap_or_else(|| Err(locked()))
     }
 
-    /// Deletes a node now (from the trash), with its notes' logs.
+    /// Deletes for good, with its notes' logs.
     pub fn delete_node(&mut self, space: &SpaceId, node: &str) -> Result<(), Error> {
         let id = parse_node_id(node)?;
         self.with_account(|a, io, now| {
@@ -328,8 +321,7 @@ impl Engine {
 
     // ------------------------------------------------------------ notes
 
-    /// Starts editing a note: returns its text and reports remote changes as
-    /// `NoteChanged` until `close_note`.
+    /// Remote changes arrive as `NoteChanged` until `close_note`.
     pub fn open_note(&mut self, space: &SpaceId, note: &LogId) -> Result<String, Error> {
         self.with_account(|a, io, now| {
             let sp = a.spaces.get_mut(space).ok_or_else(no_space)?;
@@ -341,7 +333,7 @@ impl Engine {
             if !a.open_notes.contains(&(*space, *note)) {
                 a.open_notes.push((*space, *note));
             }
-            // Any client that opens a note fixes a stale title cache (§7.5).
+            // Any client that opens a note fixes a stale title cache.
             if can_write {
                 a.sync_heading(io, *space, *note, false, now);
                 let sid = a.settings_id;
@@ -428,7 +420,6 @@ impl Engine {
 }
 
 impl Account {
-    /// The space, if this account may write to it.
     pub(crate) fn writable(&mut self, space: &SpaceId) -> Result<&mut super::space::Space, Error> {
         let sp = self.spaces.get_mut(space).ok_or_else(no_space)?;
         if !sp.can_write() {
@@ -437,7 +428,7 @@ impl Account {
         Ok(sp)
     }
 
-    /// Marks a space's index (or the settings document) as edited.
+    /// `space` may be the settings space.
     pub(crate) fn touch_index(&mut self, space: SpaceId, now: i64) {
         if let Some(sp) = self.spaces.get_mut(&space) {
             let il = sp.index_log;
@@ -453,10 +444,6 @@ impl Account {
         self.index_changed(io, space, now);
     }
 
-    /// Keeps the index's cached heading in step with a note's text. When a
-    /// local edit removes the heading line, its last value becomes the name;
-    /// when it only empties it (`# `, as New note makes the title line), the
-    /// name goes too, and the note is Untitled, as its editor says.
     pub(crate) fn sync_heading(
         &mut self,
         io: &mut Io,
@@ -488,7 +475,6 @@ impl Account {
         }
     }
 
-    /// Removes a node and its subtree, deleting the notes' logs.
     pub(crate) fn purge_node(
         &mut self,
         io: &mut Io,

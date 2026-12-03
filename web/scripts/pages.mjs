@@ -1,18 +1,9 @@
-// Assembles a Cloudflare Pages upload from a web build
-// (.agents/docs/deploy.md).
+// Assembles a Cloudflare Pages upload from a web build.
 //
 //   node scripts/pages.mjs --api https://biko-api.example.com [--dist dist] [--out pages]
 //
-// It copies only the files a build consists of (index.html, favicon.svg and
-// assets/*.{js,css,wasm,…}) and refuses anything else. A build that carried
-// _worker.js, functions/, _redirects, _routes.json or its own _headers would
-// otherwise have Pages run code or rewrite responses, CSP included. Then it
-// writes _headers, the CSP that lets the page connect only to itself and the
-// API, and config.json, the API's origin and the build's hash.
-//
-// The deploy job runs this from the repository, never from the build artifact,
-// so code from the build's dependencies never decides the headers. It needs
-// nothing but Node: no packages.
+// It needs nothing but Node, so the deploy job can run it without installing
+// the build's packages.
 
 import { copyFileSync, lstatSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -50,7 +41,6 @@ const socket = origin.replace(/^http/, "ws");
 
 // ------------------------------------------------------------ the files
 
-/** Paths a build is made of; everything else is refused. */
 const expected = (p) =>
   p === "index.html" ||
   p === "favicon.svg" ||
@@ -80,11 +70,9 @@ const { hash } = manifestOf(out, files);
 
 // ------------------------------------------------------------ headers and config
 
-// The embedded app's policy (rust/biko-server/src/web.rs), with two changes:
-// connect-src names the API, and style elements are allowed inline instead of
-// by nonce. CodeMirror injects a <style> element for its themes; a static host
-// can't make a nonce per page, and a fixed one would be public. Styles still
-// can't send anything out: img-src, font-src and @import stay on this origin.
+// The embedded app's policy (rust/biko-server/src/web.rs), except that
+// connect-src names the API and style elements are allowed inline: a static
+// host can't make a nonce per page for CodeMirror's injected <style>.
 const csp = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",

@@ -1,7 +1,5 @@
-// bikō's mark: ※ (kome-jirushi, the mark Japanese text puts before a note) on
-// a vermilion seal. apple/scripts/make-icon.py draws the app icon and
-// favicon.svg from the same geometry, on the same 1024 grid. Decorative
-// (aria-hidden), as the icons are.
+// apple/scripts/make-icon.py draws the app icon and favicon.svg from the same
+// geometry on the same 1024 grid, so a change here belongs there too.
 
 import { useId } from "react";
 
@@ -17,9 +15,7 @@ const DOTS = [
 ] as const;
 
 function dots(fill: string) {
-  return DOTS.map(([cx, cy]) => (
-    <circle key={`${cx},${cy}`} cx={cx} cy={cy} r={37} fill={fill} />
-  ));
+  return DOTS.map(([cx, cy]) => <circle key={`${cx},${cy}`} cx={cx} cy={cy} r={37} fill={fill} />);
 }
 
 /** The mark in colour, or with `mono` the ※ cut out of a disc in currentColor. */
@@ -45,33 +41,15 @@ export function Mark({
         <>
           <mask id={id}>
             <circle cx={512} cy={512} r={300} fill="#fff" />
-            <path
-              d={CROSS}
-              fill="none"
-              stroke="#000"
-              strokeWidth={46}
-              strokeLinecap="round"
-            />
+            <path d={CROSS} fill="none" stroke="#000" strokeWidth={46} strokeLinecap="round" />
             {dots("#000")}
           </mask>
-          <circle
-            cx={512}
-            cy={512}
-            r={300}
-            fill="currentColor"
-            mask={`url(#${id})`}
-          />
+          <circle cx={512} cy={512} r={300} fill="currentColor" mask={`url(#${id})`} />
         </>
       ) : (
         <>
           <circle cx={512} cy={512} r={300} fill={SEAL} />
-          <path
-            d={CROSS}
-            fill="none"
-            stroke={CREAM}
-            strokeWidth={46}
-            strokeLinecap="round"
-          />
+          <path d={CROSS} fill="none" stroke={CREAM} strokeWidth={46} strokeLinecap="round" />
           {dots(AMBER)}
         </>
       )}

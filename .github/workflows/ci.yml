@@ -146,10 +146,9 @@ jobs:
           restore-keys: cargo-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ env.RUST_TOOLCHAIN }}-
       - run: make -C apple test
 
-  # Reproducible web builds (spec/reproducible-builds.md): clean builds on
-  # separate machines, from different paths, on Linux and on macOS, must hash
-  # the same. The hash and manifest are published with each run, and are the
-  # release's to quote.
+  # Reproducible web builds: clean builds on separate machines, from different
+  # paths, on Linux and on macOS, must hash the same. The hash and manifest are
+  # published with each run, and are the release's to quote.
   reproducible-build:
     name: Reproducible web build (${{ matrix.build }})
     runs-on: ${{ matrix.os }}

@@ -1,8 +1,3 @@
-// The rendered view (PLAN §12.1, §12.3): the same text, decorated. A
-// construct's markers show while the selection touches them (edges included)
-// and are hidden otherwise; a heading's show while the caret is anywhere on
-// it. Hidden markers are atomic.
-
 import { syntaxTree } from "@codemirror/language";
 import {
   type EditorState,
@@ -38,7 +33,6 @@ const lineCls = (c: string) => Decoration.line({ class: c });
 const markCls = (c: string, attrs?: Record<string, string>) =>
   Decoration.mark({ class: c, attributes: attrs });
 
-/** Whether any selection range touches [from, to], edges included. */
 export function touches(state: EditorState, from: number, to: number): boolean {
   for (const r of state.selection.ranges) {
     if (r.from <= to && r.to >= from) return true;
@@ -56,7 +50,6 @@ function children(node: SyntaxNode, name: string): SyntaxNode[] {
   return out;
 }
 
-/** Skips spaces after `pos` on the same line. */
 function skipSpaces(state: EditorState, pos: number, limit: number): number {
   let p = pos;
   while (p < limit && state.sliceDoc(p, p + 1) === " ") p++;
@@ -65,7 +58,6 @@ function skipSpaces(state: EditorState, pos: number, limit: number): number {
 
 const SAFE = /^(https?:|mailto:|attachment:)/i;
 
-/** Only http, https, mailto and attachment links open (§12.4). */
 export function safeUrl(url: string): string | null {
   const u = url.trim();
   return SAFE.test(u) ? u : null;
@@ -88,7 +80,6 @@ function build(view: EditorView, ctx: WidgetContext): Built {
   const anyTouched = (ranges: Range[]) => live && anyTouch(state, ranges);
   const items: Item[] = [];
   const atomic: Item[] = [];
-  /** A mark; empty ones are dropped. */
   const add = (from: number, to: number, deco: Decoration) => {
     if (from < to) items.push({ from, to, deco });
   };
@@ -101,7 +92,6 @@ function build(view: EditorView, ctx: WidgetContext): Built {
     items.push({ from, to, deco });
     atomic.push({ from, to, deco });
   };
-  /** Hidden unless touched; touched markers show faint (§12.3). */
   const markers = (ranges: Range[]) => {
     if (anyTouched(ranges)) {
       for (const [a, b] of ranges) add(a, b, markCls("cm-md-marker"));
@@ -148,16 +138,14 @@ function build(view: EditorView, ctx: WidgetContext): Built {
           if (!first) return;
           const lineEnd = state.doc.lineAt(node.from).to;
           const open: Range = [first.from, skipSpaces(state, first.to, lineEnd)];
-          // Trailing #s, with the spaces before them.
           const close = marks.slice(1).map((m): Range => {
             let a = m.from;
             while (a > open[1] && state.sliceDoc(a - 1, a) === " ") a--;
             return [a, m.to];
           });
-          // The opening #s always hang in the gutter, at the heading's own size
-          // and on its baseline, and fade in while the caret is anywhere on the
-          // heading, so the title never moves: hiding them with a replace
-          // widget would also change the line's height.
+          // The opening #s hang in the gutter and fade in rather than being
+          // replaced: a replace widget would change the line's height, and the
+          // title must never move.
           const shown = touched(node.from, node.to);
           add(open[0], open[1], markCls(shown ? "cm-md-hang is-shown" : "cm-md-hang"));
           if (!shown && open[0] < open[1]) atomic.push({ from: open[0], to: open[1], deco: hide });
@@ -264,11 +252,6 @@ function build(view: EditorView, ctx: WidgetContext): Built {
             return false;
           }
           case "ListItem": {
-            // Each item hangs: its marker sits in a column of its own, the same
-            // width revealed or not, so the text never moves and wrapped lines
-            // line up under it. Nesting steps in by that column's width,
-            // whatever the source's indentation, which is hidden. The spaces
-            // after a marker are hidden too: the column keeps the gap.
             const mark = children(node, "ListMark")[0];
             if (!mark) return;
             const l = state.doc.lineAt(mark.from);
@@ -324,7 +307,6 @@ function build(view: EditorView, ctx: WidgetContext): Built {
             return;
           }
           case "QuoteMark": {
-            // Shown, ">" hangs left of the text instead of pushing it over.
             const end = skipSpaces(state, node.to, state.doc.lineAt(node.from).to);
             if (touched(node.from, end)) {
               add(node.from, node.to, markCls("cm-md-marker cm-md-quotemark"));
@@ -375,7 +357,7 @@ function build(view: EditorView, ctx: WidgetContext): Built {
             return false; // drawn by the table field
           case "HTMLBlock":
           case "HTMLTag":
-            return false; // raw HTML stays literal text (§12.4)
+            return false; // raw HTML stays literal text
         }
         return;
       },
@@ -492,7 +474,6 @@ export const tableField = StateField.define<DecorationSet>({
   provide: (f) => [EditorView.decorations.from(f)],
 });
 
-/** Clicks on links, checkboxes in the rendered view. */
 export function previewHandlers(
   onToggleTask: (view: EditorView, pos: number) => void,
   onOpen: (url: string) => void,

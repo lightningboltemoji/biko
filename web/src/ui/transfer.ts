@@ -1,5 +1,3 @@
-// Export a space as a zip; import a folder of markdown.
-
 import { ok } from "../core/types";
 import { biko } from "../state/biko";
 
@@ -19,7 +17,6 @@ export async function exportSpace(space: string, name: string, toast: (s: string
   }
 }
 
-/** Opens a folder picker and imports the markdown inside. */
 export function importFolder(space: string, toast: (s: string) => void) {
   const input = document.createElement("input");
   input.type = "file";

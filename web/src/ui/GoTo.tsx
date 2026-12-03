@@ -1,7 +1,3 @@
-// Go to (⌘K): finds or creates anything (decisions/biko.md §2.4). Notes by
-// title, folders, the open note's headings, text matches, commands and
-// workspaces, and always, last, "Create note “…”".
-
 import { useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -111,7 +107,6 @@ export function useResults(
       for (const r of recent) out.push(note(r, "Recent"));
       return out;
     }
-    // Notes by title (the engine's fuzzy match), then folders.
     let titled: TreeItem[] = [];
     try {
       titled = biko().engine.quickOpen(space.id, q) as TreeItem[];
@@ -127,7 +122,6 @@ export function useResults(
       .sort((a, b) => b.s - a.s)
       .slice(0, 5);
     for (const { f } of folders) out.push(folder(f, "Folders"));
-    // The open note's headings.
     if (place?.kind === "note") {
       for (const h of outline.filter((h) => fuzzy(q, h.title) !== null).slice(0, 5)) {
         out.push({
@@ -146,7 +140,6 @@ export function useResults(
         });
       }
     }
-    // Text matches, skipping notes already listed by title.
     if (q.length >= 2) {
       let hits: SearchHit[] = [];
       try {
@@ -168,8 +161,6 @@ export function useResults(
         });
       }
     }
-    // Commands and workspaces. Places open as anything else here does: ↵ in
-    // this tab, ⌘↵ in a new one.
     const go = (kind: "home" | "trash" | "settings") => (newTab: boolean) =>
       open({ kind, space: space.id }, { newTab });
     const commands: [string, IconName, (newTab: boolean) => void, boolean?][] = [
@@ -227,7 +218,6 @@ function Marked({ text, ranges }: { text: string; ranges: [number, number][] }) 
   return <>{out}</>;
 }
 
-/** Result rows grouped, with keyboard selection. */
 export function ResultList({
   results,
   active,

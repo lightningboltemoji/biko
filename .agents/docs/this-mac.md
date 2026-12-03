@@ -9,4 +9,5 @@ Why this shape: a server on a localhost port would be reachable by every local p
 - **It runs with a personal server's settings:** open signup, no quota, relaxed limits, and sessions that never expire, so a Mac left closed for a month still unlocks with Touch ID.
 - **It keeps the password.** The notes stay encrypted on disk, and Touch ID unlocks after the first sign-in.
 - **Quitting drains it:** queued frames are handled, the WAL is checkpointed and the folder unlocked. An edit lost anyway is still in the outbox for the next launch.
+- **Rollback detection stays on:** restoring the folder from a backup older than the device's cache is exactly what it catches.
 - **The interface says so:** the status bar says "saved", not "synced"; Devices is hidden; Share explains that sharing needs a server; Storage can show the folder in Finder or back it up. Signing out keeps the notes, and deleting them for good moves the folder to the Trash.

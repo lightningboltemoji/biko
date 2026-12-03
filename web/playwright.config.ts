@@ -8,9 +8,9 @@ const data = process.env.BIKO_E2E_DATA ?? mkdtempSync(join(tmpdir(), "biko-e2e-"
 process.env.BIKO_E2E_DATA = data;
 
 // BIKO_E2E_SPLIT=1 (`bun run e2e:split`) runs the same tests against a split
-// deployment (.agents/docs/deploy.md): the web app assembled by
-// scripts/pages.mjs and served like Cloudflare Pages, under its _headers CSP,
-// on one origin, and the server on another with --web-origin.
+// deployment: the web app assembled by scripts/pages.mjs and served like
+// Cloudflare Pages, under its _headers CSP, on one origin, and the server on
+// another with --web-origin.
 const split = Boolean(process.env.BIKO_E2E_SPLIT);
 const api = "http://127.0.0.1:8099";
 const web = split ? "http://127.0.0.1:8098" : api;

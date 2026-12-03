@@ -1,7 +1,3 @@
-// Undo that only undoes this device's own edits (PLAN §12.6), even while
-// others type: remote changes shift the recorded edits instead of entering
-// the stack. Positions are UTF-16 offsets.
-
 import Foundation
 
 public struct OwnUndo {
@@ -41,7 +37,6 @@ public struct OwnUndo {
         redoStack.removeAll()
     }
 
-    /// Ends the current typing group (after a cursor move, say).
     public mutating func breakGroup() {
         lastAt = .distantPast
     }
@@ -71,7 +66,6 @@ public struct OwnUndo {
         shift(&redoStack)
     }
 
-    /// The edits that undo the last group, in order, or nil.
     public mutating func undo() -> [TextChange]? {
         guard let group = undoStack.popLast() else { return nil }
         redoStack.append(group)

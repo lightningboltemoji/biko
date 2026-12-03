@@ -1,7 +1,5 @@
-// Console in SwiftUI (.agents/docs/decisions/biko.md §2.1): the tokens as
-// Colors and Fonts, the controls the design repeats (bordered and primary
-// buttons, quiet icon buttons, mono labels, fields, popover cards), and window
-// plumbing.
+// Console's tokens and repeated controls, and the window's plumbing: the title
+// bar, dragging, and the traffic lights.
 
 import AppKit
 import BikoCore
@@ -9,9 +7,8 @@ import BikoKit
 import SwiftUI
 
 extension Color {
-    /// A colour of the theme on screen (BikoKit/Theme.swift). A view that reads
-    /// one redraws when the theme changes, and eases into it when the change
-    /// is animated.
+    /// A view that reads one redraws when the theme changes, and eases into it
+    /// when the change is animated.
     static func token(_ name: String, opacity: Double = 1) -> Color {
         rgb(Appearance.shared.tokens[name], opacity: opacity)
     }
@@ -47,7 +44,6 @@ extension Color {
     static var accentHover: Color { token("accent-hover") }
     static var ok: Color { token("ok") }
     static var danger: Color { token("danger") }
-    /// Behind a dialog or palette.
     static var scrim: Color { Color(nsColor: Console.scrim) }
 
     /// The colour an account wears; you are the accent.
@@ -64,7 +60,6 @@ extension Font {
     static func mono(_ size: CGFloat, weight: CGFloat = 400) -> Font { Font(Console.mono(size, weight: weight)) }
 }
 
-/// An 11-point mono label in capitals, spaced, as the design heads things.
 struct MonoLabel: View {
     let text: String
     var body: some View {
@@ -75,7 +70,6 @@ struct MonoLabel: View {
     }
 }
 
-/// A shortcut, faint beside its control.
 struct Kbd: View {
     let keys: String
     var chip = false
@@ -127,7 +121,6 @@ struct DangerItem: View {
     }
 }
 
-/// The design's buttons: bordered, primary (amber), danger, or quiet.
 struct ConsoleButtonStyle: ButtonStyle {
     enum Kind { case bordered, primary, danger, quiet }
     var kind: Kind = .bordered
@@ -185,7 +178,6 @@ struct ConsoleButtonStyle: ButtonStyle {
     }
 }
 
-/// A square icon button that lights on hover.
 struct IconButton: View {
     let symbol: String
     let label: String
@@ -210,7 +202,6 @@ struct IconButton: View {
     }
 }
 
-/// A row in a popover or list that lights on hover.
 struct HoverRow<Content: View>: View {
     var selected = false
     var active = false
@@ -235,7 +226,6 @@ struct HoverRow<Content: View>: View {
     }
 }
 
-/// The dark card popovers and palettes sit on.
 struct PopoverCard: ViewModifier {
     var radius: CGFloat = 10
     func body(content: Content) -> some View {
@@ -250,7 +240,6 @@ struct PopoverCard: ViewModifier {
 extension View {
     func popoverCard(radius: CGFloat = 10) -> some View { modifier(PopoverCard(radius: radius)) }
 
-    /// A 1-point hairline along an edge.
     func hairline(_ edge: Edge, _ color: Color = .chrome) -> some View {
         overlay(alignment: edge == .top ? .top : edge == .bottom ? .bottom : edge == .leading ? .leading : .trailing) {
             if edge == .top || edge == .bottom {
@@ -262,7 +251,6 @@ extension View {
     }
 }
 
-/// A labelled text field in a bordered box.
 struct ConsoleField: View {
     let label: String
     @Binding var text: String
@@ -296,7 +284,6 @@ struct ConsoleField: View {
     }
 }
 
-/// A person: their initial on their colour.
 struct Avatar: View {
     let name: String
     let color: Color
@@ -392,9 +379,8 @@ struct WindowDragArea: NSViewRepresentable {
     func updateNSView(_ nsView: NSView, context: Context) {}
 }
 
-/// Sets up the window once it exists: in the theme's ground and appearance
-/// (light or dark), and told about mouse moves, so Focus can bring the bars
-/// back at an edge.
+/// Sets up the window once it exists. It's told about mouse moves so Focus can
+/// bring the bars back at an edge.
 struct WindowHook: NSViewRepresentable {
     let moved: (NSPoint, CGFloat) -> Void
 

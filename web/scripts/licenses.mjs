@@ -21,7 +21,6 @@ const ALLOWED = new Set([
   "MPL-2.0",
 ]);
 
-/** An SPDX expression passes if every AND-term has an allowed OR-option. */
 function allowed(expr) {
   const clean = expr.replace(/[()]/g, " ");
   return clean
@@ -29,7 +28,7 @@ function allowed(expr) {
     .every((term) => term.split(/\s+OR\s+/).some((l) => ALLOWED.has(l.trim())));
 }
 
-/** The licence a package.json declares, including the old object and array forms. */
+/** Including the old object and array forms. */
 function license(pkg) {
   const l = pkg.license ?? pkg.licenses;
   if (typeof l === "string") return l;
@@ -40,7 +39,6 @@ function license(pkg) {
 const web = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (dir) => JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
 
-/** Where `name` resolves from `from`: Node's lookup, up through node_modules folders. */
 function find(name, from) {
   for (let dir = from; !relative(web, dir).startsWith(".."); dir = dirname(dir)) {
     const p = join(dir, "node_modules", name);

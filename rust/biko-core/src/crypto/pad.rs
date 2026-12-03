@@ -1,23 +1,15 @@
-//! Padding rules (spec/envelope.md §5).
-
 use super::envelope::OVERHEAD;
 
-/// Sealed sizes for log entries and device labels.
 pub const ENTRY_BUCKETS: [usize; 5] = [256, 1024, 4096, 16384, 65536];
 
-/// The largest payload a single entry can carry.
 pub const MAX_ENTRY_PAYLOAD: usize = ENTRY_BUCKETS[4] - OVERHEAD - 4;
 
-/// The most payload one blob chunk carries.
 pub const CHUNK_PAYLOAD: usize = 1 << 20;
 
-/// No sealed blob is smaller than this.
 pub const MIN_BLOB_SEALED: usize = 1024;
 
-/// The largest blob the server accepts.
 pub const MAX_BLOB_SEALED: usize = (1 << 20) + (64 << 10);
 
-/// Padmé (Nikitin et al.): rounds up so at most O(log log L) bits of the length leak.
 pub fn padme(len: usize) -> usize {
     if len < 2 {
         return len;
@@ -29,13 +21,11 @@ pub fn padme(len: usize) -> usize {
     (len + mask) & !mask
 }
 
-/// The padded plaintext length for an entry payload, or `None` if it's too big.
 pub fn entry_padded_len(payload_len: usize) -> Option<usize> {
     let needed = 4 + payload_len + OVERHEAD;
     ENTRY_BUCKETS.iter().find(|&&b| b >= needed).map(|b| b - OVERHEAD)
 }
 
-/// The padded plaintext length for a blob payload.
 pub fn blob_padded_len(payload_len: usize) -> usize {
     padme(4 + payload_len).max(MIN_BLOB_SEALED - OVERHEAD)
 }
@@ -57,7 +47,6 @@ mod tests {
         for l in 2..100_000usize {
             let p = padme(l);
             assert!(p >= l);
-            // Overhead never exceeds about 12%.
             assert!((p - l) as f64 / l as f64 <= 0.125, "{l} -> {p}");
         }
     }

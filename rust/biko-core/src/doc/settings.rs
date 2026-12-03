@@ -1,6 +1,3 @@
-//! The hidden settings document: space order, preferences, the last open note
-//! per space, and known contacts' keys (PLAN §7.2, stage 4).
-
 use super::{Doc, as_bin, as_bool, as_i64, as_str, loro_err, val};
 use crate::Error;
 use crate::ids::{AccountId, LogId, SpaceId};
@@ -17,9 +14,7 @@ const OWNERS: &str = "owners";
 const ROTATIONS: &str = "rotations";
 /// Per space this account owns, the members it added: only they get keys.
 const ADDED: &str = "added";
-/// Per space, the pinned notes and folders in order (node IDs).
 const PINS: &str = "pins";
-/// Per note log, the newest sequence number this account has looked at.
 const SEEN: &str = "seen";
 
 pub struct SettingsDoc {
@@ -57,7 +52,7 @@ impl SettingsDoc {
         SettingsDoc { doc: LoroDoc::new() }
     }
 
-    /// The account's spaces in order, duplicates from concurrent inserts removed.
+    /// Duplicates from concurrent inserts are removed.
     pub fn spaces(&self) -> Vec<SpaceId> {
         let list = self.doc.get_movable_list(SPACES);
         let mut out: Vec<SpaceId> = Vec::new();
@@ -165,7 +160,7 @@ impl SettingsDoc {
             .and_then(|s| AccountId::from_b64(&s))
     }
 
-    /// Pins a space's owner. The first answer stays.
+    /// The first answer stays.
     pub fn set_space_owner(&self, space: &SpaceId, owner: &AccountId) -> Result<(), Error> {
         if self.space_owner(space).is_some() {
             return Ok(());
@@ -195,7 +190,6 @@ impl SettingsDoc {
         Ok(())
     }
 
-    /// Members this account added to a space it owns.
     pub fn added_members(&self, space: &SpaceId) -> Vec<AccountId> {
         match self.doc.get_map(ADDED).get(&space.to_b64()) {
             Some(ValueOrContainer::Container(loro::Container::Map(m))) => {
@@ -230,8 +224,7 @@ impl SettingsDoc {
         }
     }
 
-    /// The pinned node IDs of a space in order, duplicates from concurrent
-    /// pins removed.
+    /// Duplicates from concurrent pins are removed.
     pub fn pins(&self, space: &SpaceId) -> Vec<String> {
         let Some(list) = self.pin_list(space) else { return Vec::new() };
         let mut out: Vec<String> = Vec::new();
@@ -251,7 +244,6 @@ impl SettingsDoc {
             .collect()
     }
 
-    /// Pins a node at the end. Returns whether anything changed.
     pub fn pin(&self, space: &SpaceId, node: &str) -> Result<bool, Error> {
         if self.pins(space).iter().any(|p| p == node) {
             return Ok(false);
@@ -266,7 +258,6 @@ impl SettingsDoc {
         Ok(true)
     }
 
-    /// Returns whether anything changed.
     pub fn unpin(&self, space: &SpaceId, node: &str) -> Result<bool, Error> {
         let Some(list) = self.pin_list(space) else { return Ok(false) };
         let positions = Self::pin_positions(&list, node);
@@ -298,15 +289,13 @@ impl SettingsDoc {
 
     // ------------------------------------------------------- seen
 
-    /// The newest sequence number of a note's log this account has looked at.
     pub fn seen(&self, note: &LogId) -> u64 {
         val(self.doc.get_map(SEEN).get(&note.to_b64()))
             .and_then(|v| as_i64(&v))
             .map_or(0, |n| n.max(0) as u64)
     }
 
-    /// Records that the note was looked at up to `seq`. Never goes backwards.
-    /// Returns whether anything changed.
+    /// Never goes backwards.
     pub fn set_seen(&self, note: &LogId, seq: u64) -> Result<bool, Error> {
         if seq <= self.seen(note) {
             return Ok(false);
@@ -347,7 +336,6 @@ impl SettingsDoc {
         })
     }
 
-    /// Every pinned contact.
     pub fn contacts(&self) -> Vec<Contact> {
         self.doc
             .get_map(CONTACTS)

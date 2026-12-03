@@ -1,7 +1,3 @@
-// A custom theme: six colours, each picked or typed, or all six pasted at
-// once as a theme code. The window wears them while the dialog is open, and
-// goes back if it's cancelled.
-
 import { useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useRef, useState } from "react";
 import { overlayAtom, store, toastAtom } from "../state/atoms";
@@ -135,7 +131,6 @@ function StartFrom({ seeds, onPick }: { seeds: Seeds; onPick: (s: Seeds) => void
   );
 }
 
-/** One colour: the system picker, and the hex to type or paste into. */
 function ColorField({
   label,
   value,

@@ -1,8 +1,3 @@
-// The Secret Key of each account that signs in here (spec/envelope.md §4.1),
-// so it's typed once per device. Sealed with a non-extractable WebCrypto key,
-// like "stay unlocked", but kept across locks: it goes when the account signs
-// out of this device.
-
 import { getValue, putValue, remove } from "./storage";
 
 const WRAP = "secret-key/wrap";

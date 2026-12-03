@@ -1,7 +1,3 @@
-// Authors in the raw view (⌘⇧B): a 2 px strip in the colour of whoever last
-// wrote each line, left of its number. The engine works out who, from signed
-// entries and the CRDT's record of who inserted each character.
-
 import { type Extension, RangeSet, StateEffect, StateField } from "@codemirror/state";
 import { EditorView, GutterMarker, gutter } from "@codemirror/view";
 import type { LineAuthor } from "../core/types";
@@ -53,7 +49,7 @@ const blameField = StateField.define<RangeSet<GutterMarker>>({
   },
 });
 
-/** The gutter, to put before the line numbers. */
+/** Goes before the line numbers. */
 export function blameGutter(): Extension {
   return [
     blameField,

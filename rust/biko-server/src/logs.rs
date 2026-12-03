@@ -1,5 +1,3 @@
-//! Logs: changes, entries, appends and checkpoints (PLAN §8, §11.1).
-
 use crate::auth::effective_quota;
 use crate::hub::ConnId;
 use crate::spaces::{require_writer, role_in};
@@ -14,14 +12,12 @@ use biko_core::protocol::*;
 use serde::Deserialize;
 use sqlx::Row;
 
-/// One entry to append: its idempotency key, sealed bytes and signature.
 pub struct Append {
     pub client_id: ClientEntryId,
     pub sealed: Vec<u8>,
     pub sig: Vec<u8>,
 }
 
-/// The uploader's Ed25519 key, from their key bundle.
 async fn signing_key(st: &State, account: &AccountId) -> ApiResult<[u8; 32]> {
     let kb: Vec<u8> = sqlx::query("select key_bundle from accounts where id = ?")
         .bind(account.0.to_vec())
@@ -34,11 +30,8 @@ async fn signing_key(st: &State, account: &AccountId) -> ApiResult<[u8; 32]> {
     Ok(kb.ed25519_public)
 }
 
-/// Appends entries to a log, creating it on first append. Repeats of a
-/// `client_id` return the original seq. New entries go live to subscribers.
-/// Each must be signed by the uploader (spec/envelope.md §8.6); clients check
-/// that again themselves, so this only turns away broken or forged uploads
-/// early.
+/// Clients check every entry's signature again themselves, so checking here
+/// only turns away broken or forged uploads early.
 pub async fn append(
     st: &State,
     account: &AccountId,
@@ -259,7 +252,6 @@ pub async fn get_entries(
     Ok(Json(EntriesResp { head_seq: head as u64, entries }))
 }
 
-/// Accepts a checkpoint at or beyond the current one (§8.4).
 pub async fn put_checkpoint(
     S(st): S<State>,
     auth: Auth,
@@ -304,7 +296,6 @@ pub async fn put_checkpoint(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Purges a log and its entries.
 pub async fn delete_log(
     S(st): S<State>,
     auth: Auth,

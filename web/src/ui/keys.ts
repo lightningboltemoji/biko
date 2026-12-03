@@ -1,6 +1,3 @@
-// The app's keyboard shortcuts, in one place: what each one matches and how
-// it's written, per platform (decisions/biko.md §2.8).
-//
 // A browser keeps some chords for itself and never shows them to the page, or
 // shows them only after acting on them: ⌘N, ⌘T, ⌘W, ⌘[ ⌘], ⌘Y (history),
 // ⌘D (bookmark), ⇧⌘C (inspect), ⇧⌘M (profiles), ⇧⌘B (bookmarks bar), and the

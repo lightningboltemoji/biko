@@ -1,7 +1,6 @@
-// A note's text set as the rendered view sets it, read-only and at any size,
-// with no note in the engine behind it: a template's preview in folder
-// settings (decisions/biko.md §2.4). It's the editor's own text view, Styler
-// and layout fragments, so what it shows is what the note will open as.
+// A note's markdown set read-only, with no note in the engine behind it. It
+// reuses the editor's text view, Styler and fragments, so it shows what the
+// note will open as.
 
 import AppKit
 
@@ -13,7 +12,6 @@ public final class RenderedNoteView: NSView, @preconcurrency NSTextLayoutManager
     private let overlay = PeersOverlay()
     private var themeObserver: NSObjectProtocol?
 
-    /// The note's markdown, its title line included.
     public var text = "" {
         didSet {
             guard text != oldValue else { return }
@@ -22,7 +20,6 @@ public final class RenderedNoteView: NSView, @preconcurrency NSTextLayoutManager
         }
     }
 
-    /// Where a caret is drawn, in the accent (UTF-16), as where typing starts.
     public var caret: Int? {
         get { overlay.caret }
         set { overlay.caret = newValue }
@@ -51,7 +48,6 @@ public final class RenderedNoteView: NSView, @preconcurrency NSTextLayoutManager
     public override var isFlipped: Bool { true }
     public override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    /// Restyled in a new theme's colours while it's in a window.
     public override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if let themeObserver { NotificationCenter.default.removeObserver(themeObserver) }
@@ -63,7 +59,6 @@ public final class RenderedNoteView: NSView, @preconcurrency NSTextLayoutManager
         restyle()
     }
 
-    /// How tall the text sets at a width, at this size.
     public func height(forWidth width: CGFloat) -> CGFloat {
         fit(width)
         guard let tlm = textView.textLayoutManager else { return 0 }
@@ -90,7 +85,7 @@ public final class RenderedNoteView: NSView, @preconcurrency NSTextLayoutManager
         if text.contains("|") { restyle() }
     }
 
-    /// No selection, so every marker is hidden, as on a page being read.
+    /// No selection, so every marker is hidden.
     private func restyle() {
         guard let storage = textView.textStorage else { return }
         let text = storage.string
@@ -103,7 +98,7 @@ public final class RenderedNoteView: NSView, @preconcurrency NSTextLayoutManager
     public func textLayoutManager(_ m: NSTextLayoutManager, textLayoutFragmentFor location: NSTextLocation, in element: NSTextElement) -> NSTextLayoutFragment {
         if let p = element as? NSTextParagraph, p.attributedString.length > 0,
            let info = p.attributedString.attribute(.bikoBlock, at: 0, effectiveRange: nil) as? BlockInfo {
-            // Images aren't fetched: a template's show as their placeholder.
+            // Images aren't fetched; they show as their placeholder.
             return BlockFragment(textElement: element, range: element.elementRange, info: info) { nil }
         }
         return NSTextLayoutFragment(textElement: element, range: element.elementRange)

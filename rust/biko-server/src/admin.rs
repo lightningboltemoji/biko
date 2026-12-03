@@ -1,5 +1,3 @@
-//! The admin CLI: invites, users and backups (PLAN §10.4).
-
 use crate::auth::normalize_invite;
 use crate::state::{AppState, Config, hash, now_ms, open_db};
 use anyhow::{Context, bail};
@@ -44,7 +42,6 @@ pub fn parse_size(s: &str) -> anyhow::Result<u64> {
     Ok((n * mult) as u64)
 }
 
-/// A readable one-time code: 16 characters from Crockford's base32.
 pub fn new_invite_code() -> String {
     use rand::Rng;
     const ALPHABET: &[u8] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -99,7 +96,6 @@ pub async fn users(data: &Path) -> anyhow::Result<Vec<UserRow>> {
         .collect())
 }
 
-/// Deletes an account and every space it owns.
 pub async fn delete_user(data: &Path, username: &str) -> anyhow::Result<()> {
     let db = open_db(data).await?;
     let row = sqlx::query("select id from accounts where username = ?")
@@ -137,15 +133,11 @@ pub async fn delete_user(data: &Path, username: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// A consistent copy: `VACUUM INTO` for the database, then the blobs and the
-/// OPAQUE setup.
 pub async fn backup(data: &Path, dest: &Path) -> anyhow::Result<()> {
     let db = open_db(data).await?;
     backup_from(&db, data, dest).await
 }
 
-/// [`backup`] through a pool that's already open (the server inside the Mac
-/// app, decisions/embedded.md).
 pub async fn backup_from(db: &SqlitePool, data: &Path, dest: &Path) -> anyhow::Result<()> {
     if dest.join("biko.db").exists() {
         bail!("{} already holds a backup", dest.display());

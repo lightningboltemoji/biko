@@ -1,7 +1,5 @@
-// Serves a Pages upload (scripts/pages.mjs) the way Cloudflare Pages does, for
-// the split-deployment e2e run: files as they are, the rules in _headers
-// applied, and index.html for any path without a file (Pages' single-page-app
-// fallback). Only what bikō's upload uses is supported: `/*`-style rules.
+// Serves a Pages upload the way Cloudflare Pages does, for the split e2e run.
+// Only `/*`-style _headers rules are supported.
 //
 //   node e2e/pages-server.mjs <dir> <port>
 
@@ -19,7 +17,6 @@ const types = {
   ".json": "application/json",
 };
 
-/** _headers: a path pattern, then indented `Name: value` lines. */
 const rules = [];
 for (const line of readFileSync(join(dir, "_headers"), "utf8").split("\n")) {
   if (!line.trim()) continue;

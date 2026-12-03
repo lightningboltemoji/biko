@@ -1,5 +1,3 @@
-// Widgets the rendered view draws in place of markdown source.
-
 import { type EditorView, WidgetType } from "@codemirror/view";
 import type { Biko } from "../core/biko";
 import {
@@ -43,7 +41,7 @@ export class BulletWidget extends WidgetType {
     return true;
   }
   toDOM() {
-    // The list marker's column, its dot drawn by CSS.
+    // Its dot is drawn by CSS.
     const s = document.createElement("span");
     s.className = "cm-md-bullet";
     s.setAttribute("aria-hidden", "true");
@@ -77,7 +75,6 @@ export class FenceWidget extends WidgetType {
   }
 }
 
-/** An image: decrypted attachments are shown; anything else is a link. */
 export class ImageWidget extends WidgetType {
   constructor(
     readonly url: string,
@@ -139,7 +136,6 @@ export class ImageWidget extends WidgetType {
   }
 }
 
-/** A non-image attachment as a card; click to download. */
 export class FileWidget extends WidgetType {
   constructor(
     readonly url: string,
@@ -188,7 +184,6 @@ export class FileWidget extends WidgetType {
   }
 }
 
-/** A GFM table, drawn as a grid while the cursor is outside it. */
 export class TableWidget extends WidgetType {
   constructor(
     readonly rows: string[][],
@@ -228,7 +223,6 @@ export class TableWidget extends WidgetType {
   }
 }
 
-/** Inline markdown removed, for table cells. */
 export function stripInline(s: string): string {
   return s
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")

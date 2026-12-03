@@ -1,8 +1,3 @@
-// Home (⌘T, decisions/biko.md §2.4): Go to as a page, then the workspace to
-// work in. Recent notes are a quiet strip of cards; most of the page is the
-// workspace two levels at a time, where notes and folders are made, sorted,
-// arranged and moved.
-
 import { useAtomValue } from "jotai";
 import { useMemo, useState } from "react";
 import type { SpaceSummary, TreeItem } from "../core/types";
@@ -16,7 +11,6 @@ import { Icon } from "./icons";
 import { keys, label } from "./keys";
 import { ago, colorOf } from "./people";
 
-/** The folder last written in on this device, for "New note in …". */
 export function lastFolder(space: string): string | null {
   return localStorage.getItem(`biko.lastFolder.${space}`);
 }
@@ -29,7 +23,6 @@ export function rememberFolder(space: string, folder: string | null) {
 /** Where each workspace's Home was browsing, for coming back to it. */
 const browsing = new Map<string, ColumnsAt>();
 
-/** The folder Home is in: the right column's, else the left's. */
 export function homeFolder(space: string): string | null {
   const at = browsing.get(space);
   return at ? (at.sel ?? at.base[at.base.length - 1] ?? null) : lastFolder(space);

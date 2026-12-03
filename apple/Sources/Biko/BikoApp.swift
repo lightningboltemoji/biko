@@ -3,25 +3,19 @@ import BikoCore
 import BikoKit
 import SwiftUI
 
-/// The window's view of the note: the outline and word count biko-core reads
-/// off its text, the section being read, and the editors themselves.
 @MainActor
 final class EditorBridge: ObservableObject {
     @Published var outline: [OutlineItem] = []
     @Published var words = 0
     @Published var section = -1
-    /// The note is nothing but an empty title line.
     @Published var blank = false
-    /// The note is still the text New note made it with (`start`).
     @Published var unchanged = false
-    /// What a fresh note started as, for `unchanged`; nil for any other note.
     var start: String?
     @Published var progress: CGFloat = 0
     weak var controller: EditorController?
     weak var raw: EditorController?
     private var pending: DispatchWorkItem?
 
-    /// Reads the outline and word count, a moment after the text settles.
     func read(_ text: String) {
         let blank = (text as NSString).length <= 8 && text.range(of: #"^\s*(#[ \t]*)?\s*$"#, options: .regularExpression) != nil
         if self.blank != blank { self.blank = blank }
@@ -50,7 +44,6 @@ final class EditorBridge: ObservableObject {
 
     func scroll(to item: OutlineItem) { controller?.scroll(toHeadingAt: item.from) }
 
-    /// The heading the reader is on, for a link that opens there.
     var currentSlug: String? { section >= 0 && section < outline.count ? outline[section].slug : nil }
 
     func clear() {
@@ -62,7 +55,6 @@ final class EditorBridge: ObservableObject {
         start = nil
     }
 
-    /// A page or dialog took over: the note lets go of the keyboard.
     func release() {
         guard let tv = controller?.textView, let w = tv.window, w.firstResponder === tv else { return }
         w.makeFirstResponder(nil)
@@ -74,12 +66,10 @@ final class EditorBridge: ObservableObject {
     }
 }
 
-/// How the note is shown: rendered, raw, or both side by side.
 enum AppViewMode: String {
     case rendered, raw, split
 }
 
-/// A line in the status bar, with at most one action (Undo).
 struct StatusLine: Equatable {
     let id = UUID()
     var text: String
@@ -93,7 +83,6 @@ struct Follow: Equatable {
     var name: String
 }
 
-/// A question asked in a small dialog.
 struct Question: Equatable {
     let id = UUID()
     var title: String
@@ -120,7 +109,6 @@ enum Overlay: Equatable {
     case theme
 }
 
-/// What the window shows, shared with the menu commands.
 @MainActor
 final class AppModel: ObservableObject {
     static let shared = AppModel()
@@ -140,15 +128,12 @@ final class AppModel: ObservableObject {
     @Published var follow: Follow?
     @Published var overlay: Overlay?
     @Published var line: StatusLine?
-    /// The account's theme (ThemeViews.swift).
     @Published var theme = ThemeChoice.standard
     /// The row picked in the columns while they have the keyboard: Pin and
     /// Move to Trash act on it rather than the page.
     var picked: TreeItem?
-    /// Notes made by New note and not yet left, with the text each started
-    /// as: one is discarded if it's closed still as it was made.
+    /// Notes made by New note and not yet left, with the text each started as.
     var freshNotes: [String: NewNoteText] = [:]
-    /// Opens the main window again after it was closed (the app keeps syncing).
     var openMainWindow: (() -> Void)?
     private var lastOpen: [String: String] = [:]
 
@@ -174,7 +159,6 @@ final class AppModel: ObservableObject {
         return host.pins(space).compactMap { id in all.first { $0.id == id } }
     }
 
-    /// The node on screen: the open note's, or the folder tab's.
     var currentNode: TreeItem? {
         switch place {
         case let .note(n, _): return items.first { $0.note == n }
@@ -183,27 +167,22 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// The folder you're in, where new notes go.
     var hereFolder: String? {
         switch place {
         case .folder(let f): return f
         case .note: return currentNode?.parent
         case .home:
-            // The folder Home is browsing, if it's still there.
             guard let space, let f = homeFolder[space] ?? lastFolder(space) else { return nil }
             return items.contains { $0.id == f && $0.isFolder } ? f : nil
         default: return nil
         }
     }
 
-    /// Where each workspace's Home is browsing.
     var homeAt: [String: ColumnsAt] = [:]
-    /// The folder Home is in: the right column's, else the left's.
     var homeFolder: [String: String] {
         homeAt.compactMapValues { $0.sel ?? $0.base.last }
     }
 
-    /// The folder last written or browsed in on this Mac, per workspace.
     func lastFolder(_ space: String) -> String? {
         UserDefaults.standard.string(forKey: "lastFolder.\(space)")
     }
@@ -264,7 +243,7 @@ final class AppModel: ObservableObject {
         placeChanged()
     }
 
-    /// After the place on screen changes: discard a fresh note left empty.
+    /// Also discards a fresh note closed as it was made.
     func placeChanged() {
         objectWillChange.send()
         if case .note = place { rememberFolder(currentNode?.parent) } else if case .folder(let f) = place { rememberFolder(f) }
@@ -284,7 +263,6 @@ final class AppModel: ObservableObject {
         lastOpen = open
     }
 
-    /// Keeps the selection valid as workspaces come and go.
     func spacesChanged() {
         if host.phase == .unlocked, space == nil || currentSpace == nil, let first = host.spaces.first {
             open(space: first.id)
@@ -322,8 +300,6 @@ final class AppModel: ObservableObject {
         items.first { $0.parent == parent && $0.isFolder }?.id
     }
 
-    /// A new note in a folder, opened in a new tab: its folder's template
-    /// filled in, or an empty title line to type first.
     @discardableResult
     func newNote(in parent: String? = nil, body: String? = nil) -> String? {
         guard let space, canWrite else { return nil }
@@ -346,8 +322,6 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// A note titled `title`, as Go to's Create note makes it, with its
-    /// folder's template's body.
     func newNote(titled title: String, in parent: String?) {
         guard let space, canWrite else { return }
         let text = host.newNoteText(space, parent, title: title)?.text ?? "# \(title)\n\n"
@@ -394,8 +368,6 @@ final class AppModel: ObservableObject {
         return out
     }
 
-    /// Moves items into a folder (or the top), and says where in the status
-    /// bar, with Undo.
     func move(_ ids: [String], to parent: String?) {
         guard let space else { return }
         let all = items
@@ -420,9 +392,8 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Puts `ids` just before `before` among `parent`'s children (last with
-    /// none), for arranging a folder by hand. Anything that changed folder
-    /// says so, with Undo.
+    /// Puts `ids` just before `before` among `parent`'s children, or last
+    /// with none.
     func arrange(_ ids: [String], in parent: String?, before: String?) {
         guard let space, canWrite else { return }
         let all = items
@@ -449,7 +420,6 @@ final class AppModel: ObservableObject {
         _ = attempt { try host.call { try $0.setFolderSort(spaceId: space, folder: folder, sort: sort?.rawValue) } }
     }
 
-    /// Moves to the trash, with Undo. Tabs showing what went close.
     func trash(_ ids: [String]) {
         guard let space, canWrite else { return }
         let all = items
@@ -498,7 +468,6 @@ final class AppModel: ObservableObject {
         _ = attempt { for id in ids { try host.call { try $0.pinNode(spaceId: space, node: id) } } }
     }
 
-    /// A biko: link to a note, opening at a heading when one is given.
     func copyLink(note: String, slug: String? = nil) {
         guard let space else { return }
         let url = "biko://open/\(space)/\(note)" + (slug.map { "#\($0)" } ?? "")
@@ -551,8 +520,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Keep syncing with no window open; the Dock icon brings it back.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
-    /// Edits out, then the server inside the app (if the notes live on this
-    /// Mac) stopped cleanly.
     func applicationWillTerminate(_ notification: Notification) {
         MainActor.assumeIsolated { AppModel.shared.host.shutdown() }
     }
@@ -575,8 +542,6 @@ struct BikoApp: App {
     @StateObject private var model = AppModel.shared
 
     var body: some Scene {
-        // No title bar or toolbar: the traffic lights sit at the left of the
-        // tab strip (decisions/biko.md §2.2).
         Window("bikō", id: "main") {
             RootView()
                 .environmentObject(model)
@@ -707,7 +672,6 @@ struct BikoCommands: Commands {
     }
 }
 
-/// Window ▸ bikō (⌘0): the main window, also after it was closed.
 private struct MainWindowCommand: View {
     @Environment(\.openWindow) private var openWindow
     var body: some View {

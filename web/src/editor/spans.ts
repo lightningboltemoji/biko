@@ -1,5 +1,5 @@
-// The constructs Lezer finds in a note, normalized as in spec/markdown.md §5,
-// so the web editor can be checked against the fixtures the Mac editor uses.
+// Lezer's tree, normalized as spec/markdown.md's fixtures expect, so both
+// editors are checked against the same cases.
 
 import type { SyntaxNode } from "@lezer/common";
 import { parser as base, GFM } from "@lezer/markdown";
@@ -34,7 +34,7 @@ function trimEnd(text: string, from: number, to: number): number {
   return t;
 }
 
-/** How deeply a list item is nested: 1 in a top-level list. */
+/** 1 in a top-level list. */
 export function listDepth(item: SyntaxNode): number {
   let depth = 0;
   for (let p = item.parent; p; p = p.parent) {
@@ -43,7 +43,6 @@ export function listDepth(item: SyntaxNode): number {
   return depth;
 }
 
-/** Where a bare URL points: `www.` gets https, an email address mailto. */
 export function bareUrlTarget(text: string): string {
   if (/^[\w.+-]+@[\w-]+\.[\w.-]+$/.test(text)) return `mailto:${text}`;
   if (/^www\./i.test(text)) return `https://${text}`;

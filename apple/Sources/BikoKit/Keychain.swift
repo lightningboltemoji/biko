@@ -1,10 +1,8 @@
-// The Mac keeps the session and the account key in the Keychain after the
-// first password sign-in, behind Touch ID (PLAN §6.8).
-//
-// With an app identifier (a provisioned, team-signed build) the item lives in
-// the data protection keychain with a `.userPresence` access control, so the
-// system itself asks for Touch ID. Without one (ad-hoc and development builds)
-// it falls back to the login keychain and asks LocalAuthentication first.
+// With an app identifier (a provisioned, team-signed build) the kept session
+// lives in the data protection keychain with a `.userPresence` access control,
+// so the system itself asks for Touch ID. Without one (ad-hoc and development
+// builds) it falls back to the login keychain and asks LocalAuthentication
+// first.
 
 import Foundation
 import LocalAuthentication
@@ -58,7 +56,6 @@ public enum Keychain {
         return false
     }
 
-    /// Reads the kept session, asking for Touch ID (or the Mac's password).
     public static func load(reason: String) async -> KeptSession? {
         if let s = read(dataProtection: true, context: nil) { return s }
         // Login-keychain fallback: authenticate the person first.
@@ -101,10 +98,9 @@ public enum Keychain {
     }
 }
 
-/// The Secret Key of each account that signs in on this Mac (spec/envelope.md
-/// §4.1), so it's typed once per Mac. Kept apart from the session: it stays
-/// across locks and goes when the account signs out of this Mac. Showing
-/// whether one is kept reads no secret, so it never prompts.
+/// The Secret Key of each account that signs in on this Mac, kept apart from
+/// the session because it stays across locks. Checking whether one is kept
+/// reads no secret, so it never prompts.
 public enum SecretKeys {
     static let service = "bikō Secret Key"
 

@@ -1,7 +1,3 @@
-// The window's overlays (decisions/biko.md §2.4, §2.6): Go to, a pinned
-// folder's launcher, Browse from the path, the Move palette, Share, and small
-// dialogs.
-
 import AppKit
 import BikoCore
 import BikoKit
@@ -74,11 +70,9 @@ private struct Backdrop: View {
 }
 
 extension EnvironmentValues {
-    /// How tall a dialog over the window can be: down to near the window's foot.
     @Entry var overlayRoom: CGFloat = 620
 }
 
-/// A palette or dialog over a dimmed window.
 private struct Dimmed<Content: View>: View {
     @EnvironmentObject var model: AppModel
     var center = false
@@ -111,8 +105,6 @@ struct GoToResult: Identifiable {
 }
 
 enum GoToResults {
-    /// Notes by title, folders, the open note's headings, text matches,
-    /// commands and workspaces, and last, "Create note “…”".
     @MainActor
     static func compute(_ query: String, model: AppModel) -> [GoToResult] {
         let q = query.trimmingCharacters(in: .whitespaces)
@@ -340,8 +332,7 @@ struct Launcher: View {
 
 // ---------------------------------------------------------------- browse
 
-/// Browse, from a folder in the path: the workspace two levels at a time, at
-/// a size that leaves names room and doesn't change as you go up and down.
+/// A fixed size, so names have room and nothing moves as you go up and down.
 struct Browse: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var host: BikoHost
@@ -498,7 +489,6 @@ struct MovePalette: View {
         }
     }
 
-    /// The next row that can be chosen, past the folder it's already in.
     private func step(_ from: Int, _ by: Int, _ list: [Row]) -> Int {
         var i = from + by
         while list.indices.contains(i), list[i].here { i += by }
@@ -544,7 +534,6 @@ struct SharePopover: View {
             }
             .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 4)
             if host.onThisMac {
-                // decisions/embedded.md: the notes live in this app's own server.
                 Text("Sharing needs a server. These notes are kept on this Mac, where only you can open them.")
                     .font(.sans(12.5)).foregroundStyle(Color.muted).padding(.horizontal, 16).padding(.bottom, 10)
                     .fixedSize(horizontal: false, vertical: true)

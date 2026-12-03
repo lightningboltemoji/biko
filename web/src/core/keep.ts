@@ -1,8 +1,3 @@
-// "Stay unlocked on this device" (PLAN §6.8): the session token and account key
-// are kept in IndexedDB, encrypted with a non-extractable WebCrypto key that is
-// itself stored there. Script can use that key but never read it out, so the
-// material can't be lifted from a copy of the profile's files alone.
-
 import { keepClear, keepGet, keepPut } from "./storage";
 
 export interface Kept {

@@ -1,6 +1,3 @@
-//! Pins, note statistics, duplicates, templates, and each folder's sort order
-//! and new-note template (decisions/biko.md §3).
-
 use super::{Engine, Event};
 use crate::Error;
 use crate::doc::index::{FolderSettings, NodeKind, SortOrder, TreeItem, parse_node_id};
@@ -20,10 +17,8 @@ fn no_space() -> Error {
     Error::Other("no such space".into())
 }
 
-/// Characters in a folder view's one-line preview.
 pub const PREVIEW_CHARS: usize = 140;
 
-/// What a folder view shows of a note besides its title.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct NoteStats {
     pub note: LogId,
@@ -31,7 +26,6 @@ pub struct NoteStats {
     pub preview: String,
 }
 
-/// A note to start from, the same on every platform.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Template {
     pub id: String,
@@ -39,7 +33,6 @@ pub struct Template {
     pub body: String,
 }
 
-/// The notes a new note can start from.
 pub fn templates() -> Vec<Template> {
     let t = |id: &str, name: &str, body: &str| Template {
         id: id.into(),
@@ -61,22 +54,17 @@ pub fn templates() -> Vec<Template> {
     ]
 }
 
-/// Where a folder's setting comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SettingSource {
-    /// The folder sets it.
     Own,
-    /// A folder above sets it (`*_from` names which).
+    /// `*_from` names which.
     Folder,
-    /// The workspace sets it.
     Workspace,
     /// Nothing does: manual order, a blank note.
     Default,
 }
 
-/// A folder's settings as its settings view shows them: what it sets itself,
-/// and what applies, from where.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct FolderSettingsView {
     pub own: FolderSettings,
@@ -88,8 +76,6 @@ pub struct FolderSettingsView {
     pub template_from: Option<String>,
 }
 
-/// Compares names as people read them: case aside, and numbers by value, so
-/// "Week 9" comes before "Week 10".
 pub fn natural_cmp(a: &str, b: &str) -> Ordering {
     let (mut x, mut y) = (a.chars().peekable(), b.chars().peekable());
     loop {
@@ -178,7 +164,6 @@ pub fn arrange(items: Vec<TreeItem>, sort_of: impl Fn(Option<&str>) -> SortOrder
     order.into_iter().filter_map(|i| slots[i].take()).collect()
 }
 
-/// The device's clock, for filling in a template.
 #[derive(Clone, Copy, Debug)]
 pub struct Clock {
     /// Milliseconds since the Unix epoch.
@@ -196,7 +181,6 @@ fn context(folder: &str, workspace: &str, clock: Clock) -> TemplateContext {
     }
 }
 
-/// What a template makes, for a template editor's preview.
 pub fn preview_template(
     t: &NoteTemplate,
     folder: &str,
@@ -206,13 +190,10 @@ pub fn preview_template(
     tpl::note_text(t, None, &context(folder, workspace, clock))
 }
 
-/// What a template editor explains: the placeholders and date tokens, each
-/// with what it makes now.
 pub fn template_guide(folder: &str, workspace: &str, clock: Clock) -> TemplateGuide {
     tpl::guide(&context(folder, workspace, clock))
 }
 
-/// The title a copy gets: the original's with " copy" after it.
 fn copy_title(t: &str) -> String {
     format!("{} copy", t.trim())
 }
@@ -220,8 +201,7 @@ fn copy_title(t: &str) -> String {
 impl Engine {
     // ------------------------------------------------------------ pins
 
-    /// The pinned notes and folders of a space, in order, leaving out any that
-    /// were deleted or are in the trash.
+    /// Leaves out deleted and trashed nodes.
     pub fn pins(&self, space: &SpaceId) -> Vec<String> {
         let Some(a) = self.account.as_ref() else { return Vec::new() };
         let Some(ix) = a.spaces.get(space).and_then(|s| s.index()) else { return Vec::new() };
@@ -251,8 +231,7 @@ impl Engine {
         .unwrap_or_else(|| Err(locked()))
     }
 
-    /// Pins a note or folder at the end. Pins live in this account's settings,
-    /// so a viewer can pin too.
+    /// Pins live in this account's settings, so a viewer can pin too.
     pub fn pin_node(&mut self, space: &SpaceId, node: &str) -> Result<(), Error> {
         parse_node_id(node)?;
         let space = *space;
@@ -275,8 +254,7 @@ impl Engine {
         folder.map(parse_node_id).transpose()
     }
 
-    /// A folder's settings (the workspace's top level for `None`): its own,
-    /// and the sort order and template that apply to it, and from where.
+    /// `None` is the workspace's top level.
     pub fn folder_settings(
         &self,
         space: &SpaceId,
@@ -286,8 +264,6 @@ impl Engine {
         let a = self.account.as_ref().ok_or_else(locked)?;
         let ix = a.spaces.get(space).and_then(|s| s.index()).ok_or_else(no_space)?;
         let own = ix.folder_settings(f);
-        // Where the nearest setting is: this folder (or, for the top level,
-        // the workspace), a folder above, or the workspace above that.
         let source = |from: Option<loro::TreeID>| match from {
             x if x == f => SettingSource::Own,
             Some(_) => SettingSource::Folder,
@@ -307,8 +283,7 @@ impl Engine {
         })
     }
 
-    /// Sets a folder's (or the top level's) own sort order; `None` goes back
-    /// to the one above.
+    /// `None` goes back to the one above.
     pub fn set_folder_sort(
         &mut self,
         space: &SpaceId,
@@ -325,8 +300,7 @@ impl Engine {
         .unwrap_or_else(|| Err(locked()))
     }
 
-    /// Sets a folder's (or the top level's) own new-note template; `None`
-    /// goes back to the one above.
+    /// `None` goes back to the one above.
     pub fn set_folder_template(
         &mut self,
         space: &SpaceId,
@@ -343,9 +317,7 @@ impl Engine {
         .unwrap_or_else(|| Err(locked()))
     }
 
-    /// The text a new note in `parent` starts with, from the template that
-    /// applies there, or `None` when none does. `title` replaces the
-    /// template's title (Go to's "Create note “…”").
+    /// `None` when no template applies. `title` replaces the template's title.
     pub fn new_note_text(
         &self,
         space: &SpaceId,
@@ -369,7 +341,6 @@ impl Engine {
 
     // ------------------------------------------------------------ stats
 
-    /// Word counts and one-line previews, for the notes a folder view shows.
     pub fn note_stats(&self, space: &SpaceId, notes: &[LogId]) -> Vec<NoteStats> {
         let Some(sp) = self.account.as_ref().and_then(|a| a.spaces.get(space)) else {
             return Vec::new();
@@ -389,7 +360,6 @@ impl Engine {
 
     // ------------------------------------------------------------ creating
 
-    /// Creates a note holding `text`. Returns its node and log IDs.
     pub fn create_note_with_text(
         &mut self,
         space: &SpaceId,
@@ -417,8 +387,7 @@ impl Engine {
         .unwrap_or_else(|| Err(locked()))
     }
 
-    /// Copies a note: a new note right after it, with the same text and the
-    /// title followed by " copy". Returns the copy's node and log IDs.
+    /// The copy goes right after the original.
     pub fn duplicate_note(
         &mut self,
         space: &SpaceId,

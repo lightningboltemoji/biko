@@ -1,6 +1,3 @@
-// IndexedDB: the engine's sealed records, and the material kept by
-// "Stay unlocked on this device".
-
 const DB = "biko";
 const KV = "kv";
 const KEEP = "keep";
@@ -35,7 +32,6 @@ function req<T>(r: IDBRequest<T>): Promise<T> {
   });
 }
 
-/** The key range for every key starting with `prefix`. */
 function prefixRange(prefix: string): IDBKeyRange {
   return IDBKeyRange.bound(prefix, `${prefix}￿`, false, false);
 }
@@ -74,7 +70,7 @@ export async function getAll(prefix: string): Promise<[string, Uint8Array][]> {
   return keys.map((k, i) => [k as string, values[i] as Uint8Array]);
 }
 
-/** Any structured-cloneable value (a CryptoKey, say), outside the engine's prefixes. */
+/** Shares the engine's store: `key` must be outside its prefixes. */
 export async function putValue(key: string, value: unknown): Promise<void> {
   const tx = (await db()).transaction(KV, "readwrite");
   tx.objectStore(KV).put(value, key);
@@ -86,7 +82,6 @@ export async function getValue<T>(key: string): Promise<T | undefined> {
   return req(tx.objectStore(KV).get(key));
 }
 
-/** A batch of writes in one transaction, applied in order. */
 export type Write =
   | { put: string; value: Uint8Array }
   | { remove: string }

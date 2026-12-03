@@ -1,7 +1,3 @@
-// bikō's mark: ※ (kome-jirushi, the mark Japanese text puts before a note) on
-// a vermilion seal. scripts/make-icon.py draws the app icon and the web favicon
-// from the same geometry, there on a 1024 grid, here as fractions of the disc.
-
 import BikoKit
 import SwiftUI
 
@@ -29,7 +25,7 @@ private struct MarkShape: Shape {
     // Fractions of the disc's diameter (make-icon.py: 145, 46, 37 and 116 of 600).
     private static let arm = 145.0 / 600     // half the cross's span
     private static let line = 46.0 / 600     // the cross's stroke
-    private static let dotR = 37.0 / 600     // a dot's radius
+    private static let dotR = 37.0 / 600
     private static let dotD = 116.0 / 600    // dot centres from the middle
 
     func path(in rect: CGRect) -> Path {

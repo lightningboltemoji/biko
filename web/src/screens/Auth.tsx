@@ -1,6 +1,3 @@
-// Sign in and sign up (decisions/biko.md §2.7): the wordmark and one column
-// of fields, in the Console look.
-
 import { useAtomValue } from "jotai";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
@@ -14,7 +11,6 @@ import { Button, Field } from "../ui/primitives";
 import { SecretKeyBox } from "../ui/SecretKey";
 import { checkSecretKey, generateSecretKey } from "../wasm/pkg/biko_wasm";
 
-/** The wordmark over one column of fields. */
 function Shell({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex min-h-full items-start justify-center bg-page px-4 pt-[14vh] pb-10">
@@ -54,7 +50,6 @@ export function SignIn() {
   const [stay, setStay] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // The Secret Key: remembered on this device after the first sign-in, or typed.
   const [saved, setSaved] = useState<string | null>(null);
   const [typing, setTyping] = useState(false);
   const [typed, setTyped] = useState("");
@@ -187,7 +182,7 @@ export function SignUp() {
   }, []);
 
   const mismatch = repeat.length > 0 && repeat !== password;
-  // The rule shows only once what's typed breaks it: past 3 characters, or on leaving the field.
+  // Don't flag a name while its first characters are still being typed.
   const name = username.trim();
   const nameBad =
     name.length > 0 && !/^[A-Za-z0-9_-]{3,32}$/.test(name) && (nameLeft || name.length >= 3);

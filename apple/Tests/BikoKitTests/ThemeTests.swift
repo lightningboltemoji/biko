@@ -2,8 +2,6 @@ import Foundation
 import XCTest
 @testable import BikoKit
 
-/// Themes must match the web's (spec/themes.md): the same presets, the same
-/// codes, and the same colours mixed from them.
 final class ThemeTests: XCTestCase {
     struct Fixture: Decodable {
         struct Preset: Decodable {
@@ -58,8 +56,6 @@ final class ThemeTests: XCTestCase {
         }
     }
 
-    /// The original palette, which the mixes were fitted to, comes back from
-    /// its six colours.
     func testMixesGiveTheOriginalPalette() {
         let t = ThemeTokens(ThemeSeeds(page: 0x0F1012, ink: 0xECEDEE, muted: 0x8B9099, accent: 0xF5B544, ok: 0x3DD68C, danger: 0xFF7B72))
         let original: [String: UInt32] = [

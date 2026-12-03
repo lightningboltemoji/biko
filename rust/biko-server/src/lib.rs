@@ -1,8 +1,3 @@
-//! biko-server: one binary, one data folder. It stores sealed logs and blobs,
-//! relays edits between devices, and serves the web app, unless the web app is
-//! deployed on its own (`--web-origin`, .agents/docs/deploy.md). The Mac app
-//! can also host it in its own process ([`embedded`], decisions/embedded.md).
-
 pub mod admin;
 pub mod auth;
 pub mod blobs;
@@ -40,8 +35,8 @@ pub async fn build_state(cfg: Config, limits: ratelimit::Limits) -> anyhow::Resu
     }))
 }
 
-/// Every API route, without state, CORS or the web app: what the server inside
-/// the Mac app answers.
+/// Without state, CORS or the web app: what the server inside the Mac app
+/// answers.
 pub fn api() -> Router<State> {
     Router::new()
         .route("/v1/info", get(auth::info))
@@ -78,7 +73,6 @@ pub fn api() -> Router<State> {
         .route("/v1/ws", get(ws::upgrade))
 }
 
-/// The API and the web app (or CORS for one deployed elsewhere).
 pub fn router(st: State) -> Router {
     let cors = web::cors(&st.cfg.web_origins);
     let web = match cors {
@@ -93,12 +87,10 @@ pub fn router(st: State) -> Router {
     app.layer(TraceLayer::new_for_http())
 }
 
-/// Expired logins, idle sessions and stale rate-limit buckets.
 pub fn spawn_cleanup(st: State) {
     tokio::spawn(cleanup(st));
 }
 
-/// The loop behind [`spawn_cleanup`], once a minute, forever.
 pub async fn cleanup(st: State) {
     let mut tick = tokio::time::interval(Duration::from_secs(60));
     loop {

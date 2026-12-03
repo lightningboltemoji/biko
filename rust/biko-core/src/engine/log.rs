@@ -1,6 +1,3 @@
-//! One log on this device: its document, sequence bookkeeping, outbox and
-//! history (PLAN §8.2).
-
 use super::store::{HistoryPoint, LogKind, LogRecord, OutboxRecord, SigCheck};
 use crate::Error;
 use crate::crypto::identity::{entry_hash, verify_entry};
@@ -17,10 +14,9 @@ use crate::protocol::Checkpoint;
 use loro::{LoroDoc, VersionVector};
 use std::collections::{BTreeMap, HashMap};
 
-/// Ed25519 public keys of the accounts whose entries can be checked here.
+/// Ed25519 public keys.
 pub type Signers = HashMap<AccountId, [u8; 32]>;
 
-/// An entry from the server: sealed bytes, who appended it, their signature.
 #[derive(Clone, Debug)]
 pub struct Incoming {
     pub sealed: Vec<u8>,
@@ -51,7 +47,6 @@ pub fn check_entry(
     }
 }
 
-/// Settles a `Pending` check now that more keys may be known.
 pub fn recheck(
     space: &SpaceId,
     log: &LogId,
@@ -69,11 +64,8 @@ pub fn recheck(
     }
 }
 
-/// Flush 300 ms after the last keystroke…
 pub const FLUSH_IDLE_MS: i64 = 300;
-/// …and at least every 2 s while typing continues.
 pub const FLUSH_MAX_MS: i64 = 2000;
-/// Snapshot past this many entries or bytes since the checkpoint (§8.4).
 pub const SNAPSHOT_ENTRIES: u64 = 500;
 pub const SNAPSHOT_BYTES: u64 = 256 * 1024;
 
@@ -161,7 +153,6 @@ impl LogDoc {
     }
 }
 
-/// An entry written here, waiting for the server's acknowledgement.
 #[derive(Clone, Debug)]
 pub struct Outgoing {
     pub client_id: ClientEntryId,
@@ -170,20 +161,16 @@ pub struct Outgoing {
     pub end_vv: Vec<u8>,
     pub order: u64,
     pub sent: bool,
-    /// Chunks of an oversized update that must be uploaded first.
+    /// Uploaded before the entry is sent.
     pub blobs: Vec<SealedChunk>,
 }
 
-/// What applying a run of entries changed, for the caller to report.
 #[derive(Default, Debug)]
 pub struct Applied {
     pub count: usize,
     pub note_batches: Vec<Vec<TextChange>>,
-    /// An entry came from an account whose key isn't known here.
     pub unknown_signer: bool,
-    /// A chunked entry needs these blobs before the log can continue.
     pub needs_chunks: Option<(u64, ChunkRef)>,
-    /// An entry sealed under an epoch this device has no key for.
     pub missing_epoch: Option<u32>,
 }
 
@@ -209,9 +196,7 @@ pub struct Log {
     pub fetching: bool,
     pub fetch_wanted: bool,
     pub snapshotting: bool,
-    /// Blobs of a snapshot still uploading.
     pub snapshot_blobs: Vec<crate::ids::BlobId>,
-    /// The server's head as last reported.
     pub server_head: u64,
 }
 
@@ -311,7 +296,6 @@ impl Log {
         Some((last + FLUSH_IDLE_MS).min(first + FLUSH_MAX_MS))
     }
 
-    /// Seals local changes since the last flush into an outbox entry.
     #[allow(clippy::too_many_arguments)]
     pub fn flush(
         &mut self,
@@ -356,7 +340,6 @@ impl Log {
         Ok(Some((client_id, rec, blobs)))
     }
 
-    /// Opens a sealed entry into its payload.
     pub fn open_entry(
         &self,
         space: &SpaceId,
@@ -380,7 +363,6 @@ impl Log {
         chunk_data: Option<(u64, Vec<u8>)>,
     ) -> Result<Applied, Error> {
         let mut applied = Applied::default();
-        // A chunked entry whose blobs have arrived.
         if let (Some((seq, inc)), Some((cseq, data))) = (self.blocked.clone(), chunk_data)
             && seq == cseq
         {
@@ -546,7 +528,6 @@ impl Log {
     }
 }
 
-/// The version vector at the end of a Loro update.
 pub fn update_end_vv(update: &[u8]) -> Option<VersionVector> {
     LoroDoc::decode_import_blob_meta(update, false).ok().map(|m| m.partial_end_vv)
 }
@@ -563,7 +544,6 @@ mod tests {
         m
     }
 
-    /// An entry as the server delivers it, appended and signed by `by`.
     fn incoming(
         space: &SpaceId,
         log: &LogId,
@@ -608,7 +588,6 @@ mod tests {
             check(incoming(&space, &id, mallory, &km, &lying), alice, &both),
             SigCheck::Invalid
         );
-        // Unsigned.
         let bare = Incoming { sealed: real.clone(), author: alice, sig: vec![] };
         assert_eq!(check(bare, alice, &both), SigCheck::Invalid);
         // Moved to another log: the signature names the old place.
@@ -661,11 +640,9 @@ mod tests {
         assert_eq!(b.doc.note().unwrap().text(), "one two three");
         assert_eq!(b.last_seq, 3);
         assert_eq!(b.history.len(), 3);
-        // History versions check out the right text.
         let v1 = b.version_at(1);
         let past = b.doc.note().unwrap().fork_at_vv(&v1).unwrap();
         assert_eq!(past.text(), "one ");
-        // b has nothing of its own to send.
         assert!(b.doc.export_since(&b.exported).is_none());
     }
 

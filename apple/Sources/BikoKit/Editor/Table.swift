@@ -1,7 +1,7 @@
 // A GFM table in the rendered view: a grid drawn in place of its source while
-// no selection touches it (spec/markdown.md §4), as the web's TableWidget and
-// `.cm-md-table` draw it. The Styler reserves its height on the table's first
-// line and hides the source; that line's BlockFragment draws the grid.
+// no selection touches it, as the web's TableWidget and `.cm-md-table` draw
+// it. The Styler reserves its height on the table's first line and hides the
+// source; that line's BlockFragment draws the grid.
 
 import AppKit
 
@@ -15,7 +15,6 @@ public struct TableGrid: Equatable {
     public var columns: [CGFloat] = []
     public var heights: [CGFloat] = []
 
-    /// How tall it is at `width`, with its margin above and below.
     public var height: CGFloat { heights.reduce(0, +) + 2 * Self.margin }
 
     // As `.cm-md-table` in styles.css.
@@ -51,7 +50,6 @@ public struct TableGrid: Equatable {
         (columns, heights) = layout(width)
     }
 
-    /// A row's cells: split on unescaped pipes, less the outer ones.
     static func cells(_ line: String) -> [String] {
         var t = Substring(line.trimmingCharacters(in: .whitespaces))
         if t.hasPrefix("|") { t = t.dropFirst() }
@@ -98,7 +96,6 @@ public struct TableGrid: Equatable {
         return out.trimmingCharacters(in: .whitespaces)
     }
 
-    /// A cell's text in its type: the header in small mono capitals.
     static func cell(_ s: String, header: Bool, align: NSTextAlignment) -> NSAttributedString {
         let font = header ? headerFont : cellFont
         let p = NSMutableParagraphStyle()

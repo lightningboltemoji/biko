@@ -1,7 +1,3 @@
-// Sign in, sign up and unlock (decisions/biko.md §2.7): the wordmark and one
-// column of fields, in the Console look. Both forms ask where the notes live:
-// this Mac, or a server (decisions/embedded.md).
-
 import AppKit
 import BikoKit
 import SwiftUI
@@ -35,7 +31,6 @@ struct RootView: View {
         .task { await host.start() }
         .onAppear { model.openMainWindow = { [openWindow] in openWindow(id: "main") } }
         .onChange(of: host.spaces) { _, _ in model.spacesChanged() }
-        // Another device may have chosen a theme.
         .onChange(of: host.settingsRev) { _, _ in if host.phase == .unlocked { model.loadTheme(force: false) } }
         .onChange(of: host.phase) { _, p in
             if p == .unlocked {
@@ -109,7 +104,6 @@ private struct AuthShell<Content: View>: View {
     }
 }
 
-/// A checkbox, amber when on.
 struct ConsoleCheckbox: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         Button { configuration.isOn.toggle() } label: {
@@ -137,7 +131,6 @@ struct ConsoleCheckbox: ToggleStyle {
     }
 }
 
-/// Where the notes live: this Mac (the server inside the app) or a server.
 struct LocationPicker: View {
     @Binding var location: NotesLocation
 
@@ -183,7 +176,6 @@ struct LabeledField: View {
     }
 }
 
-/// A Secret Key to save, with a Copy button (spec/envelope.md §4.1).
 struct SecretKeyBox: View {
     let key: String
     @State private var copied = false
@@ -369,9 +361,6 @@ struct SignUpView: View {
         }
     }
 
-    /// The Mac's short user name, as a bikō username would have it. It matters
-    /// once the notes move to a server, where usernames are unique and sharing
-    /// goes by them, so it stays editable.
     static func macUsername() -> String {
         let allowed = Set("abcdefghijklmnopqrstuvwxyz0123456789-_")
         return String(NSUserName().lowercased().filter { allowed.contains($0) }.prefix(32))

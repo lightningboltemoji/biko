@@ -1,13 +1,7 @@
-// Attributes for a note, from the shared markdown spans (spec/markdown.md):
-// the rendered view's sizes, weights and hidden markers, following the reveal
-// rule (PLAN §12.3), or the raw view: one mono size on a fixed line, markers
-// faint and heading markers in the accent. The type and ink are Console's
-// (docs/decisions/biko.md §2.1).
-
 import AppKit
 import BikoCore
 
-/// How the editor sets a note. The window's split view shows one of each.
+/// Split view shows one of each.
 public enum ViewMode: String, Sendable {
     case rendered, raw
 }
@@ -15,23 +9,19 @@ public enum ViewMode: String, Sendable {
 extension NSAttributedString.Key {
     /// A `BlockInfo` on every character of a paragraph that gets an adornment.
     public static let bikoBlock = NSAttributedString.Key("bikoBlock")
-    /// Marks characters the rendered view hides.
     public static let bikoHidden = NSAttributedString.Key("bikoHidden")
     /// A link target bikō will open (http, https, mailto, attachment).
     public static let bikoURL = NSAttributedString.Key("bikoURL")
 }
 
-/// What a paragraph's layout fragment draws beside or behind its text.
 public final class BlockInfo: NSObject {
     public var bullet = false
     public var task: Bool?
     /// Where a task's marker starts, from the paragraph start.
     public var taskPos = 0
     public var quote = false
-    /// The first line of a quote, which hangs a quotation mark in the margin.
     public var quoteFirst = false
     public var code: (first: Bool, last: Bool)?
-    /// A fenced block's language, set in the left margin beside its first line.
     public var lang: String?
     public var rule = false
     public var image: (url: String, alt: String)?
@@ -46,7 +36,6 @@ public final class BlockInfo: NSObject {
     /// How wide what shows before the text on the first line is (a revealed
     /// marker), so the text starts in the same place shown or hidden.
     public var lead: CGFloat = 0
-    /// A table drawn as a grid, on the first line of its hidden source.
     public var table: TableGrid?
 
     /// Equal by value, so a restyle leaves a paragraph that styles the same alone.
@@ -75,10 +64,9 @@ public struct Fonts {
     }
 }
 
-/// The editor's colours (docs/decisions/biko.md §2.1).
-/// Read as the note is styled, so a restyle picks up a new theme.
+/// The editor's colours, read as the note is styled, so a restyle picks up a
+/// new theme.
 public enum Palette {
-    /// Body text, and headings and strong text above it.
     public static var text: NSColor { Console.bodyInk }
     public static var head: NSColor { Console.head }
     public static var muted: NSColor { Console.muted }
@@ -86,7 +74,6 @@ public enum Palette {
     public static var faint: NSColor { Console.muted }
     public static var accent: NSColor { Console.accent }
     public static var rule: NSColor { Console.rule }
-    /// A link's underline: the accent, so links read as links in every theme.
     public static var link: NSColor { Console.token("accent", alpha: 0.55) }
 }
 
@@ -128,8 +115,8 @@ public struct Styled {
     ///
     /// Only paragraphs whose attributes change are written. Writing one throws
     /// its layout away, and TextKit 2 estimates the height of what it hasn't
-    /// laid out again, so restyling the whole note on every edit moved the
-    /// page under the reader (checking a task far down a long note).
+    /// laid out again, so restyling the whole note on every edit would move
+    /// the page under the reader.
     public func apply(to storage: NSTextStorage) {
         let styled = NSMutableAttributedString(string: storage.string)
         for (i, (range, attrs)) in runs.enumerated() where NSMaxRange(range) <= styled.length {
@@ -162,7 +149,6 @@ public enum Styler {
         return safeSchemes.contains { t.lowercased().hasPrefix($0) } ? t : nil
     }
 
-    /// Spans from biko-core's parser.
     public static func spans(_ text: String) -> [Span] {
         decodeJSON([Span].self, markdownSpans(text: text)) ?? []
     }
@@ -185,16 +171,12 @@ public enum Styler {
         return out
     }
 
-    /// A heading's font, tracking and fixed line in a view.
     static func headingType(_ level: Int, _ mode: ViewMode, fonts: Fonts = Fonts()) -> (font: NSFont, kern: CGFloat, line: CGFloat) {
         if mode == .raw { return (fonts.monospace(Console.rawSize, weight: 600), 0, Console.rawLine) }
         let size = Console.headingSizes[level]
         return (fonts.text(size, weight: Console.headingWeights[level]), Console.headingTracking[level] * size, Console.headingLines[level])
     }
 
-    /// Everything the text storage needs, for the whole note. `tableWidth` is
-    /// what a table's grid fills: the text column less the line fragment
-    /// padding on each side (the column's own width when it isn't known yet).
     public static func style(text: NSString, spans: [Span], selection: [NSRange], mode: ViewMode, fonts: Fonts = Fonts(), tableWidth: CGFloat? = nil) -> Styled {
         var out = Styled()
         let full = NSRange(location: 0, length: text.length)
@@ -226,9 +208,8 @@ public enum Styler {
         func grey(_ a: Int, _ b: Int) {
             add(a, b, [.foregroundColor: Palette.marker, .font: fonts.monospace(13)])
         }
-        /// A heading's size, weight and line. Its markers, while they show,
-        /// hang in the gutter in the heading's own face and size, faint and on
-        /// its baseline, so the title never moves.
+        /// While they show, a heading's markers hang in the gutter, so the
+        /// title never moves.
         func headingStyle(_ s: Span, showMarks: Bool) {
             let level = min(max(s.level ?? 1, 1), 6)
             let size = Console.headingSizes[level]
@@ -279,7 +260,6 @@ public enum Styler {
         let codePara = { (indent: CGFloat) in paragraph(line: Console.codeLine, font: codeFont, indent: indent) }
 
         if mode == .raw {
-            // One mono size on a fixed line; nothing hides or moves.
             let mono = fonts.monospace(Console.rawSize)
             let monoBold = fonts.monospace(Console.rawSize, weight: 600)
             out.runs[0] = (full, [
@@ -347,12 +327,9 @@ public enum Styler {
         /// Where a line's quote marks end, so a list item inside a quote
         /// hides only its own indentation.
         var quoteEnds: [Int: Int] = [:]
-        /// A list item's first line hangs, as on the web: its marker sits in a
-        /// column `Console.listMark` wide, the text starts after it, wrapped
-        /// lines line up with the text, and each level of nesting steps in by
-        /// one column. The source's indentation and the spaces after the
-        /// marker are hidden. A revealed marker hangs left of the text (a
-        /// bullet's dash where its dot was), so the text never moves.
+        /// A list item's marker sits in a column `Console.listMark` wide and
+        /// the source's indentation is hidden, so a revealed marker hangs left
+        /// of the text and the text never moves.
         func listItem(_ s: Span) {
             guard let m = s.marks.first, m.count == 2 else { return }
             let start = lineStart(s.from)
@@ -363,7 +340,6 @@ public enum Styler {
             if indentFrom < m[0], text.substring(with: r(indentFrom, m[0])).allSatisfy({ $0 == " " || $0 == "\t" }) {
                 hide(indentFrom, m[0])
             }
-            // The marker's glyphs, and the spaces after it, to the text.
             var glyphs = m[1]
             while glyphs > m[0], text.character(at: glyphs - 1) == 32 { glyphs -= 1 }
             var end = m[1]
@@ -541,7 +517,6 @@ public enum Styler {
             pos = NSMaxRange(line)
         }
 
-        // Paragraph adornments and indents.
         for (start, b) in blocks {
             let line = text.lineRange(for: NSRange(location: start, length: 0))
             let p: NSMutableParagraphStyle

@@ -1,31 +1,25 @@
-//! The server inside the Mac app (decisions/embedded.md), for Swift: the
-//! engine's HTTP requests and WebSocket frames go to an in-process
-//! biko-server instead of over the network. Built with the `embedded` feature.
-
 use crate::{R, fail};
 use biko_core::engine::{HttpBody, Method};
 use biko_server::embedded::{Embedded, Event, OpenError};
 use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc::UnboundedSender;
 
-/// An HTTP answer: what URLSession would have returned.
 #[derive(Debug, uniffi::Record)]
 pub struct HttpAnswer {
     pub status: u16,
     pub body: Vec<u8>,
 }
 
-/// Receives a connection's frames and its end, in order, on a server thread:
-/// hop to one FIFO (the main queue) before handing them to the engine.
+/// Called in order on a server thread: hop to one FIFO (the main queue) before
+/// handing frames to the engine, or they can arrive out of order.
 #[uniffi::export(callback_interface)]
 pub trait SocketListener: Send + Sync {
     fn frame(&self, bytes: Vec<u8>);
-    /// The connection ended; `code` is the server's close code, if it sent
-    /// one (4001: the session ended). Nothing follows.
+    /// The last call for a connection; `code` is the server's close code, if it
+    /// sent one.
     fn closed(&self, code: Option<u16>);
 }
 
-/// The app's end of a connection, like a WebSocket task.
 #[derive(uniffi::Object)]
 pub struct LocalSocket {
     tx: Mutex<Option<UnboundedSender<Vec<u8>>>>,
@@ -39,14 +33,12 @@ impl LocalSocket {
         }
     }
 
-    /// Closes it from the app's side; the listener hears `closed` once the
-    /// server has finished with it.
+    /// The listener hears `closed` once the server has finished with it.
     pub fn close(&self) {
         self.tx.lock().unwrap().take();
     }
 }
 
-/// biko-server, running in this process on its own threads.
 #[derive(uniffi::Object)]
 pub struct LocalServer {
     inner: Mutex<Option<Embedded>>,
@@ -60,8 +52,6 @@ impl LocalServer {
 
 #[uniffi::export]
 impl LocalServer {
-    /// Opens (or creates) a data folder. Fails if another copy of the app
-    /// has it open.
     #[uniffi::constructor]
     pub async fn open(data_dir: String) -> R<Arc<Self>> {
         let e = Embedded::open(&data_dir).await.map_err(|e| match e {
@@ -71,8 +61,7 @@ impl LocalServer {
         Ok(Arc::new(LocalServer { inner: Mutex::new(Some(e)) }))
     }
 
-    /// One API request. An error means no answer came, as a dropped
-    /// connection would: the engine's `http_failed`.
+    /// An error means no answer came: report it as the engine's `http_failed`.
     pub async fn request(
         &self,
         method: String,
@@ -98,8 +87,6 @@ impl LocalServer {
         Ok(HttpAnswer { status, body })
     }
 
-    /// Opens a connection into the server's hub. Frames go both ways as
-    /// postcard bytes, exactly as over a WebSocket.
     pub fn connect(&self, listener: Box<dyn SocketListener>) -> R<Arc<LocalSocket>> {
         let (conn, handle) = self.with(|e| (e.connect(), e.handle().clone()))?;
         let mut rx = conn.rx;
@@ -116,16 +103,12 @@ impl LocalServer {
         Ok(Arc::new(LocalSocket { tx: Mutex::new(Some(conn.tx)) }))
     }
 
-    /// Copies the data folder to `dest`, a new folder any biko-server can
-    /// serve (`biko-server serve --data <dest>`).
     pub async fn backup(&self, dest: String) -> R<()> {
         let task = self.with(|e| e.backup(std::path::Path::new(&dest)))?;
         task.await.map_err(|e| fail(format!("{e:#}")))
     }
 
-    /// Stops cleanly before the app quits: connections finish what they were
-    /// sent, the database closes, and the folder is unlocked. Later calls
-    /// fail as if the server were unreachable.
+    /// Later calls fail as if the server were unreachable.
     pub async fn shutdown(&self) {
         let e = self.inner.lock().unwrap().take();
         if let Some(e) = e {

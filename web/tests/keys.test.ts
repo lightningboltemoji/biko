@@ -1,6 +1,3 @@
-// The web app's shortcuts (src/ui/keys.ts): they avoid the chords browsers
-// keep for themselves, and read the same on screen as they match.
-
 import { describe, expect, it } from "vitest";
 import { keys, label, matches, spaceKey } from "../src/ui/keys";
 

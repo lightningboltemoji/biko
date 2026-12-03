@@ -39,7 +39,6 @@ opt-level = 2
 lto = "thin"
 codegen-units = 4
 
-# The browser build: small and fully optimized.
 [profile.wasm]
 inherits = "release"
 opt-level = "s"

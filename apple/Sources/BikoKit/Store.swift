@@ -1,5 +1,5 @@
-// The engine's on-device records, in SQLite through GRDB (PLAN §4.2). Every
-// value is already sealed by biko-core; this is a plain key-value table.
+// Every value is already sealed by biko-core, so this is a plain key-value
+// table.
 
 import Foundation
 import GRDB
@@ -17,7 +17,6 @@ public final class Store: @unchecked Sendable {
         }
     }
 
-    /// The default location: ~/Library/Application Support/Biko/cache.sqlite
     public static func defaultURL() -> URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return base.appendingPathComponent("Biko", isDirectory: true).appendingPathComponent("cache.sqlite")

@@ -1,5 +1,3 @@
-//! Associated data for every sealed kind (spec/envelope.md §6).
-
 use super::envelope::VERSION;
 use crate::ids::{AccountId, AttachmentId, LogId, SessionId, SpaceId};
 

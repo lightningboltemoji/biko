@@ -17,7 +17,7 @@ test("a Secret Key is needed once per new device, then remembered", async ({ bro
   await create.click();
   await a.page.getByTestId("space-switcher").waitFor();
 
-  // A new device: the password alone fails; with the key it works.
+  // A new device needs the key as well as the password.
   const b = await profile(browser);
   await b.page.goto("/signin");
   await b.page.getByLabel("Username").fill(user);
