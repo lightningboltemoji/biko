@@ -225,6 +225,11 @@ pub fn person_color(account_id: String) -> u8 {
 }
 
 #[uniffi::export]
+pub fn fuzzy_score(query: String, text: String) -> Option<i64> {
+    biko_core::engine::fuzzy_score(&query, &text)
+}
+
+#[uniffi::export]
 pub fn note_templates() -> String {
     json(&biko_core::engine::templates())
 }

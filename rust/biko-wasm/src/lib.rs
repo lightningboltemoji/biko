@@ -80,6 +80,11 @@ pub fn person_color(account: &str) -> u8 {
     AccountId::from_b64(account).map_or(0, |a| biko_core::engine::person_color(&a))
 }
 
+#[wasm_bindgen(js_name = fuzzyScore)]
+pub fn fuzzy_score(query: &str, text: &str) -> Option<f64> {
+    biko_core::engine::fuzzy_score(query, text).map(|s| s as f64)
+}
+
 #[wasm_bindgen]
 pub fn templates() -> JsValue {
     to_js(&biko_core::engine::templates())

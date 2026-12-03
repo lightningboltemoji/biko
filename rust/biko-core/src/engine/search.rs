@@ -88,6 +88,8 @@ fn snippet(body: &str, body_l: &str, terms: &[String]) -> (String, Vec<(usize, u
     (s, highlights)
 }
 
+/// Go to's match: the query's letters in order, scoring word starts and runs
+/// higher. `None` when they aren't all there.
 pub fn fuzzy_score(query: &str, title: &str) -> Option<i64> {
     let q: Vec<char> = query.to_lowercase().chars().filter(|c| !c.is_whitespace()).collect();
     if q.is_empty() {

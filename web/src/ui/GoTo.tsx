@@ -7,6 +7,7 @@ import { overlayAtom, spacesAtom } from "../state/atoms";
 import { biko } from "../state/biko";
 import { editorView, outlineAtom } from "../state/editor";
 import { open, type Place, showSpace } from "../state/tabs";
+import { fuzzyScore } from "../wasm/pkg/biko_wasm";
 import type { Actions } from "./actions";
 import { ancestors } from "./data";
 import { homeFolder } from "./HomePage";
@@ -26,25 +27,6 @@ export interface Result {
   marks?: [number, number][];
   /** `newTab` for ⌘↵. */
   run: (newTab: boolean) => void;
-}
-
-/** A subsequence match, word starts and runs first; null when it doesn't match. */
-export function fuzzy(query: string, text: string): number | null {
-  const q = query.toLowerCase().replace(/\s+/g, "");
-  if (!q) return 0;
-  const t = text.toLowerCase();
-  let score = 0;
-  let qi = 0;
-  let prev = -2;
-  for (let i = 0; i < t.length && qi < q.length; i++) {
-    if (t[i] !== q[qi]) continue;
-    score += 1;
-    if (prev === i - 1) score += 5;
-    if (i === 0 || !/[\p{L}\p{N}]/u.test(t[i - 1] ?? "")) score += 8;
-    prev = i;
-    qi += 1;
-  }
-  return qi === q.length ? score * 100 - t.length : null;
 }
 
 function pathOf(items: TreeItem[], it: TreeItem, space: string): string {
@@ -117,13 +99,13 @@ export function useResults(
     for (const t of titled.slice(0, 8)) out.push(note(byId.get(t.id) ?? t, "Notes"));
     const folders = items
       .filter((i) => i.kind === "folder")
-      .map((f) => ({ f, s: fuzzy(q, f.title) }))
-      .filter((x): x is { f: TreeItem; s: number } => x.s !== null)
+      .map((f) => ({ f, s: fuzzyScore(q, f.title) }))
+      .filter((x): x is { f: TreeItem; s: number } => x.s !== undefined)
       .sort((a, b) => b.s - a.s)
       .slice(0, 5);
     for (const { f } of folders) out.push(folder(f, "Folders"));
     if (place?.kind === "note") {
-      for (const h of outline.filter((h) => fuzzy(q, h.title) !== null).slice(0, 5)) {
+      for (const h of outline.filter((h) => fuzzyScore(q, h.title) !== undefined).slice(0, 5)) {
         out.push({
           id: `h:${h.from}`,
           group: "In this note",
@@ -172,10 +154,12 @@ export function useResults(
       ["New workspace", "workspace", () => setOverlay({ kind: "newSpace" })],
     ];
     for (const [name, icon, run, disabled] of commands) {
-      if (disabled || fuzzy(q, name) === null) continue;
+      if (disabled || fuzzyScore(q, name) === undefined) continue;
       out.push({ id: `c:${name}`, group: "Commands", icon, title: name, run });
     }
-    for (const s of spaces.filter((s) => s.id !== space.id && fuzzy(q, s.name) !== null)) {
+    for (const s of spaces.filter(
+      (s) => s.id !== space.id && fuzzyScore(q, s.name) !== undefined,
+    )) {
       out.push({
         id: `w:${s.id}`,
         group: "Workspaces",

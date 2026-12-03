@@ -5,11 +5,11 @@ import { ok, type SpaceSummary, type TreeItem } from "../core/types";
 import { authAtom, overlayAtom, presenceAtom, store, toastAtom } from "../state/atoms";
 import { biko } from "../state/biko";
 import { open, showSpace, spaceTabs, tabsAtom } from "../state/tabs";
+import { fuzzyScore } from "../wasm/pkg/biko_wasm";
 import type { Actions } from "./actions";
 import { subtree } from "./actions";
 import { Columns, columnsAt } from "./Columns";
 import { ancestors, notesUnder, useMembers, useTrash } from "./data";
-import { fuzzy } from "./GoTo";
 import { Icon } from "./icons";
 import { keys, label } from "./keys";
 import { ago, colorOf, initial } from "./people";
@@ -421,8 +421,8 @@ export function MovePalette({
     } else {
       const matches = items
         .filter((i) => i.kind === "folder" && ok(i.id) && i.id !== here)
-        .map((f) => ({ f, s: fuzzy(query, f.title) }))
-        .filter((x): x is { f: TreeItem; s: number } => x.s !== null)
+        .map((f) => ({ f, s: fuzzyScore(query, f.title) }))
+        .filter((x): x is { f: TreeItem; s: number } => x.s !== undefined)
         .sort((a, b) => b.s - a.s);
       for (const { f } of matches) {
         out.push({

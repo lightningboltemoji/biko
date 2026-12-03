@@ -36,6 +36,7 @@ use std::collections::HashMap;
 use zeroize::Zeroizing;
 
 pub use log::{FLUSH_IDLE_MS, FLUSH_MAX_MS, SNAPSHOT_BYTES, SNAPSHOT_ENTRIES};
+pub use search::fuzzy_score;
 
 pub const CLIENT_VERSION: &str = concat!("biko-core/", env!("CARGO_PKG_VERSION"));
 

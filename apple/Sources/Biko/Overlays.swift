@@ -133,10 +133,10 @@ enum GoToResults {
         }
         let titled = model.host.quickOpen(space, q).prefix(8)
         for t in titled { out.append(note(items.first { $0.id == t.id } ?? t, "Notes")) }
-        let lower = q.lowercased()
-        for f in items.filter({ $0.isFolder && $0.title.lowercased().contains(lower) }).prefix(5) { out.append(folder(f, "Folders")) }
+        let matches = { (text: String) in fuzzyScore(query: q, text: text) != nil }
+        for f in ranked(items.filter(\.isFolder), by: q).prefix(5) { out.append(folder(f, "Folders")) }
         if model.place.note != nil {
-            for h in model.editor.outline.filter({ $0.title.lowercased().contains(lower) }).prefix(5) {
+            for h in model.editor.outline.filter({ matches($0.title) }).prefix(5) {
                 out.append(GoToResult(id: "h:\(h.from)", group: "In this note", symbol: "list.bullet", title: h.title, sub: "\(h.number) · #\(h.slug)") { _ in
                     model.editor.scroll(to: h)
                 })
@@ -151,18 +151,20 @@ enum GoToResults {
             }
         }
         // Places open as anything else here does: ↵ in this tab, ⌘↵ in a new one.
-        let commands: [(String, String, (Bool) -> Void)] = [
-            ("Home", "house", { model.open(.home, newTab: $0) }),
-            ("New folder", "folder.badge.plus", { _ in model.newFolder(in: model.hereFolder) }),
+        var commands: [(String, String, (Bool) -> Void)] = [("Home", "house", { model.open(.home, newTab: $0) })]
+        if model.canWrite {
+            commands.append(("New folder", "folder.badge.plus", { _ in model.newFolder(in: model.hereFolder) }))
+        }
+        commands += [
             ("Trash", "trash", { model.open(.trash, newTab: $0) }),
             ("Settings", "gearshape", { model.open(.settings, newTab: $0) }),
             ("Share workspace", "square.and.arrow.up", { _ in model.overlay = .share }),
             ("New workspace", "square.grid.2x2", { _ in model.overlay = .newSpace }),
         ]
-        for (name, symbol, run) in commands where name.lowercased().contains(lower) {
+        for (name, symbol, run) in commands where matches(name) {
             out.append(GoToResult(id: "c:\(name)", group: "Commands", symbol: symbol, title: name, run: run))
         }
-        for s in model.host.spaces where s.id != space && s.name.lowercased().contains(lower) {
+        for s in model.host.spaces where s.id != space && matches(s.name) {
             out.append(GoToResult(id: "w:\(s.id)", group: "Workspaces", symbol: "square.grid.2x2", title: s.name) { _ in model.open(space: s.id) })
         }
         if model.canWrite {
@@ -420,7 +422,7 @@ struct MovePalette: View {
                 out.append(Row(id: "a:\(f.id)", folder: f.id, title: f.title, depth: f.depth + 1, group: "All folders", here: isHere(f.id)))
             }
         } else {
-            for f in items where f.isFolder && ok(f.id) && !isHere(f.id) && f.title.lowercased().contains(q) {
+            for f in ranked(items.filter { $0.isFolder && ok($0.id) && !isHere($0.id) }, by: q) {
                 out.append(Row(id: "f:\(f.id)", folder: f.id, title: f.title, sub: pathOf(f), group: "Folders"))
             }
         }
@@ -765,4 +767,12 @@ struct ConfirmDialog: View {
         .frame(width: 400)
         .popoverCard()
     }
+}
+
+/// Best match first; ties keep the tree's order.
+func ranked(_ items: [TreeItem], by query: String) -> [TreeItem] {
+    items.enumerated()
+        .compactMap { i, it in fuzzyScore(query: query, text: it.title).map { (it, $0, i) } }
+        .sorted { ($0.1, -$0.2) > ($1.1, -$1.2) }
+        .map(\.0)
 }
