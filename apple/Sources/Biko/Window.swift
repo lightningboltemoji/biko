@@ -473,8 +473,9 @@ struct PathBar: View {
             }
         }()
         HStack(spacing: 2) {
-            // Settings are the account's, not the workspace's. On Home the house is the place itself.
-            if model.place != .settings {
+            // Settings and Trash aren't in the tree: Settings are the account's, Trash is the whole
+            // workspace's. On Home the house is the place itself.
+            if model.place != .settings && model.place != .trash {
                 segment(nil, nil)
                 if model.place != .home { Text("/").foregroundStyle(Color.separatorInk) }
             }

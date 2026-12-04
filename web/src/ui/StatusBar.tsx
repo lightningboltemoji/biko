@@ -145,8 +145,9 @@ function Path({ items, place, act }: { items: TreeItem[]; place: Place; act: Act
   );
   return (
     <nav aria-label="Path" className="flex min-w-0 items-center gap-0.5 overflow-hidden">
-      {/* Settings are the account's, not the workspace's. On Home the house is the place itself. */}
-      {place.kind !== "settings" && (
+      {/* Settings and Trash aren't in the tree: Settings are the account's, Trash is the whole
+          workspace's. On Home the house is the place itself. */}
+      {place.kind !== "settings" && place.kind !== "trash" && (
         <span className="flex items-center gap-0.5">
           <PathSegment folder={null} act={act} />
           {place.kind !== "home" && sep}
