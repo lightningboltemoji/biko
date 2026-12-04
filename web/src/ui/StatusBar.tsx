@@ -73,14 +73,19 @@ function Sync({ space }: { space: SpaceSummary }) {
   );
 }
 
-/** A folder in the path, or with no title the house: both open Browse there and take drops. */
+/**
+ * A folder in the path, or the house (`folder` null, named only on Home): each
+ * opens Browse there and takes drops. `here` when it's the place on screen.
+ */
 function PathSegment({
   folder,
   title,
+  here = false,
   act,
 }: {
   folder: string | null;
   title?: string;
+  here?: boolean;
   act: Actions;
 }) {
   const [overlay, setOverlay] = useAtom(overlayAtom);
@@ -89,10 +94,11 @@ function PathSegment({
   return (
     <button
       type="button"
-      className={`c-ib gap-1 whitespace-nowrap ${title === undefined ? "w-6 !px-0" : ""}`}
+      className={`c-ib gap-1.5 whitespace-nowrap ${title === undefined ? "w-6 !px-0" : ""} ${here ? "text-ink" : ""}`}
       style={over ? { boxShadow: "inset 0 0 0 1px var(--accent)" } : undefined}
       aria-expanded={open}
       aria-label={title === undefined ? "Home" : undefined}
+      data-testid={here ? "note-title" : undefined}
       title="Browse"
       onClick={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
@@ -115,7 +121,8 @@ function PathSegment({
         }
       }}
     >
-      {title ?? <Icon name="home" size={13} />}
+      {folder === null && <Icon name="home" size={13} />}
+      {title}
     </button>
   );
 }
@@ -145,23 +152,30 @@ function Path({ items, place, act }: { items: TreeItem[]; place: Place; act: Act
   );
   return (
     <nav aria-label="Path" className="flex min-w-0 items-center gap-0.5 overflow-hidden">
-      {/* Settings and Trash aren't in the tree: Settings are the account's, Trash is the whole
-          workspace's. On Home the house is the place itself. */}
-      {place.kind !== "settings" && place.kind !== "trash" && (
-        <span className="flex items-center gap-0.5">
-          <PathSegment folder={null} act={act} />
-          {place.kind !== "home" && sep}
-        </span>
+      {place.kind === "home" ? (
+        // The place is the top itself: the house and its name, as one.
+        <PathSegment folder={null} title="Home" here act={act} />
+      ) : (
+        <>
+          {/* Settings and Trash aren't in the tree: Settings are the account's, Trash is the
+              whole workspace's. */}
+          {place.kind !== "settings" && place.kind !== "trash" && (
+            <span className="flex items-center gap-0.5">
+              <PathSegment folder={null} act={act} />
+              {sep}
+            </span>
+          )}
+          {folders.map((f) => (
+            <span key={f.id} className="flex items-center gap-0.5">
+              <PathSegment folder={f.id} title={f.title} act={act} />
+              {sep}
+            </span>
+          ))}
+          <span className="truncate px-[7px] text-ink" data-testid="note-title">
+            {here}
+          </span>
+        </>
       )}
-      {folders.map((f) => (
-        <span key={f.id} className="flex items-center gap-0.5">
-          <PathSegment folder={f.id} title={f.title} act={act} />
-          {sep}
-        </span>
-      ))}
-      <span className="truncate px-[7px] text-ink" data-testid="note-title">
-        {here}
-      </span>
     </nav>
   );
 }

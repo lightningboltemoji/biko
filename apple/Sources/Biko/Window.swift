@@ -473,30 +473,42 @@ struct PathBar: View {
             }
         }()
         HStack(spacing: 2) {
-            // Settings and Trash aren't in the tree: Settings are the account's, Trash is the whole
-            // workspace's. On Home the house is the place itself.
-            if model.place != .settings && model.place != .trash {
-                segment(nil, nil)
-                if model.place != .home { Text("/").foregroundStyle(Color.separatorInk) }
+            if model.place == .home {
+                // The place is the top itself: the house and its name, as one.
+                segment(nil, "Home", here: true)
+            } else {
+                // Settings and Trash aren't in the tree: Settings are the account's, Trash is
+                // the whole workspace's.
+                if model.place != .settings && model.place != .trash {
+                    segment(nil, nil)
+                    Text("/").foregroundStyle(Color.separatorInk)
+                }
+                ForEach(folders, id: \.id) { f in
+                    segment(f.id, f.title)
+                    Text("/").foregroundStyle(Color.separatorInk)
+                }
+                Text(here).foregroundStyle(Color.ink).lineLimit(1).padding(.horizontal, 7)
+                    .accessibilityIdentifier("note-title")
             }
-            ForEach(folders, id: \.id) { f in
-                segment(f.id, f.title)
-                Text("/").foregroundStyle(Color.separatorInk)
-            }
-            Text(here).foregroundStyle(Color.ink).lineLimit(1).padding(.horizontal, 7)
-                .accessibilityIdentifier("note-title")
         }
     }
 
-    /// A folder in the path, or with no title the house: both open Browse there and take drops.
-    private func segment(_ folder: String?, _ title: String?) -> some View {
+    /// A folder in the path, or the house (`folder` nil, named only on Home): each opens
+    /// Browse there and takes drops. `here` when it's the place on screen.
+    private func segment(_ folder: String?, _ title: String?, here: Bool = false) -> some View {
         Button {
             model.overlay = model.overlay == .browse(folder) ? nil : .browse(folder)
         } label: {
-            if let title { Text(title) } else { Image(systemName: "house").font(.system(size: 11)) }
+            let label = HStack(spacing: 5) {
+                if folder == nil { Image(systemName: "house").font(.system(size: 11)) }
+                if let title { Text(title) }
+            }
+            // Only the place on screen sets its own ink: the style colours the rest, hover included.
+            if here { label.foregroundStyle(Color.ink) } else { label }
         }
         .buttonStyle(ConsoleButtonStyle(kind: .quiet, height: 24, font: .mono(11.5)))
         .accessibilityLabel(title ?? "Home")
+        .accessibilityIdentifier(here ? "note-title" : "")
         .dropDestination(for: String.self) { ids, _ in
             model.move(ids.flatMap { $0.split(separator: ",").map(String.init) }, to: folder)
             return true

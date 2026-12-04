@@ -165,11 +165,20 @@ struct Columns: View {
         let crumbs = at.base + (at.sel.map { [$0] } ?? [])
         let title = { (id: String) in items.first { $0.id == id }?.title ?? "" }
         return HStack(spacing: 4) {
-            IconButton(symbol: "house", label: "Home", size: 24, on: crumbs.isEmpty) { set(ColumnsAt()) }
-                .dropDestination(for: String.self) { ids, _ in
-                    model.move(ids.flatMap { $0.split(separator: ",").map(String.init) }, to: nil)
-                    return true
+            Button { set(ColumnsAt()) } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "house").font(.system(size: 12, weight: .medium))
+                    // Named until a folder takes its place.
+                    if crumbs.isEmpty { Text("Home").font(.sans(13, weight: 500)).foregroundStyle(Color.head) }
                 }
+            }
+            .buttonStyle(ConsoleButtonStyle(kind: .quiet, height: 24, font: .sans(13)))
+            .help("Home")
+            .accessibilityLabel("Home")
+            .dropDestination(for: String.self) { ids, _ in
+                model.move(ids.flatMap { $0.split(separator: ",").map(String.init) }, to: nil)
+                return true
+            }
             ForEach(Array(crumbs.enumerated()), id: \.element) { i, id in
                 Text("/").foregroundStyle(Color.separatorInk)
                 crumb(title(id), here: i == crumbs.count - 1) { set(ColumnsAt(base: Array(crumbs.prefix(i)), sel: id)) }

@@ -198,9 +198,11 @@ test("Home: the workspace two levels at a time", async ({ browser }) => {
     .click();
   await expect(browse.getByRole("listbox").last()).toHaveAccessibleName("Projects");
   await expect(home).not.toHaveAttribute("aria-current");
+  await expect(home).toHaveText("");
   await home.click();
   await expect(browse.getByRole("listbox")).toHaveCount(1);
   await expect(home).toHaveAttribute("aria-current", "location");
+  await expect(home).toHaveText("Home");
   await a.context.close();
 });
 

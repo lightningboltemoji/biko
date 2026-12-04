@@ -282,7 +282,7 @@ export function Columns({
       <div className="c-cols-path">
         <button
           type="button"
-          className={`c-ib h-6 w-6 flex-none ${crumbs.length ? "" : "is-here"}`}
+          className={`c-ib h-6 flex-none gap-1.5 ${crumbs.length ? "w-6" : "pr-[5px] pl-[5px]"}`}
           aria-label="Home"
           aria-current={crumbs.length ? undefined : "location"}
           title="Home"
@@ -303,6 +303,8 @@ export function Columns({
           }}
         >
           <Icon name="home" size={14} />
+          {/* Named until a folder takes its place. */}
+          {!crumbs.length && <span className="font-medium text-head">Home</span>}
         </button>
         <nav aria-label="Folders" className="flex min-w-0 items-center gap-1 overflow-hidden">
           {crumbs.map((id, i) => (
