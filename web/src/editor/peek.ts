@@ -192,10 +192,6 @@ class PeekView {
     const text = document.createElement("span");
     text.className = "cm-md-peek-text";
     text.textContent = label;
-    const hint = document.createElement("span");
-    hint.className = "cm-md-peek-hint";
-    hint.textContent = "click again";
-    text.append(hint);
     b.append(text);
     // Keep the editor's focus and selection: a press here isn't in the text.
     b.addEventListener("mousedown", (e) => {
@@ -273,15 +269,15 @@ class PeekView {
             (a, b) => Math.abs((a.top + a.bottom) / 2 - y0) - Math.abs((b.top + b.bottom) / 2 - y0),
           )[0];
         if (!line) return;
-        const x = Math.min(
-          Math.max((line.left + line.right) / 2 - m.w / 2, m.minX + 8),
-          m.maxX - 8 - m.w,
-        );
+        const mid = (line.left + line.right) / 2;
+        const x = Math.min(Math.max(mid - m.w / 2, m.minX + 8), m.maxX - 8 - m.w);
         const below = line.bottom + 6 + m.h <= m.maxY - 8 || line.top - 6 - m.h < m.minY + 8;
         const y = below ? line.bottom + 6 : line.top - 6 - m.h;
         m.b.style.left = `${Math.round(x)}px`;
         m.b.style.top = `${Math.round(y)}px`;
         m.b.classList.toggle("is-above", !below);
+        // It grows from the point on its edge nearest the link.
+        m.b.style.transformOrigin = `${Math.min(Math.max(mid - x, 12), m.w - 12)}px ${below ? 0 : m.h}px`;
       },
     });
   }

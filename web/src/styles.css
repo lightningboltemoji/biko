@@ -1280,14 +1280,18 @@ body {
   margin: 0 -5px;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
-  animation: peek-glow 140ms ease-out;
+  animation: peek-flash 450ms ease-out;
 }
 .cm-md-peek.is-leaving {
-  animation: peek-glow-out 150ms ease-in forwards;
+  animation: peek-glow-out 120ms ease-in forwards;
 }
-@keyframes peek-glow {
-  from {
+/* The tint flashes as the press lands, then settles. */
+@keyframes peek-flash {
+  0% {
     background-color: transparent;
+  }
+  20% {
+    background-color: color-mix(in srgb, var(--accent) 24%, transparent);
   }
 }
 @keyframes peek-glow-out {
@@ -1296,6 +1300,41 @@ body {
   }
 }
 .cm-md-peek-bubble {
+  /* The Mac editor's spring (stiffness 380, damping 22), sampled over 500ms. */
+  --peek-spring: linear(
+    0,
+    0.046,
+    0.162,
+    0.316,
+    0.482,
+    0.643,
+    0.785,
+    0.903,
+    0.993,
+    1.056,
+    1.095,
+    1.113,
+    1.116,
+    1.108,
+    1.093,
+    1.074,
+    1.055,
+    1.037,
+    1.021,
+    1.008,
+    0.998,
+    0.992,
+    0.988,
+    0.986,
+    0.987,
+    0.988,
+    0.99,
+    0.992,
+    0.994,
+    0.996,
+    1
+  );
+  --peek-from: -6px;
   position: absolute;
   z-index: 5;
   display: flex;
@@ -1315,16 +1354,24 @@ body {
   text-align: left;
   cursor: pointer;
   box-shadow: var(--shadow);
-  animation: peek-in 140ms ease-out;
+  animation:
+    peek-pop 500ms var(--peek-spring),
+    peek-fade 90ms ease-out;
 }
+.cm-md-peek-bubble.is-above {
+  --peek-from: 6px;
+}
+/* The arrow follows a beat behind. */
 .cm-md-peek-bubble svg {
   flex: none;
   margin-top: 3.5px;
+  animation:
+    peek-nudge 500ms var(--peek-spring) 70ms backwards,
+    peek-fade 90ms ease-out 70ms backwards;
 }
 .cm-md-peek-bubble.is-leaving {
-  opacity: 0;
-  transition: opacity 150ms;
   pointer-events: none;
+  animation: peek-out 120ms ease-in forwards;
 }
 .cm-md-peek-text {
   display: -webkit-box;
@@ -1333,25 +1380,25 @@ body {
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.cm-md-peek-hint {
-  margin-left: 6px;
-  font-weight: 400;
-  white-space: nowrap;
-  color: color-mix(in srgb, var(--page), var(--ink) 26%);
-}
-@keyframes peek-in {
+@keyframes peek-pop {
   from {
-    opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(var(--peek-from)) scale(0.86);
   }
 }
-.cm-md-peek-bubble.is-above {
-  animation-name: peek-in-above;
-}
-@keyframes peek-in-above {
+@keyframes peek-fade {
   from {
     opacity: 0;
-    transform: translateY(4px);
+  }
+}
+@keyframes peek-nudge {
+  from {
+    transform: translate(-3px, 3px);
+  }
+}
+@keyframes peek-out {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
   }
 }
 
