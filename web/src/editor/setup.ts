@@ -36,6 +36,7 @@ import type { Edit } from "../core/types";
 import type { ViewMode } from "../state/atoms";
 import { mdEnter, mdIndent, mdToggleTask, mdToggleWrap, mdWrapLink } from "../wasm/pkg/biko_wasm";
 import { find } from "./find";
+import { linkPeek } from "./peek";
 import { previewHandlers, rendered } from "./preview";
 import type { WidgetContext } from "./widgets";
 
@@ -367,7 +368,8 @@ export function baseExtensions(opts: {
     viewCompartment.of(viewExtensions(opts.mode, opts.ctx)),
     authorsCompartment.of([]),
     readOnlyCompartment.of([EditorView.editable.of(!opts.readOnly)]),
-    previewHandlers(toggleTask, opts.onOpen),
+    previewHandlers(toggleTask),
+    linkPeek(opts.ctx, opts.onOpen),
     theme,
     cspNonce(),
     ...opts.extra,

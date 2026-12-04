@@ -43,6 +43,7 @@ The web editor parses with Lezer (`@lezer/markdown`, CommonMark plus its `GFM` e
 - A construct's **markers** are the characters the rendered view hides: `#`s and the space after them, emphasis delimiters, backticks, `[` and `](url)`, a list marker with its following space, a task's `- [ ] `, a quote's `> `, a code fence line, a rule.
 - **Reveal rule:** a construct's markers show (in a faint colour) while the editor has focus and any selection range touches any of them, edges included, and are hidden otherwise, so an unfocused note shows none; a heading's `#`s show while a selection range touches any of the heading. Hidden markers are atomic: the cursor steps over them. Typing `## ` at the start of a line shows a faint `## ` from then on while the cursor stays on that line.
 - Widgets replace source while untouched: a bullet glyph for `- `, a checkbox for a task's markers, a rule, an image or file card for `attachment:` links, a grid for a table.
+- **Links** open on a second click, since opening leaves the app. The first places the caret as in any text, tints the link and shows a bubble under the clicked line with where it goes (an attachment's name; the address without a leading `https://` or `mailto:`). The bubble stays for a second, and for as long as the pointer is on it. A second click on the link or the bubble opens it, and so does a double-click, even one whose first click revealed the link's `[` and moved it.
 - Switching views (⌘E) changes neither the text, the selection nor the undo history.
 
 ## 5. Shared fixtures

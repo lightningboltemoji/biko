@@ -474,29 +474,14 @@ export const tableField = StateField.define<DecorationSet>({
   provide: (f) => [EditorView.decorations.from(f)],
 });
 
-export function previewHandlers(
-  onToggleTask: (view: EditorView, pos: number) => void,
-  onOpen: (url: string) => void,
-): Extension {
+export function previewHandlers(onToggleTask: (view: EditorView, pos: number) => void): Extension {
   return EditorView.domEventHandlers({
     mousedown(e, view) {
-      const target = e.target as HTMLElement;
-      const box = target.closest(".cm-md-checkbox") as HTMLElement | null;
+      const box = (e.target as HTMLElement).closest(".cm-md-checkbox") as HTMLElement | null;
       if (box?.dataset.pos) {
         e.preventDefault();
         onToggleTask(view, Number(box.dataset.pos));
         return true;
-      }
-      const link = target.closest(".cm-md-link") as HTMLElement | null;
-      const url = link?.dataset.url;
-      // Click opens a rendered link; Alt-click (or a revealed link) edits it.
-      if (url && !e.altKey && e.button === 0 && !link.closest(".cm-md-source")) {
-        const pos = view.posAtDOM(link);
-        if (!touches(view.state, pos, pos + (link.textContent?.length ?? 0))) {
-          e.preventDefault();
-          onOpen(url);
-          return true;
-        }
       }
       return false;
     },

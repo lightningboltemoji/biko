@@ -268,7 +268,7 @@ final class MarkdownTests: XCTestCase {
         }
     }
 
-    /// A click beside a link, or below one that ends the note, doesn't open it.
+    /// A click beside a link, or below one that ends the note, isn't on it.
     @MainActor
     func testOnlyALinksOwnTextOpensIt() throws {
         let tv = MarkdownTextView.make()
@@ -291,10 +291,10 @@ final class MarkdownTests: XCTestCase {
         }
         let title = try rect(of: "Title"), docs = try rect(of: "the docs"), bare = try rect(of: "https://example.org")
         XCTAssertNil(tv.link(at: CGPoint(x: title.midX, y: title.midY)))
-        XCTAssertEqual(tv.link(at: CGPoint(x: docs.midX, y: docs.midY)), "https://example.com")
+        XCTAssertEqual(tv.link(at: CGPoint(x: docs.midX, y: docs.midY))?.url, "https://example.com")
         XCTAssertNil(tv.link(at: CGPoint(x: docs.maxX + 4, y: docs.midY)))
-        XCTAssertEqual(tv.link(at: CGPoint(x: bare.minX + 1, y: bare.midY)), "https://example.org")
-        XCTAssertEqual(tv.link(at: CGPoint(x: bare.maxX - 1, y: bare.midY)), "https://example.org")
+        XCTAssertEqual(tv.link(at: CGPoint(x: bare.minX + 1, y: bare.midY))?.url, "https://example.org")
+        XCTAssertEqual(tv.link(at: CGPoint(x: bare.maxX - 1, y: bare.midY))?.url, "https://example.org")
         XCTAssertNil(tv.link(at: CGPoint(x: bare.maxX + 40, y: bare.midY)), "past the end of the line")
         XCTAssertNil(tv.link(at: CGPoint(x: bare.midX, y: bare.maxY + 100)), "below the last line")
     }

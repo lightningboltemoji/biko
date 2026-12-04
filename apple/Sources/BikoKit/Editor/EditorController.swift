@@ -205,6 +205,7 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         publishOutline(text: text)
         onText?(storage.string)
         drawPeers()
+        textView.peek?.place()
     }
 
     private func publishOutline(text: NSString) {
@@ -393,6 +394,9 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         // a caret set in the meantime (an edit's own, as Tab's) mustn't be
         // stepped over characters that have moved.
         hidden = []
+        for (i, v) in ranges.enumerated().reversed() {
+            textView.peek?.textWillChange(v.rangeValue, inserting: ((strings?[i] ?? "") as NSString).length)
+        }
         if applyingRemote { return true }
         guard canWrite else { return false }
         let text = tv.string as NSString
@@ -425,6 +429,9 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         if applyingRemote { return }
         undoStack.breakGroup()
         let sel = textView.selectedRange()
+        if let peek = textView.peek, sel.length > 0 || sel.location < peek.link.range.location || sel.location > NSMaxRange(peek.link.range) {
+            peek.dismiss()
+        }
         if ownsNote || textView.window?.firstResponder === textView {
             try? host.call { try $0.setPresence(spaceId: space, note: note, anchor: UInt32(sel.location), head: UInt32(sel.location + sel.length)) }
         }
@@ -526,6 +533,14 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         textView.setSelectedRange(NSRange(location: caret, length: 0))
     }
 
+    /// What a link's peek calls it.
+    func linkLabel(_ url: String) -> String {
+        if url.hasPrefix("attachment:") {
+            return host.attachmentInfo(space, String(url.dropFirst("attachment:".count)))?.name ?? "Attachment"
+        }
+        return LinkPeek.label(for: url)
+    }
+
     func openLink(_ url: String) {
         if url.hasPrefix("attachment:") {
             let id = String(url.dropFirst("attachment:".count))
@@ -587,6 +602,7 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
             for c in batch.sorted(by: { $0.from > $1.from }) {
                 let len = storage.length
                 let r = NSRange(location: min(c.from, len), length: max(0, min(c.to, len) - min(c.from, len)))
+                textView.peek?.textWillChange(r, inserting: (c.insert as NSString).length)
                 storage.replaceCharacters(in: r, with: c.insert)
             }
         }
@@ -595,6 +611,7 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         if let text = try? host.engine.noteText(spaceId: space, note: note), text != storage.string {
             applyingRemote = true
             let sel = textView.selectedRange()
+            textView.peek?.dismiss()
             storage.replaceCharacters(in: NSRange(location: 0, length: storage.length), with: text)
             textView.setSelectedRange(NSRange(location: min(sel.location, (text as NSString).length), length: 0))
             applyingRemote = false

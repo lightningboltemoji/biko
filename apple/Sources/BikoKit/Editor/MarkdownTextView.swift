@@ -302,6 +302,8 @@ final class ColumnLayoutManager: NSTextLayoutManager {
 public final class MarkdownTextView: NSTextView {
     weak var controller: EditorController?
     public var focusWhenShown = true
+    /// The link a click showed, until it's opened or goes.
+    var peek: LinkPeek?
     /// The content storage, which nothing else keeps: its layout manager holds
     /// it weakly.
     private var content: NSTextContentStorage?
@@ -329,6 +331,7 @@ public final class MarkdownTextView: NSTextView {
     public override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         controller?.widthMayHaveChanged()
+        peek?.place()
     }
 
     public override var textContainerInset: NSSize {
@@ -343,7 +346,10 @@ public final class MarkdownTextView: NSTextView {
 
     public override func resignFirstResponder() -> Bool {
         let ok = super.resignFirstResponder()
-        if ok { controller?.focusChanged() }
+        if ok {
+            controller?.focusChanged()
+            peek?.dismiss()
+        }
         return ok
     }
 
@@ -441,17 +447,28 @@ public final class MarkdownTextView: NSTextView {
                 return
             }
         }
-        if !event.modifierFlags.contains(.option), let url = link(at: point) {
-            controller?.openLink(url)
+        // One click puts the caret in a link and peeks at it; a second opens
+        // it. A double-click's second click counts even if the first revealed
+        // the link's [ and moved it out from under the pointer.
+        let hit = link(at: point)
+        if let peek, hit == peek.link || (event.clickCount > 1 && hypot(point.x - peek.point.x, point.y - peek.point.y) < 6) {
+            peek.open()
             return
         }
+        peek?.dismiss()
         super.mouseDown(with: event)
+        if let hit, selectedRange().length == 0 {
+            let label = controller?.linkLabel(hit.url) ?? hit.url
+            let peek = LinkPeek(link: hit, label: label, at: point, in: self)
+            self.peek = peek
+            peek.show()
+        }
     }
 
-    /// The address of the shown link drawn under a point in the view. Not from
+    /// The shown link drawn under a point in the view. Not from
     /// `characterIndexForInsertion`, the nearest caret position: past the end
     /// of a line, or below the last one, that's beside a link ending there.
-    func link(at point: NSPoint) -> String? {
+    func link(at point: NSPoint) -> TextLink? {
         guard let storage = textStorage, let tlm = textLayoutManager, let tcm = tlm.textContentManager else { return nil }
         let p = CGPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y)
         guard let frag = tlm.textLayoutFragment(for: p) else { return nil }
@@ -467,7 +484,9 @@ public final class MarkdownTextView: NSTextView {
         }) else { return nil }
         let at = tcm.offset(from: tcm.documentRange.location, to: frag.rangeInElement.location) + i
         guard at < storage.length, storage.attribute(.bikoHidden, at: at, effectiveRange: nil) == nil else { return nil }
-        return storage.attribute(.bikoURL, at: at, effectiveRange: nil) as? String
+        var range = NSRange()
+        guard let url = storage.attribute(.bikoURL, at: at, longestEffectiveRange: &range, in: NSRange(location: 0, length: storage.length)) as? String else { return nil }
+        return TextLink(url: url, range: range)
     }
 
     public override var readablePasteboardTypes: [NSPasteboard.PasteboardType] {
