@@ -16,7 +16,7 @@ import {
 import { Icon } from "./icons";
 import { keys, label } from "./keys";
 import { ago, colorOf, initial } from "./people";
-import { menuAtButton, useMenu } from "./primitives";
+import { HomeLink, menuAtButton, useMenu } from "./primitives";
 import { DRAG_NODE } from "./TabStrip";
 
 export function SharedWith({ space }: { space: SpaceSummary }) {
@@ -135,13 +135,7 @@ export function FolderPage({
       <div className="c-scroll">
         <div className="c-page">
           <div className="c-meta">
-            <button
-              type="button"
-              className="hover:text-ink"
-              onClick={() => setOverlay({ kind: "browse", folder: null, x: 40, y: 120 })}
-            >
-              {space.name}
-            </button>
+            <HomeLink space={space.id} named={path.length === 0} />
             {path.map((p) => (
               <span key={p.id}>
                 {" / "}

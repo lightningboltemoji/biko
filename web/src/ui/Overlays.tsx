@@ -13,7 +13,7 @@ import { ancestors, notesUnder, useMembers, useTrash } from "./data";
 import { Icon } from "./icons";
 import { keys, label } from "./keys";
 import { ago, colorOf, initial } from "./people";
-import { Button, Dialog, Field, Popover, useDismiss } from "./primitives";
+import { Button, Dialog, Field, HOME, HOUSE, Homed, Popover, useDismiss } from "./primitives";
 import { DRAG_NODE } from "./TabStrip";
 
 function useOpenNotes(space: string): Set<string> {
@@ -82,7 +82,7 @@ export function Launcher({
   });
   if (!folder) return null;
   const others = members.filter((m) => !m.is_me);
-  const path = [space.name, ...ancestors(items, node).map((f) => f.title)].join(" / ");
+  const path = [HOUSE, ...ancestors(items, node).map((f) => f.title)].join(" / ");
   return (
     <Popover at={at} onClose={close} width={368} label={folder.title}>
       <div
@@ -105,7 +105,9 @@ export function Launcher({
       >
         <div className="flex items-baseline gap-2.5 px-3.5 pt-3 pb-2">
           <span className="text-[13px] font-semibold text-head">{folder.title}</span>
-          <span className="truncate font-mono text-[11px] text-muted">{path}</span>
+          <span className="truncate font-mono text-[11px] text-muted">
+            <Homed text={path === HOUSE ? HOME : path} />
+          </span>
           {others.length > 0 && (
             <span className="ml-auto flex pl-1.5">
               {others.slice(0, 4).map((m) => (
@@ -383,7 +385,7 @@ export function MovePalette({
         group === "Recent"
           ? ancestors(items, f.id)
               .map((a) => a.title)
-              .join(" / ") || space.name
+              .join(" / ") || HOME
           : undefined,
       depth,
       group,
@@ -396,8 +398,7 @@ export function MovePalette({
           out.push({
             id: "Recent:root",
             folder: null,
-            title: space.name,
-            sub: "top level",
+            title: "Home",
             depth: 0,
             group: "Recent",
           });
@@ -410,8 +411,7 @@ export function MovePalette({
         out.push({
           id: "All:root",
           folder: null,
-          title: space.name,
-          sub: "top level",
+          title: "Home",
           depth: 0,
           group: "All folders",
         });
@@ -430,7 +430,7 @@ export function MovePalette({
           sub:
             ancestors(items, f.id)
               .map((a) => a.title)
-              .join(" / ") || space.name,
+              .join(" / ") || HOME,
         });
       }
     }
@@ -534,14 +534,16 @@ export function MovePalette({
                     onClick={() => choose(r)}
                   >
                     <Icon
-                      name={r.create ? "plus" : "folder"}
+                      name={r.create ? "plus" : r.folder === null ? "home" : "folder"}
                       size={14}
                       className={r.create ? "text-accent" : "text-muted"}
                     />
                     <span className="flex min-w-0 flex-1 flex-col gap-px">
                       <span className="truncate text-ink">{r.title}</span>
                       {r.sub && (
-                        <span className="truncate font-mono text-[11px] text-muted">{r.sub}</span>
+                        <span className="truncate font-mono text-[11px] text-muted">
+                          <Homed text={r.sub} />
+                        </span>
                       )}
                     </span>
                     {i === active && <kbd className="c-kbd">↵</kbd>}

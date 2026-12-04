@@ -2,6 +2,7 @@ import { useAtom } from "jotai";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toastAtom } from "../state/atoms";
+import { open } from "../state/tabs";
 import { Icon } from "./icons";
 import { label, type Shortcut } from "./keys";
 
@@ -550,6 +551,44 @@ export function Kbd({ k }: { k: Shortcut | string }) {
 }
 
 /** The status line, for screens without a status bar. */
+/**
+ * The house in text: wherever the top of the tree is named it's drawn as the
+ * Home tab's icon (see `Homed`), and a view that only shows text still shows
+ * a house.
+ */
+export const HOUSE = "\u2302";
+/** The top of the tree, named. */
+export const HOME = `${HOUSE} Home`;
+
+/** Text that may name the top, its `HOUSE` drawn as the icon. */
+export function Homed({ text, size = 11 }: { text: string; size?: number }) {
+  const at = text.indexOf(HOUSE);
+  if (at < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <Icon name="home" size={size} className="mr-[0.3em] inline-block align-[-0.12em]" />
+      {text.slice(at + 1).replace(/^ /, "")}
+    </>
+  );
+}
+
+/** The start of a page's path: the house, opening Home; named when nothing follows it. */
+export function HomeLink({ space, named }: { space: string; named: boolean }) {
+  return (
+    <button
+      type="button"
+      className="hover:text-ink"
+      aria-label={named ? undefined : "Home"}
+      title="Home"
+      onClick={(e) => open({ kind: "home", space }, { newTab: e.metaKey || e.ctrlKey })}
+    >
+      <Icon name="home" size={12} className="inline-block align-[-1px]" />
+      {named && " Home"}
+    </button>
+  );
+}
+
 export function Toast() {
   const [t, set] = useAtom(toastAtom);
   if (!t) return null;
@@ -559,7 +598,7 @@ export function Toast() {
       className="c-pop fixed bottom-5 left-1/2 z-50 flex max-w-[520px] -translate-x-1/2 items-center gap-1 px-1 py-1 font-mono text-[11.5px] text-ink2"
     >
       <button type="button" onClick={() => set(null)} className="min-w-0 truncate px-2.5 py-1">
-        {t.text}
+        <Homed text={t.text} />
       </button>
       {t.action && (
         <button

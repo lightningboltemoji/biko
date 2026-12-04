@@ -626,6 +626,10 @@ body {
     color: var(--head);
     font-weight: 500;
   }
+  .c-cols-path .c-ib.is-here {
+    color: var(--head);
+    background: var(--press);
+  }
   .c-cols-body {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);

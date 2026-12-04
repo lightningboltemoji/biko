@@ -382,7 +382,7 @@ final class AppModel: ObservableObject {
         guard ok else { return }
         rememberDestination(parent)
         let what = moving.count == 1 ? "“\(moving[0].title)”" : "\(moving.count) items"
-        let whereTo = parent.flatMap { p in all.first { $0.id == p }?.title } ?? (currentSpace?.name ?? "the workspace")
+        let whereTo = parent.flatMap { p in all.first { $0.id == p }?.title } ?? Home.named
         say("Moved \(what) to \(whereTo)", action: "UNDO") { [weak self] in
             _ = self?.attempt {
                 for (it, from, back) in undo.reversed() {
@@ -404,7 +404,7 @@ final class AppModel: ObservableObject {
         let moved = moving.filter { $0.parent != parent }
         guard !moved.isEmpty else { return }
         let what = moved.count == 1 ? "“\(moved[0].title)”" : "\(moved.count) items"
-        let whereTo = parent.flatMap { p in all.first { $0.id == p }?.title } ?? (currentSpace?.name ?? "the workspace")
+        let whereTo = parent.flatMap { p in all.first { $0.id == p }?.title } ?? Home.named
         say("Moved \(what) to \(whereTo)", action: "UNDO") { [weak self] in
             _ = self?.attempt {
                 for (it, from, back) in undo.reversed() {

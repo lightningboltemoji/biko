@@ -391,7 +391,7 @@ struct StatusBar: View {
                 if let line = model.line {
                     HStack(spacing: 8) {
                         Text("·").foregroundStyle(Color.separatorInk)
-                        Text(line.text).foregroundStyle(Color.ink2).lineLimit(1)
+                        homed(line.text).foregroundStyle(Color.ink2).lineLimit(1)
                         if let action = line.action, let run = line.run {
                             Button(action) { model.line = nil; run() }
                                 .buttonStyle(ConsoleButtonStyle(height: 22, font: .mono(11)))
@@ -473,27 +473,52 @@ struct PathBar: View {
             }
         }()
         HStack(spacing: 2) {
-            let segs: [(String?, String)] = folders.isEmpty ? [(nil, model.currentSpace?.name ?? "")] : folders.map { ($0.id, $0.title) }
-            ForEach(Array(segs.enumerated()), id: \.offset) { i, s in
-                Button {
-                    model.overlay = model.overlay == .browse(s.0) ? nil : .browse(s.0)
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(s.1)
-                        if i == segs.count - 1 { Image(systemName: "chevron.up").font(.system(size: 7, weight: .bold)) }
-                    }
-                }
-                .buttonStyle(ConsoleButtonStyle(kind: .quiet, height: 24, font: .mono(11.5)))
-                .dropDestination(for: String.self) { ids, _ in
-                    model.move(ids.flatMap { $0.split(separator: ",").map(String.init) }, to: s.0)
-                    return true
-                }
+            // Settings are the account's, not the workspace's. On Home the house is the place itself.
+            if model.place != .settings {
+                segment(nil, nil)
+                if model.place != .home { Text("/").foregroundStyle(Color.separatorInk) }
+            }
+            ForEach(folders, id: \.id) { f in
+                segment(f.id, f.title)
                 Text("/").foregroundStyle(Color.separatorInk)
             }
             Text(here).foregroundStyle(Color.ink).lineLimit(1).padding(.horizontal, 7)
                 .accessibilityIdentifier("note-title")
         }
     }
+
+    /// A folder in the path, or with no title the house: both open Browse there and take drops.
+    private func segment(_ folder: String?, _ title: String?) -> some View {
+        Button {
+            model.overlay = model.overlay == .browse(folder) ? nil : .browse(folder)
+        } label: {
+            if let title { Text(title) } else { Image(systemName: "house").font(.system(size: 11)) }
+        }
+        .buttonStyle(ConsoleButtonStyle(kind: .quiet, height: 24, font: .mono(11.5)))
+        .accessibilityLabel(title ?? "Home")
+        .dropDestination(for: String.self) { ids, _ in
+            model.move(ids.flatMap { $0.split(separator: ",").map(String.init) }, to: folder)
+            return true
+        }
+    }
+}
+
+/// The house in text: wherever the top of the tree is named it's drawn as the
+/// Home tab's symbol (see `homed`), and plain text still shows a house.
+enum Home {
+    static let house = "\u{2302}"
+    /// The top of the tree, named.
+    static let named = "\(house) Home"
+}
+
+/// Text that may name the top, its house drawn as the Home tab's symbol.
+func homed(_ s: String) -> Text {
+    guard let r = s.range(of: Home.house) else { return Text(verbatim: s) }
+    let before = String(s[..<r.lowerBound])
+    var after = String(s[r.upperBound...])
+    if after.hasPrefix(" ") { after.removeFirst() }
+    let house = Image(systemName: "house")
+    return after.isEmpty ? Text("\(before)\(house)") : Text("\(before)\(house) \(after)")
 }
 
 func ancestors(of id: String?, in items: [TreeItem]) -> [TreeItem] {

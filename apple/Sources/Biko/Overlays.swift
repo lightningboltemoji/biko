@@ -112,7 +112,7 @@ enum GoToResults {
         let items = model.items
         let path = { (it: TreeItem) in
             let p = ancestors(of: it.id, in: items).map(\.title).joined(separator: " / ")
-            return p.isEmpty ? (model.currentSpace?.name ?? "") : p
+            return p.isEmpty ? Home.named : p
         }
         let note = { (it: TreeItem, group: String) in
             GoToResult(id: "n:\(it.id):\(group)", group: group, symbol: "doc", title: it.title,
@@ -169,7 +169,7 @@ enum GoToResults {
         }
         if model.canWrite {
             let parent = model.hereFolder
-            let whereTo = parent.flatMap { p in items.first { $0.id == p }?.title } ?? (model.currentSpace?.name ?? "")
+            let whereTo = parent.flatMap { p in items.first { $0.id == p }?.title } ?? Home.named
             out.append(GoToResult(id: "create", group: "", symbol: "plus", title: "Create note “\(q)”", sub: "in \(whereTo)", accent: true) { _ in
                 model.newNote(titled: q, in: parent)
             })
@@ -202,7 +202,7 @@ struct ResultList: View {
                             Text(r.title).foregroundStyle(Color.ink).lineLimit(1)
                             if r.unread { UnreadDot() }
                         }
-                        if let sub = r.sub { Text(sub).font(.mono(11)).foregroundStyle(Color.muted).lineLimit(1) }
+                        if let sub = r.sub { homed(sub).font(.mono(11)).foregroundStyle(Color.muted).lineLimit(1) }
                     }
                     Spacer()
                     if i == active { Kbd(keys: "↵") }
@@ -277,7 +277,8 @@ struct Launcher: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(folder.title).font(.sans(13, weight: 600)).foregroundStyle(Color.head)
-                    Text(([model.currentSpace?.name ?? ""] + ancestors(of: node, in: items).map(\.title)).joined(separator: " / "))
+                    let path = ancestors(of: node, in: items).map(\.title)
+                    homed(path.isEmpty ? Home.named : ([Home.house] + path).joined(separator: " / "))
                         .font(.mono(11)).foregroundStyle(Color.muted).lineLimit(1)
                     Spacer()
                     HStack(spacing: -4) {
@@ -405,7 +406,7 @@ struct MovePalette: View {
         let ok = { (f: String?) in f == nil || !blocked.contains(f!) }
         let pathOf = { (f: TreeItem) in
             let p = ancestors(of: f.id, in: items).map(\.title).joined(separator: " / ")
-            return p.isEmpty ? (model.currentSpace?.name ?? "") : p
+            return p.isEmpty ? Home.named : p
         }
         var out: [Row] = []
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
@@ -414,10 +415,10 @@ struct MovePalette: View {
                 if let f, let it = items.first(where: { $0.id == f && $0.isFolder }) {
                     out.append(Row(id: "r:\(f)", folder: f, title: it.title, sub: pathOf(it), group: "Recent"))
                 } else if f == nil {
-                    out.append(Row(id: "r:root", folder: nil, title: model.currentSpace?.name ?? "", sub: "top level", group: "Recent"))
+                    out.append(Row(id: "r:root", folder: nil, title: "Home", group: "Recent"))
                 }
             }
-            if !isHere(nil) { out.append(Row(id: "a:root", folder: nil, title: model.currentSpace?.name ?? "", sub: "top level", group: "All folders")) }
+            if !isHere(nil) { out.append(Row(id: "a:root", folder: nil, title: "Home", group: "All folders")) }
             for f in items where f.isFolder && ok(f.id) {
                 out.append(Row(id: "a:\(f.id)", folder: f.id, title: f.title, depth: f.depth + 1, group: "All folders", here: isHere(f.id)))
             }
@@ -464,10 +465,10 @@ struct MovePalette: View {
                             .padding(.leading, CGFloat(r.depth) * 14)
                         } else {
                             HoverRow(active: i == active, height: r.sub == nil ? 32 : 40, action: { choose(r) }) {
-                                Image(systemName: r.create ? "plus" : "folder").font(.system(size: 12)).foregroundStyle(r.create ? Color.accent : Color.muted)
+                                Image(systemName: r.create ? "plus" : r.folder == nil ? "house" : "folder").font(.system(size: 12)).foregroundStyle(r.create ? Color.accent : Color.muted)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(r.title).foregroundStyle(Color.ink).lineLimit(1)
-                                    if let sub = r.sub { Text(sub).font(.mono(11)).foregroundStyle(Color.muted).lineLimit(1) }
+                                    if let sub = r.sub { homed(sub).font(.mono(11)).foregroundStyle(Color.muted).lineLimit(1) }
                                 }
                                 Spacer()
                                 if i == active { Kbd(keys: "↵") }

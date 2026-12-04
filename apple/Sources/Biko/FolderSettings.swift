@@ -35,11 +35,12 @@ struct FolderSettingsSheet: View {
 
     private var items: [TreeItem] { model.items }
     private var item: TreeItem? { folder.flatMap { f in items.first { $0.id == f } } }
+    /// What `{folder}` fills in, which at the top is the workspace's name.
     private var name: String { item?.title ?? model.currentSpace?.name ?? "" }
     /// The folder above, or nil for the workspace (only meaningful with a folder).
     private var parent: String? { item?.parent }
     private var aboveName: String {
-        parent.flatMap { p in items.first { $0.id == p }?.title } ?? (model.currentSpace?.name ?? "")
+        parent.flatMap { p in items.first { $0.id == p }?.title } ?? Home.named
     }
 
     private var workspace: String { model.currentSpace?.name ?? "" }
@@ -55,7 +56,7 @@ struct FolderSettingsSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(folder == nil ? "\(name) · workspace template" : "\(name) · template").font(.sans(13, weight: 600)).foregroundStyle(Color.head)
+                Text(folder == nil ? "Workspace template" : "\(name) · template").font(.sans(13, weight: 600)).foregroundStyle(Color.head)
                 Spacer()
                 IconButton(symbol: "xmark", label: "Close", size: 22) { model.overlay = nil }
             }
@@ -247,7 +248,7 @@ struct FolderSettingsSheet: View {
             HStack(alignment: .top, spacing: 9) {
                 radio(on).padding(.top, 2)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(label).font(.sans(13)).foregroundStyle(on ? Color.head : Color.ink2).lineLimit(2)
+                    homed(label).font(.sans(13)).foregroundStyle(on ? Color.head : Color.ink2).lineLimit(2)
                     if let sub { Text(sub).font(.mono(10.5)).foregroundStyle(Color.muted).lineLimit(1) }
                 }
                 Spacer(minLength: 0)

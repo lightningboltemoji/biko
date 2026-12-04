@@ -22,6 +22,7 @@ import { ancestors, notesUnder } from "./data";
 import { Icon } from "./icons";
 import { keys, label } from "./keys";
 import { ago, colorOf } from "./people";
+import { Homed } from "./primitives";
 import { DRAG_NODE } from "./TabStrip";
 
 export function setViewMode(mode: ViewMode) {
@@ -72,15 +73,14 @@ function Sync({ space }: { space: SpaceSummary }) {
   );
 }
 
+/** A folder in the path, or with no title the house: both open Browse there and take drops. */
 function PathSegment({
   folder,
   title,
-  last,
   act,
 }: {
   folder: string | null;
-  title: string;
-  last: boolean;
+  title?: string;
   act: Actions;
 }) {
   const [overlay, setOverlay] = useAtom(overlayAtom);
@@ -89,9 +89,10 @@ function PathSegment({
   return (
     <button
       type="button"
-      className="c-ib gap-1 whitespace-nowrap"
+      className={`c-ib gap-1 whitespace-nowrap ${title === undefined ? "w-6 !px-0" : ""}`}
       style={over ? { boxShadow: "inset 0 0 0 1px var(--accent)" } : undefined}
       aria-expanded={open}
+      aria-label={title === undefined ? "Home" : undefined}
       title="Browse"
       onClick={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
@@ -114,23 +115,12 @@ function PathSegment({
         }
       }}
     >
-      {title}
-      {last && <Icon name="chevronUp" size={9} />}
+      {title ?? <Icon name="home" size={13} />}
     </button>
   );
 }
 
-function Path({
-  space,
-  items,
-  place,
-  act,
-}: {
-  space: SpaceSummary;
-  items: TreeItem[];
-  place: Place;
-  act: Actions;
-}) {
+function Path({ items, place, act }: { items: TreeItem[]; place: Place; act: Actions }) {
   const node =
     place.kind === "note"
       ? items.find((i) => i.note === place.note)
@@ -148,18 +138,24 @@ function Path({
           : place.kind === "settings"
             ? "Settings"
             : "Home";
-  const segs: { folder: string | null; title: string }[] =
-    folders.length > 0
-      ? folders.map((f) => ({ folder: f.id, title: f.title }))
-      : [{ folder: null, title: space.name }];
+  const sep = (
+    <span aria-hidden="true" className="text-sep">
+      /
+    </span>
+  );
   return (
     <nav aria-label="Path" className="flex min-w-0 items-center gap-0.5 overflow-hidden">
-      {segs.map((s, i) => (
-        <span key={s.folder ?? "root"} className="flex items-center gap-0.5">
-          <PathSegment folder={s.folder} title={s.title} last={i === segs.length - 1} act={act} />
-          <span aria-hidden="true" className="text-sep">
-            /
-          </span>
+      {/* Settings are the account's, not the workspace's. On Home the house is the place itself. */}
+      {place.kind !== "settings" && (
+        <span className="flex items-center gap-0.5">
+          <PathSegment folder={null} act={act} />
+          {place.kind !== "home" && sep}
+        </span>
+      )}
+      {folders.map((f) => (
+        <span key={f.id} className="flex items-center gap-0.5">
+          <PathSegment folder={f.id} title={f.title} act={act} />
+          {sep}
         </span>
       ))}
       <span className="truncate px-[7px] text-ink" data-testid="note-title">
@@ -177,7 +173,9 @@ function Line() {
       <span aria-hidden="true" className="text-sep">
         ·
       </span>
-      <span className="truncate">{t.text}</span>
+      <span className="truncate">
+        <Homed text={t.text} />
+      </span>
       {t.action && (
         <button
           type="button"
@@ -317,7 +315,7 @@ export function StatusBar({
         </div>
       ) : (
         <>
-          <Path space={space} items={items} place={place} act={act} />
+          <Path items={items} place={place} act={act} />
           <Line />
         </>
       )}

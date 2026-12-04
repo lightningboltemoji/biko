@@ -9,7 +9,7 @@ import { freshNotes } from "../state/editor";
 import { closeWhere, open, type Place } from "../state/tabs";
 import { utcOffset } from "./data";
 import { keys } from "./keys";
-import type { MenuEntry } from "./primitives";
+import { HOME, type MenuEntry } from "./primitives";
 
 /**
  * Where a new or moved note goes in a folder: after the folder's notes and
@@ -43,9 +43,9 @@ export function nextSibling(items: TreeItem[], it: TreeItem): string | undefined
   return undefined;
 }
 
-function placeName(items: TreeItem[], parent: string | null, space: string): string {
+function placeName(items: TreeItem[], parent: string | null): string {
   const f = parent ? items.find((i) => i.id === parent) : undefined;
-  return f ? f.title : space;
+  return f ? f.title : HOME;
 }
 
 export function noteLink(space: string, note: string, slug?: string): string {
@@ -148,7 +148,7 @@ export function useActions(space: SpaceSummary | undefined, items: TreeItem[]) {
     if (!done || !moved.length) return;
     const what = moved.length === 1 ? `“${moved[0]?.title}”` : `${moved.length} items`;
     toast({
-      text: `Moved ${what} to ${placeName(items, parent, space?.name ?? "the workspace")}`,
+      text: `Moved ${what} to ${placeName(items, parent)}`,
       action: {
         label: "Undo",
         run: () =>
@@ -206,7 +206,7 @@ export function useActions(space: SpaceSummary | undefined, items: TreeItem[]) {
     if (!done) return;
     const what = moving.length === 1 ? `“${moving[0]?.title}”` : `${moving.length} items`;
     toast({
-      text: `Moved ${what} to ${placeName(items, parent, space?.name ?? "the workspace")}`,
+      text: `Moved ${what} to ${placeName(items, parent)}`,
       action: {
         label: "Undo",
         run: () =>

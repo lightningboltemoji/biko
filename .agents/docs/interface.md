@@ -13,13 +13,14 @@ A tab strip on top, the note in the middle with its outline beside it, a status 
 - **Tab strip:** the workspace switcher, pins, this device's tabs, the people in the note, Share, Go to and the account.
 - **Pins** sync per workspace and never close. A pinned note opens like a tab, with a dot when someone else changed it since you looked; a pinned folder opens a launcher.
 - **Tabs** are this device's working set, per workspace. Each has its own back and forward (on the web, the browser's). A tab holds a note, a folder, a note's history, Trash, Settings or Home. A place already open is shown in its tab rather than twice, except Home, which opens wherever it's asked for. Closing the last tab leaves Home.
-- **Status bar:** the outline toggle, the path (a folder in it opens Browse), the last change (opens history), words, sync, the view switch and Focus.
+- **Status bar:** the outline toggle, the path where the note lives (any part of it opens Browse there), the last change (opens history), words, sync, the view switch and Focus.
 - **Outline:** the note's headings, numbered by biko-core, the section being read in the accent, a dot for each collaborator's cursor.
 - **Narrow windows:** under 1000 px the outline lays itself over the page on demand; under 720 px the tab strip and status bar keep only the essentials.
 
 ## Finding and organising
 
 - **Go to** finds notes, folders, headings, text, commands and workspaces, and always ends with creating a note. **Home** is Go to as a page, with recent notes and the workspace below it.
+- **The top of the tree is Home**, drawn as the Home tab's house. It starts every path, followed by a slash like any folder; in the status bar and Browse it opens the top and takes drops. Where the top is named on its own it's the house and the word; a list's rows leave it out of nested items' paths. The workspace's own name shows only where you act on the workspace: the switcher, Share, Delete or Leave, Export.
 - **Browse** and Home show the workspace two columns at a time, never more. Dropping onto a folder moves into it; dropping between rows arranges a folder sorted by hand.
 - **Folder tabs** list subfolders, then notes, with previews, last changes and word counts; they filter, sort and select several at once.
 - **Template** and **Sort** (beside the columns, and on a folder's tab) set a folder's template for new notes and its order. Both are inherited down the tree.

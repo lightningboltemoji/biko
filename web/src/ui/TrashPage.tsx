@@ -6,6 +6,7 @@ import { biko } from "../state/biko";
 import { useTrash } from "./data";
 import { Icon } from "./icons";
 import { ago, colorOf, when } from "./people";
+import { HomeLink } from "./primitives";
 
 export function TrashPage({ space }: { space: SpaceSummary }) {
   const items = useTrash(space.id);
@@ -24,7 +25,9 @@ export function TrashPage({ space }: { space: SpaceSummary }) {
     <div className="c-body">
       <div className="c-scroll">
         <div className="c-page">
-          <div className="c-meta">{space.name} /</div>
+          <div className="c-meta">
+            <HomeLink space={space.id} named /> /
+          </div>
           <div className="mt-1.5 flex flex-wrap items-end justify-between gap-4">
             <div>
               <h1 className="c-h1">Trash</h1>

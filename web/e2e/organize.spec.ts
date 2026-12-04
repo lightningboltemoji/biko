@@ -35,7 +35,7 @@ test("folders and notes: a folder, a note in it, move and trash with Undo", asyn
 
   await page.keyboard.press("ControlOrMeta+Alt+Shift+KeyM");
   const move = page.getByRole("dialog", { name: /^Move/ });
-  await move.getByRole("option").filter({ hasText: "top level" }).first().click();
+  await move.getByRole("option").filter({ hasText: /^Home/ }).first().click();
   await expect(page.getByRole("status").filter({ hasText: "Moved “Plan” to" })).toBeVisible();
   await expect(path).not.toContainText("Work");
   await page.getByRole("button", { name: "UNDO" }).click();
@@ -191,11 +191,16 @@ test("Home: the workspace two levels at a time", async ({ browser }) => {
 
   await page.keyboard.press("ControlOrMeta+Alt+KeyT");
   await browse.getByRole("option", { name: /^Checklist/ }).waitFor();
-  await browse.getByRole("button", { name: "Up a level" }).click();
+  const home = browse.getByRole("button", { name: "Home", exact: true });
+  await browse
+    .getByRole("navigation", { name: "Folders" })
+    .getByRole("button", { name: "Projects" })
+    .click();
   await expect(browse.getByRole("listbox").last()).toHaveAccessibleName("Projects");
-  await browse.getByRole("navigation", { name: "Folders" }).getByRole("button").first().click();
+  await expect(home).not.toHaveAttribute("aria-current");
+  await home.click();
   await expect(browse.getByRole("listbox")).toHaveCount(1);
-  await expect(browse.getByRole("button", { name: "Up a level" })).toBeDisabled();
+  await expect(home).toHaveAttribute("aria-current", "location");
   await a.context.close();
 });
 

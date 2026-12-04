@@ -15,7 +15,7 @@ import { overlayAtom, toastAtom } from "../state/atoms";
 import { biko } from "../state/biko";
 import { previewTemplate, templateGuide } from "../wasm/pkg/biko_wasm";
 import { useFolderSettings, utcOffset } from "./data";
-import { Button, Dialog, Popover } from "./primitives";
+import { Button, Dialog, HOME, Homed, Popover } from "./primitives";
 
 type TemplateMode = "inherit" | "blank" | "custom";
 
@@ -162,13 +162,14 @@ export function FolderSettingsDialog({
   // What applies from above: the parent's (the workspace's at the top).
   const above = useFolderSettings(space.id, parent === undefined ? null : parent);
   const canWrite = space.role !== "viewer";
+  // What `{folder}` fills in, which at the top is the workspace's name.
   const name = it?.title ?? space.name;
   const aboveName =
     parent === undefined
       ? ""
       : parent
         ? (items.find((i) => i.id === parent)?.title ?? "the folder above")
-        : space.name;
+        : HOME;
 
   const own = fs?.own;
   const [mode, setMode] = useState<TemplateMode>(
@@ -238,12 +239,12 @@ export function FolderSettingsDialog({
   };
 
   const aboveTemplate = inheritedTemplate
-    ? `its template${above?.template_source === "own" ? "" : `, from ${above?.template_from ? (items.find((i) => i.id === above.template_from)?.title ?? "above") : space.name}`}`
+    ? `its template${above?.template_source === "own" ? "" : `, from ${above?.template_from ? (items.find((i) => i.id === above.template_from)?.title ?? "above") : HOME}`}`
     : "a blank note";
 
   return (
     <Dialog
-      title={folder ? `${name} · template` : `${space.name} · workspace template`}
+      title={folder ? `${name} · template` : "Workspace template"}
       onClose={close}
       width={600}
     >
@@ -264,9 +265,9 @@ export function FolderSettingsDialog({
                 onChange={() => setMode("inherit")}
                 disabled={!canWrite}
               >
-                As {aboveName}
+                As <Homed text={aboveName} size={12} />
                 <span className="block truncate font-mono text-[10.5px] text-muted">
-                  {aboveTemplate}
+                  <Homed text={aboveTemplate} size={10.5} />
                 </span>
               </Choice>
             )}

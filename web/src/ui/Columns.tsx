@@ -98,7 +98,8 @@ export function Columns({
   const [drop, setDrop] = useState<Drop | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
-  const titleOf = (id: string | null) => (id ? (byId.get(id)?.title ?? "") : space.name);
+  const titleOf = (id: string | null) => (id ? (byId.get(id)?.title ?? "") : "Home");
+  const [overHome, setOverHome] = useState(false);
 
   useEffect(() => {
     if (autoFocus) box.current?.focus();
@@ -281,22 +282,29 @@ export function Columns({
       <div className="c-cols-path">
         <button
           type="button"
-          className="c-ib h-6 w-6 flex-none"
-          aria-label="Up a level"
-          title="Up a level  ←"
-          disabled={!crumbs.length}
-          onClick={up}
+          className={`c-ib h-6 w-6 flex-none ${crumbs.length ? "" : "is-here"}`}
+          aria-label="Home"
+          aria-current={crumbs.length ? undefined : "location"}
+          title="Home"
+          style={overHome ? { boxShadow: "inset 0 0 0 1px var(--accent)" } : undefined}
+          onClick={() => setAt({ base: [], sel: null })}
+          onDragOver={(e) => {
+            if (!act.canWrite || !e.dataTransfer.types.includes(DRAG_NODE)) return;
+            e.preventDefault();
+            setOverHome(true);
+          }}
+          onDragLeave={() => setOverHome(false)}
+          onDrop={(e) => {
+            setOverHome(false);
+            const ids = e.dataTransfer.getData(DRAG_NODE);
+            if (!ids) return;
+            e.preventDefault();
+            act.moveTo(ids.split(","), null);
+          }}
         >
-          <Icon name="chevronLeft" size={12} />
+          <Icon name="home" size={14} />
         </button>
         <nav aria-label="Folders" className="flex min-w-0 items-center gap-1 overflow-hidden">
-          <button
-            type="button"
-            className={`c-crumb ${crumbs.length ? "" : "is-here"}`}
-            onClick={() => setAt({ base: [], sel: null })}
-          >
-            {space.name}
-          </button>
           {crumbs.map((id, i) => (
             <span key={id} className="flex min-w-0 items-center gap-1">
               <span aria-hidden="true" className="text-sep">
@@ -537,7 +545,7 @@ function Here({
     settings?.sort_source === "folder"
       ? `as ${from ?? "the folder above"}`
       : settings?.sort_source === "workspace" && folder
-        ? `as ${space.name}`
+        ? "as Home"
         : null;
 
   const entries = (): MenuEntry[] => {

@@ -81,8 +81,15 @@ struct FolderPage: View {
         ZStack(alignment: .bottom) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(([model.currentSpace?.name ?? ""] + ancestors(of: folder, in: items).map(\.title)).joined(separator: " / ") + " /")
-                        .font(.mono(11.5)).foregroundStyle(Color.muted)
+                    let path = ancestors(of: folder, in: items).map(\.title)
+                    HStack(spacing: 0) {
+                        Button { model.open(.home, newTab: NSEvent.modifierFlags.contains(.command)) } label: {
+                            homed(path.isEmpty ? Home.named : Home.house)
+                        }
+                        .buttonStyle(.plain).help("Home")
+                        Text(verbatim: path.map { " / \($0)" }.joined() + " /")
+                    }
+                    .font(.mono(11.5)).foregroundStyle(Color.muted)
                     HStack(alignment: .bottom) {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(spacing: 10) {
@@ -428,7 +435,7 @@ struct RecentCard: View {
                     Text(item.title).font(.sans(13, weight: item.unread ? 500 : 400)).foregroundStyle(hover ? Color.ink : Color.ink2).lineLimit(1)
                     if item.unread { UnreadDot() }
                 }
-                Text(path.isEmpty ? "top level" : path).font(.mono(10.5)).foregroundStyle(Color.faint).lineLimit(1)
+                homed(path.isEmpty ? Home.named : path).font(.mono(10.5)).foregroundStyle(Color.faint).lineLimit(1)
                 HStack(spacing: 5) {
                     ChangedBy(item: item).font(.mono(10.5))
                     ForEach(live, id: \.account) { p in Circle().fill(Color.person(p.account, me: model.me)).frame(width: 6, height: 6) }

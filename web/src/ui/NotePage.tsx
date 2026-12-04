@@ -123,7 +123,7 @@ function Location({
   const members = useMembers(space.id);
   const me = useAtomValue(authAtom).accountId;
   const others = members.filter((m) => !m.is_me);
-  const path = [space.name, ...ancestors(items, node?.id).map((f) => f.title)].join(" / ");
+  const folders = ancestors(items, node?.id).map((f) => f.title);
   return (
     <div className="c-loc">
       <span>in</span>
@@ -133,8 +133,8 @@ function Location({
         title={`Change location  ${label(keys.move)}`}
         onClick={() => node && setOverlay({ kind: "move", nodes: [node.id] })}
       >
-        <Icon name="folder" size={12} className="text-muted" strokeWidth={1.8} />
-        {path}
+        <Icon name="home" size={12} className="text-muted" strokeWidth={1.8} />
+        {folders.length ? `/ ${folders.join(" / ")}` : "Home"}
         <Icon name="chevronDown" size={10} className="text-muted" />
       </button>
       <span aria-hidden="true" className="text-sep">

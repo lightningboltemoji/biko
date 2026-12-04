@@ -13,7 +13,7 @@ import { ancestors } from "./data";
 import { homeFolder } from "./HomePage";
 import { Icon, type IconName } from "./icons";
 import { ago } from "./people";
-import { useDismiss } from "./primitives";
+import { HOME, Homed, useDismiss } from "./primitives";
 import { plainSnippet } from "./snippet";
 
 export interface Result {
@@ -29,9 +29,10 @@ export interface Result {
   run: (newTab: boolean) => void;
 }
 
-function pathOf(items: TreeItem[], it: TreeItem, space: string): string {
+/** Where an item is, as a row says it: its folders, or Home at the top. */
+function pathOf(items: TreeItem[], it: TreeItem): string {
   const p = ancestors(items, it.id).map((f) => f.title);
-  return p.length ? p.join(" / ") : space;
+  return p.length ? p.join(" / ") : HOME;
 }
 
 /** The folder new notes go in: the one you're in. */
@@ -68,7 +69,7 @@ export function useResults(
       title: it.title,
       sub:
         sub ??
-        `${pathOf(items, it, space.name)} · ${it.changed_by_me ? "you" : (it.changed_by_name ?? "")} · ${ago(it.changed_at)}`,
+        `${pathOf(items, it)} · ${it.changed_by_me ? "you" : (it.changed_by_name ?? "")} · ${ago(it.changed_at)}`,
       unread: it.unread,
       run: (newTab) => it.note && act.openNote(it.note, newTab),
     });
@@ -77,7 +78,7 @@ export function useResults(
       group,
       icon: "folder",
       title: it.title,
-      sub: pathOf(items, it, space.name),
+      sub: pathOf(items, it),
       run: (newTab) => act.openFolder(it.id, newTab),
     });
     if (!q) {
@@ -170,7 +171,7 @@ export function useResults(
     }
     if (act.canWrite) {
       const parent = hereFolder(items, place);
-      const where = parent ? items.find((i) => i.id === parent)?.title : space.name;
+      const where = parent ? items.find((i) => i.id === parent)?.title : HOME;
       out.push({
         id: "create",
         group: "",
@@ -257,7 +258,11 @@ export function ResultList({
                 </span>
                 {r.sub && (
                   <span className="truncate font-mono text-[11px] text-muted">
-                    {r.marks?.length ? <Marked text={r.sub} ranges={r.marks} /> : r.sub}
+                    {r.marks?.length ? (
+                      <Marked text={r.sub} ranges={r.marks} />
+                    ) : (
+                      <Homed text={r.sub} />
+                    )}
                   </span>
                 )}
               </span>

@@ -170,14 +170,14 @@ struct FreshNote: View {
 
     var body: some View {
         let others = (host.members[space.id] ?? []).filter { !$0.is_me }
-        let path = ([space.name] + ancestors(of: node?.id, in: model.items).map(\.title)).joined(separator: " / ")
+        let folders = ancestors(of: node?.id, in: model.items).map(\.title)
         ZStack(alignment: .topLeading) {
             HStack(spacing: 8) {
                 Text("in")
                 Button { if let n = node { model.overlay = .move([n.id]) } } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: "folder").font(.system(size: 10))
-                        Text(path)
+                        Image(systemName: "house").font(.system(size: 10))
+                        Text(folders.isEmpty ? "Home" : "/ " + folders.joined(separator: " / "))
                         Image(systemName: "chevron.down").font(.system(size: 7, weight: .bold))
                     }
                     .foregroundStyle(Color.ink)

@@ -165,10 +165,11 @@ struct Columns: View {
         let crumbs = at.base + (at.sel.map { [$0] } ?? [])
         let title = { (id: String) in items.first { $0.id == id }?.title ?? "" }
         return HStack(spacing: 4) {
-            IconButton(symbol: "chevron.left", label: "Up a level  ←", size: 24) { up(items) }
-                .disabled(crumbs.isEmpty)
-                .opacity(crumbs.isEmpty ? 0.4 : 1)
-            crumb(model.currentSpace?.name ?? "", here: crumbs.isEmpty) { set(ColumnsAt()) }
+            IconButton(symbol: "house", label: "Home", size: 24, on: crumbs.isEmpty) { set(ColumnsAt()) }
+                .dropDestination(for: String.self) { ids, _ in
+                    model.move(ids.flatMap { $0.split(separator: ",").map(String.init) }, to: nil)
+                    return true
+                }
             ForEach(Array(crumbs.enumerated()), id: \.element) { i, id in
                 Text("/").foregroundStyle(Color.separatorInk)
                 crumb(title(id), here: i == crumbs.count - 1) { set(ColumnsAt(base: Array(crumbs.prefix(i)), sel: id)) }
@@ -185,7 +186,7 @@ struct Columns: View {
     private func here(_ folder: String?, items: [TreeItem]) -> some View {
         let settings = model.space.flatMap { host.folderSettings($0, folder) }
         let count = children(of: folder, in: items).count
-        let title = folder.flatMap { f in items.first { $0.id == f }?.title } ?? (model.currentSpace?.name ?? "")
+        let title = folder.flatMap { f in items.first { $0.id == f }?.title } ?? "Home"
         return HStack(spacing: 6) {
             templateButton(folder: folder, title: title)
             Text("·").foregroundStyle(Color.faint).accessibilityHidden(true)

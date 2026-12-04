@@ -10,6 +10,7 @@ import { ResultList, useListKeys, useResults } from "./GoTo";
 import { Icon } from "./icons";
 import { keys, label } from "./keys";
 import { ago, colorOf } from "./people";
+import { HOME, Homed } from "./primitives";
 
 export function lastFolder(space: string): string | null {
   return localStorage.getItem(`biko.lastFolder.${space}`);
@@ -50,7 +51,9 @@ function RecentCard({ space, it, items }: { space: string; it: TreeItem; items: 
           <span role="img" aria-label="Changed since you last looked" className="c-dot" />
         )}
       </span>
-      <span className="truncate font-mono text-[10.5px] text-faint">{where || "top level"}</span>
+      <span className="truncate font-mono text-[10.5px] text-faint">
+        <Homed text={where || HOME} size={10.5} />
+      </span>
       <span className="flex items-center gap-1.5 font-mono text-[10.5px] text-muted">
         <span className="truncate">
           <span style={{ color: colorOf(it.changed_by, me) }}>
