@@ -243,7 +243,7 @@ export function FolderSettingsDialog({
 
   return (
     <Dialog
-      title={folder ? `${name} · settings` : `${space.name} · workspace settings`}
+      title={folder ? `${name} · template` : `${space.name} · workspace template`}
       onClose={close}
       width={600}
     >

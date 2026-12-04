@@ -214,7 +214,7 @@ export function FolderPage({
                       disabled: !act.canWrite,
                       onSelect: () => setOverlay({ kind: "move", nodes: [folder] }),
                     },
-                    { label: "Folder settings…", onSelect: () => act.folderSettings(folder) },
+                    { label: "Template…", onSelect: () => act.folderSettings(folder) },
                     "separator",
                     {
                       label: "Move to Trash",

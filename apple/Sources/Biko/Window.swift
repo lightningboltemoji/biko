@@ -132,7 +132,7 @@ struct WorkspaceMenu: View {
             Divider()
             Button("New Workspace…") { model.overlay = .newSpace }
             Button("Rename…") { model.overlay = .renameSpace }.disabled(space?.role == .viewer)
-            Button("Workspace Settings…") { model.overlay = .folderSettings(nil) }
+            Button("Workspace Template…") { model.overlay = .folderSettings(nil) }
             Button("Share…") { model.overlay = .share }
             Divider()
             Button("Import Folder…") { importFolder(model) }.disabled(space?.role == .viewer)

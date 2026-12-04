@@ -55,7 +55,7 @@ struct FolderSettingsSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(folder == nil ? "\(name) · workspace settings" : "\(name) · settings").font(.sans(13, weight: 600)).foregroundStyle(Color.head)
+                Text(folder == nil ? "\(name) · workspace template" : "\(name) · template").font(.sans(13, weight: 600)).foregroundStyle(Color.head)
                 Spacer()
                 IconButton(symbol: "xmark", label: "Close", size: 22) { model.overlay = nil }
             }

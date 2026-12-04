@@ -84,7 +84,7 @@ function WorkspaceSwitcher({ space, spaces }: { space: SpaceSummary; spaces: Spa
               onSelect: () => setOverlay({ kind: "renameSpace", space: space.id }),
             },
             {
-              label: "Workspace settings…",
+              label: "Workspace template…",
               onSelect: () => setOverlay({ kind: "folderSettings", folder: null }),
             },
             { label: "Share…", onSelect: () => setOverlay({ kind: "share" }) },

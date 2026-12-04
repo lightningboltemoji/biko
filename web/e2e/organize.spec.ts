@@ -86,9 +86,7 @@ test("a new note starts at its title, and one closed empty goes away", async ({ 
   await a.context.close();
 });
 
-test("a folder's sort order, and its settings: a dated template for new notes", async ({
-  browser,
-}) => {
+test("a folder's sort order, and a dated template for its new notes", async ({ browser }) => {
   const a = await profile(browser);
   const page = a.page;
   await signUp(page, uniqueName("diary"), PW);
@@ -99,14 +97,14 @@ test("a folder's sort order, and its settings: a dated template for new notes", 
 
   // The Sort menu holds the sort orders and nothing else.
   await page.getByRole("button", { name: /^Sort/ }).click();
-  await expect(page.getByRole("menuitem", { name: /settings/i })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: /template/i })).toHaveCount(0);
   await page.getByRole("menuitem", { name: "Newest first" }).click();
   await expect(page.getByRole("button", { name: /^Sort/ })).toContainText("Newest");
 
-  // Sorting isn't among the folder's settings.
+  // Sorting isn't in the template dialog.
   await page.getByRole("button", { name: "More folder actions" }).click();
-  await page.getByRole("menuitem", { name: "Folder settings…" }).click();
-  const dialog = page.getByRole("dialog", { name: "Diary · settings" });
+  await page.getByRole("menuitem", { name: "Template…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Diary · template" });
   await expect(dialog.getByRole("radio", { name: /^Newest first/ })).toHaveCount(0);
   await dialog.getByRole("radio", { name: /^A template/ }).check({ force: true });
   await dialog.getByRole("textbox", { name: "Title" }).fill("{YYYY}-{MM}-{DD}");
@@ -182,7 +180,7 @@ test("Home: the workspace two levels at a time", async ({ browser }) => {
   await expect(browse.getByRole("button", { name: /^New note in/ })).toHaveCount(0);
 
   await browse.getByRole("button", { name: "Launch template" }).click();
-  const settings = page.getByRole("dialog", { name: "Launch · settings" });
+  const settings = page.getByRole("dialog", { name: "Launch · template" });
   await expect(settings.getByRole("radio", { name: /^A template/ })).toHaveCount(1);
   await settings.getByRole("button", { name: "Cancel" }).click();
   await expect(settings).toBeHidden();

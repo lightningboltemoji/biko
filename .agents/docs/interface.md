@@ -22,7 +22,7 @@ A tab strip on top, the note in the middle with its outline beside it, a status 
 - **Go to** finds notes, folders, headings, text, commands and workspaces, and always ends with creating a note. **Home** is Go to as a page, with recent notes and the workspace below it.
 - **Browse** and Home show the workspace two columns at a time, never more. Dropping onto a folder moves into it; dropping between rows arranges a folder sorted by hand.
 - **Folder tabs** list subfolders, then notes, with previews, last changes and word counts; they filter, sort and select several at once.
-- **Template** and **Sort** (beside the columns; on a folder's tab, Folder settings and Sort) set a folder's template for new notes and its order. Both are inherited down the tree.
+- **Template** and **Sort** (beside the columns, and on a folder's tab) set a folder's template for new notes and its order. Both are inherited down the tree.
 - **New note** goes in the folder you're in, from its template if it has one. A new note closed as it was made is discarded, not trashed.
 - **Move** is a palette of recent destinations and every folder; dropping onto a pin or a path segment moves too.
 - **Trash** is a tab. Below it, the workspace's own history brings back what was deleted for good.

@@ -111,7 +111,7 @@ struct FolderPage: View {
                                 Button("Rename…") { model.overlay = .rename(folder) }.disabled(!model.canWrite)
                                 Button(model.isPinned(folder) ? "Unpin" : "Pin") { model.togglePin(folder) }
                                 Button("Move to…") { model.overlay = .move([folder]) }.disabled(!model.canWrite)
-                                Button("Folder Settings…") { model.overlay = .folderSettings(folder) }
+                                Button("Template…") { model.overlay = .folderSettings(folder) }
                                 Divider()
                                 DangerItem("Move to Trash") { model.trash([folder]) }.disabled(!model.canWrite)
                             } label: { Image(systemName: "ellipsis") }
@@ -275,7 +275,7 @@ struct ItemMenu: View {
         Button("Rename…") { model.overlay = .rename(item.id) }.disabled(!model.canWrite)
         if !item.isFolder { Button("Duplicate") { model.duplicate([item.id]) }.disabled(!model.canWrite) }
         Button("Move to…") { model.overlay = .move([item.id]) }.disabled(!model.canWrite)
-        if item.isFolder { Button("Folder Settings…") { model.overlay = .folderSettings(item.id) } }
+        if item.isFolder { Button("Template…") { model.overlay = .folderSettings(item.id) } }
         Divider()
         Button("Share…") { model.overlay = .share }
         if let n = item.note {

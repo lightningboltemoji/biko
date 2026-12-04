@@ -339,7 +339,7 @@ export function useActions(space: SpaceSummary | undefined, items: TreeItem[]) {
       onSelect: () => store.set(overlayAtom, { kind: "move", nodes: [it.id] }),
     });
     if (it.kind === "folder") {
-      entries.push({ label: "Folder settings…", onSelect: () => folderSettings(it.id) });
+      entries.push({ label: "Template…", onSelect: () => folderSettings(it.id) });
     }
     entries.push("separator", {
       label: "Share…",
