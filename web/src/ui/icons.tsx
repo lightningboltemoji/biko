@@ -36,6 +36,7 @@ export type IconName =
   | "download"
   | "upload"
   | "settings"
+  | "template"
   | "home"
   | "workspace"
   | "newNote"
@@ -149,6 +150,12 @@ const PATHS: Record<IconName, React.ReactNode> = {
     <>
       <circle cx="12" cy="12" r="3" />
       <path d="M12 3.5v2.2M12 18.3v2.2M20.5 12h-2.2M5.7 12H3.5M18 6l-1.6 1.6M7.6 16.4L6 18M18 18l-1.6-1.6M7.6 7.6L6 6" />
+    </>
+  ),
+  template: (
+    <>
+      <path d="M14 3.5H7a1.5 1.5 0 0 0-1.5 1.5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8z" />
+      <path d="M14 3.5V8h4.5M9 12.5h6M9 16h4" />
     </>
   ),
   newNote: (

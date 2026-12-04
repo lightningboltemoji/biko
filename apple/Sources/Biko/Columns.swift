@@ -187,9 +187,10 @@ struct Columns: View {
         let count = children(of: folder, in: items).count
         let title = folder.flatMap { f in items.first { $0.id == f }?.title } ?? (model.currentSpace?.name ?? "")
         return HStack(spacing: 6) {
+            templateButton(folder: folder, title: title)
+            Text("·").foregroundStyle(Color.faint).accessibilityHidden(true)
             Text("\(count) \(count == 1 ? "item" : "items")").foregroundStyle(Color.faint).monospacedDigit()
             sortMenu(folder: folder, settings: settings)
-            settingsButton(folder: folder, title: title)
             if model.canWrite && makes {
                 IconButton(symbol: "doc.badge.plus", label: "New note in \(title)", size: 24) { model.newNote(in: folder) }
                 IconButton(symbol: "folder.badge.plus", label: "New folder in \(title)", size: 24) { model.newFolder(in: folder) }
@@ -263,19 +264,19 @@ struct Columns: View {
         .accessibilityLabel("Sort: \(sort.short)")
     }
 
-    private func settingsButton(folder: String?, title: String) -> some View {
-        let what = folder == nil ? "Workspace Settings" : "Folder Settings"
+    private func templateButton(folder: String?, title: String) -> some View {
+        let what = folder == nil ? "Workspace Template" : "Folder Template"
         return Button { model.overlay = .folderSettings(folder) } label: {
             HStack(spacing: 4) {
-                Image(systemName: "gearshape").font(.system(size: 10, weight: .semibold))
-                if !compact { Text("Settings").font(.mono(11)) }
+                Image(systemName: "doc.text").font(.system(size: 10, weight: .semibold))
+                if !compact { Text("Template").font(.mono(11)) }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundStyle(Color.muted)
         .help(what)
-        .accessibilityLabel(folder == nil ? what : "\(title) Settings")
+        .accessibilityLabel(folder == nil ? what : "\(title) Template")
     }
 
     private func row(_ k: TreeItem, col: Int, folder: String?, list: [TreeItem], picked: String?, manual: Bool, items: [TreeItem]) -> some View {

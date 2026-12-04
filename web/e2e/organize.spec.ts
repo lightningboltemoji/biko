@@ -181,7 +181,7 @@ test("Home: the workspace two levels at a time", async ({ browser }) => {
   // The columns' heads don't make anything: the buttons above do.
   await expect(browse.getByRole("button", { name: /^New note in/ })).toHaveCount(0);
 
-  await browse.getByRole("button", { name: "Launch settings" }).click();
+  await browse.getByRole("button", { name: "Launch template" }).click();
   const settings = page.getByRole("dialog", { name: "Launch · settings" });
   await expect(settings.getByRole("radio", { name: /^A template/ })).toHaveCount(1);
   await settings.getByRole("button", { name: "Cancel" }).click();

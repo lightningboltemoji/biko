@@ -507,7 +507,7 @@ function Column({
 }
 
 /**
- * After the path: the folder's count, sort and settings, and New note and New
+ * After the path: the folder's template, count and sort, and New note and New
  * folder where nothing else offers them.
  */
 function Here({
@@ -567,7 +567,20 @@ function Here({
 
   return (
     <div className="ml-auto flex flex-none items-center gap-1 pl-3 font-mono text-[11px] text-muted">
-      <span className="mr-1 whitespace-nowrap text-faint tabular-nums">
+      <button
+        type="button"
+        className="c-ib h-6 gap-1 px-1.5"
+        aria-label={folder ? `${title} template` : "Workspace template"}
+        title={folder ? "Folder template" : "Workspace template"}
+        onClick={() => act.folderSettings(folder)}
+      >
+        <Icon name="template" size={12} />
+        {!compact && <span>Template</span>}
+      </button>
+      <span className="text-faint" aria-hidden="true">
+        ·
+      </span>
+      <span className="ml-1.5 whitespace-nowrap text-faint tabular-nums">
         {count} {count === 1 ? "item" : "items"}
       </span>
       <button
@@ -581,16 +594,6 @@ function Here({
       >
         <Icon name="sort" size={12} />
         {!compact && <span>{sortLabel(sort)}</span>}
-      </button>
-      <button
-        type="button"
-        className="c-ib h-6 gap-1 px-1.5"
-        aria-label={folder ? `${title} settings` : "Workspace settings"}
-        title={folder ? "Folder settings" : "Workspace settings"}
-        onClick={() => act.folderSettings(folder)}
-      >
-        <Icon name="settings" size={12} />
-        {!compact && <span>Settings</span>}
       </button>
       {act.canWrite && makes && (
         <>
