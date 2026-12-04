@@ -268,6 +268,37 @@ final class MarkdownTests: XCTestCase {
         }
     }
 
+    /// A click beside a link, or below one that ends the note, doesn't open it.
+    @MainActor
+    func testOnlyALinksOwnTextOpensIt() throws {
+        let tv = MarkdownTextView.make()
+        tv.frame = NSRect(x: 0, y: 0, width: 900, height: 600)
+        tv.string = "# Title\n\nSee [the docs](https://example.com) first.\n\nhttps://example.org"
+        Styler.style(text: tv.string as NSString, spans: Styler.spans(tv.string), selection: [], mode: .rendered).apply(to: try XCTUnwrap(tv.textStorage))
+        let tlm = try XCTUnwrap(tv.textLayoutManager)
+        let tcm = try XCTUnwrap(tlm.textContentManager)
+        tlm.ensureLayout(for: tlm.documentRange)
+        func rect(of word: String) throws -> CGRect {
+            let r = (tv.string as NSString).range(of: word)
+            let a = try XCTUnwrap(tcm.location(tcm.documentRange.location, offsetBy: r.location))
+            let range = try XCTUnwrap(NSTextRange(location: a, end: tcm.location(a, offsetBy: r.length)))
+            var out = CGRect.null
+            tlm.enumerateTextSegments(in: range, type: .standard, options: []) { _, rect, _, _ in
+                out = out.union(rect)
+                return true
+            }
+            return out.offsetBy(dx: tv.textContainerOrigin.x, dy: tv.textContainerOrigin.y)
+        }
+        let title = try rect(of: "Title"), docs = try rect(of: "the docs"), bare = try rect(of: "https://example.org")
+        XCTAssertNil(tv.link(at: CGPoint(x: title.midX, y: title.midY)))
+        XCTAssertEqual(tv.link(at: CGPoint(x: docs.midX, y: docs.midY)), "https://example.com")
+        XCTAssertNil(tv.link(at: CGPoint(x: docs.maxX + 4, y: docs.midY)))
+        XCTAssertEqual(tv.link(at: CGPoint(x: bare.minX + 1, y: bare.midY)), "https://example.org")
+        XCTAssertEqual(tv.link(at: CGPoint(x: bare.maxX - 1, y: bare.midY)), "https://example.org")
+        XCTAssertNil(tv.link(at: CGPoint(x: bare.maxX + 40, y: bare.midY)), "past the end of the line")
+        XCTAssertNil(tv.link(at: CGPoint(x: bare.midX, y: bare.maxY + 100)), "below the last line")
+    }
+
     func testSharedHelpers() {
         let e = decodeJSON(Edit.self, mdEnter(text: "- milk", from: 6, to: 6) ?? "")
         XCTAssertEqual(e?.changes, [TextChange(from: 6, to: 6, insert: "\n- ")])

@@ -441,17 +441,33 @@ public final class MarkdownTextView: NSTextView {
                 return
             }
         }
-        if !event.modifierFlags.contains(.option), let storage = textStorage, storage.length > 0 {
-            let idx = characterIndexForInsertion(at: point)
-            for i in [idx, max(0, idx - 1)] where i < storage.length {
-                if let url = storage.attribute(.bikoURL, at: i, effectiveRange: nil) as? String,
-                   storage.attribute(.bikoHidden, at: i, effectiveRange: nil) == nil {
-                    controller?.openLink(url)
-                    return
-                }
-            }
+        if !event.modifierFlags.contains(.option), let url = link(at: point) {
+            controller?.openLink(url)
+            return
         }
         super.mouseDown(with: event)
+    }
+
+    /// The address of the shown link drawn under a point in the view. Not from
+    /// `characterIndexForInsertion`, the nearest caret position: past the end
+    /// of a line, or below the last one, that's beside a link ending there.
+    func link(at point: NSPoint) -> String? {
+        guard let storage = textStorage, let tlm = textLayoutManager, let tcm = tlm.textContentManager else { return nil }
+        let p = CGPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y)
+        guard let frag = tlm.textLayoutFragment(for: p) else { return nil }
+        let origin = frag.layoutFragmentFrame.origin
+        guard let line = frag.textLineFragments.first(where: {
+            $0.typographicBounds.offsetBy(dx: origin.x, dy: origin.y).contains(p)
+        }) else { return nil }
+        let x = p.x - origin.x - line.typographicBounds.minX
+        let r = line.characterRange
+        guard let i = (r.location..<NSMaxRange(r)).first(where: {
+            let a = line.locationForCharacter(at: $0).x, b = line.locationForCharacter(at: $0 + 1).x
+            return min(a, b) <= x && x < max(a, b)
+        }) else { return nil }
+        let at = tcm.offset(from: tcm.documentRange.location, to: frag.rangeInElement.location) + i
+        guard at < storage.length, storage.attribute(.bikoHidden, at: at, effectiveRange: nil) == nil else { return nil }
+        return storage.attribute(.bikoURL, at: at, effectiveRange: nil) as? String
     }
 
     public override var readablePasteboardTypes: [NSPasteboard.PasteboardType] {
