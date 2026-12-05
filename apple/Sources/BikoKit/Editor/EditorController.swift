@@ -23,7 +23,7 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
     private var pending: [TextChange] = []
     private var applyingRemote = false
     private var undoing = false
-    private var hidden: [NSRange] = []
+    private var stops = CaretStops()
     private var listener: UUID?
     private var themeObserver: NSObjectProtocol?
     /// The authors last shown, to colour again in a new theme.
@@ -190,7 +190,7 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         let spans = Styler.spans(storage.string)
         tables = (spans.contains { $0.kind == "table" }, textView.tableWidth)
         let styled = Styler.style(text: text, spans: spans, selection: selection, mode: mode, tableWidth: tables.width)
-        hidden = styled.hidden
+        stops = CaretStops(hidden: styled.hidden, textStarts: styled.textStarts)
         applyingRemote = true
         styled.apply(to: storage)
         applyingRemote = false
@@ -390,10 +390,10 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
     // ------------------------------------------------------------ local edits
 
     public func textView(_ tv: NSTextView, shouldChangeTextInRanges ranges: [NSValue], replacementStrings strings: [String]?) -> Bool {
-        // The hidden ranges are the old text's until the restyle that follows:
-        // a caret set in the meantime (an edit's own, as Tab's) mustn't be
+        // The stops are the old text's until the restyle that follows: a
+        // caret set in the meantime (an edit's own, as Tab's) mustn't be
         // stepped over characters that have moved.
-        hidden = []
+        stops = CaretStops()
         for (i, v) in ranges.enumerated().reversed() {
             textView.peek?.textWillChange(v.rangeValue, inserting: ((strings?[i] ?? "") as NSString).length)
         }
@@ -438,16 +438,24 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         scheduleRestyle()
     }
 
+    /// Where a caret moved from `old` to `pos` goes instead.
+    func caret(_ pos: Int, from old: Int, motion: CaretMotion?) -> Int {
+        guard mode == .rendered else { return pos }
+        return stops.place(pos, from: old, motion: motion, in: textView.string as NSString)
+    }
+
     public func textView(_ tv: NSTextView, willChangeSelectionFromCharacterRanges old: [NSValue], toCharacterRanges new: [NSValue]) -> [NSValue] {
-        guard mode == .rendered, !hidden.isEmpty else { return new }
+        let motion = textView.motion
+        // Up and Down place their caret themselves.
+        guard mode == .rendered, motion != .vertical else { return new }
         let oldPos = old.first?.rangeValue.location ?? 0
         return new.map { v in
-            var r = v.rangeValue
-            guard r.length == 0 else { return v }
-            for h in hidden where r.location > h.location && r.location < NSMaxRange(h) {
-                r.location = r.location >= oldPos ? NSMaxRange(h) : h.location
-            }
-            return NSValue(range: r)
+            let r = v.rangeValue
+            let at = caret(r.location, from: oldPos, motion: motion)
+            if r.length == 0 { return NSValue(range: NSRange(location: at, length: 0)) }
+            // ⇧⌘← selects the line's text, not its markers.
+            guard motion == .lineStart, at > r.location else { return v }
+            return NSValue(range: NSRange(location: min(at, NSMaxRange(r)), length: max(0, NSMaxRange(r) - at)))
         }
     }
 
@@ -595,7 +603,7 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
 
     private func applyRemote(_ batches: [[TextChange]]) {
         guard let storage = textView.textStorage else { return }
-        hidden = []
+        stops = CaretStops()
         applyingRemote = true
         for batch in batches {
             undoStack.mapRemote(batch)

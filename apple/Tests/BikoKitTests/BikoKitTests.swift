@@ -51,6 +51,51 @@ final class MarkdownTests: XCTestCase {
         XCTAssertEqual(at(12).hidden, [NSRange(location: 0, length: 3)])
     }
 
+    func testTextStartsPastLineMarkers() {
+        let text = "# T\n\n- a\n  - b\n- [ ] c\n10. d\n> e\n> - f\n\n```\n- g\n```\n\nh" as NSString
+        let starts = Styler.style(text: text, spans: Styler.spans(text as String), selection: [], mode: .rendered).textStarts
+        let at = { (line: String) in text.range(of: line).location }
+        XCTAssertEqual(starts[0], 2)
+        XCTAssertEqual(starts[at("- a")], at("a\n"))
+        XCTAssertEqual(starts[at("  - b")], at("b\n"))
+        XCTAssertEqual(starts[at("- [ ] c")], at("c\n"))
+        XCTAssertEqual(starts[at("10. d")], at("d\n"))
+        XCTAssertEqual(starts[at("> e")], at("e\n"))
+        XCTAssertEqual(starts[at("> - f")], at("f\n"))
+        XCTAssertNil(starts[at("- g")], "inside code")
+        XCTAssertNil(starts[at("h")])
+    }
+
+    func testCaretStopsOnLineMarkers() {
+        func check(_ before: String, _ motion: CaretMotion?, _ to: String, _ want: String, line: UInt = #line) {
+            let text = before.replacingOccurrences(of: "|", with: "") as NSString
+            let old = (before as NSString).range(of: "|").location
+            let pos = (to as NSString).range(of: "|").location
+            let styled = Styler.style(text: text, spans: Styler.spans(text as String), selection: [NSRange(location: old, length: 0)], mode: .rendered)
+            let stops = CaretStops(hidden: styled.hidden, textStarts: styled.textStarts)
+            let got = stops.place(pos, from: old, motion: motion, in: text)
+            XCTAssertEqual(text.replacingCharacters(in: NSRange(location: got, length: 0), with: "|"), want, line: line)
+        }
+        // Up and Down land on the text, wherever TextKit put them on the markers.
+        check("- a\n- |b", .vertical, "|- a\n- b", "- |a\n- b")
+        check("- a\n- |b", .vertical, "-| a\n- b", "- |a\n- b")
+        check("> |a\n> b", .vertical, "> a\n|> b", "> a\n> |b")
+        check("|p\n  - b", .vertical, "p\n|  - b", "p\n  - |b")
+        // The start of the line stops at the text first.
+        check("- a|b", .lineStart, "|- ab", "- |ab")
+        check("- |ab", .lineStart, "|- ab", "|- ab")
+        // Left and Right step over a marker's edges and its spaces.
+        check("- |ab", nil, "-| ab", "|- ab")
+        check("|- ab", nil, "-| ab", "- |ab")
+        check("  - |ab", nil, "  -| ab", "|  - ab")
+        check("- [ ] |ab", nil, "- [ ]| ab", "|- [ ] ab")
+        check("10. |ab", nil, "10.| ab", "10|. ab")
+        check("> |ab", nil, ">| ab", "|> ab")
+        // Elsewhere, only hidden markers are stepped over.
+        check("|x **b**", nil, "x *|*b**", "x **|b**")
+        check("a\nb|c", .vertical, "a|\nbc", "a|\nbc")
+    }
+
     /// Every prefix of a document is a state someone types through, and the
     /// end of the text is where line walks go wrong (an unclosed fence with
     /// no final newline can loop forever).

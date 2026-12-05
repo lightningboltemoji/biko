@@ -1,0 +1,70 @@
+import type { Page } from "@playwright/test";
+import { expect, newNote, profile, signUp, test, uniqueName } from "./helpers";
+
+const PW = "correct horse battery staple";
+
+/** The note with its caret drawn as "|", or its selection in brackets. */
+function shown(page: Page): Promise<string> {
+  return page.getByTestId("editor").evaluate((el) => {
+    const view = (el as unknown as { bikoView: import("@codemirror/view").EditorView }).bikoView;
+    const s = view.state.doc.toString();
+    const { from, to } = view.state.selection.main;
+    return from === to
+      ? `${s.slice(0, from)}|${s.slice(from)}`
+      : `${s.slice(0, from)}[${s.slice(from, to)}]${s.slice(to)}`;
+  });
+}
+
+/** Sets the note to `src`, its caret at the "|". */
+function set(page: Page, src: string) {
+  return page.getByTestId("editor").evaluate((el, src) => {
+    const view = (el as unknown as { bikoView: import("@codemirror/view").EditorView }).bikoView;
+    const at = src.indexOf("|");
+    view.focus();
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: src.replace("|", "") },
+    });
+    view.dispatch({ selection: { anchor: at } });
+  }, src);
+}
+
+test("the caret stops at a line's text, not on its markers", async ({ browser }) => {
+  const { page } = await profile(browser);
+  await signUp(page, uniqueName("caret"), PW);
+  await newNote(page);
+  const after = async (src: string, keys: string[], want: string) => {
+    await set(page, src);
+    for (const k of keys) await page.keyboard.press(k);
+    expect(await shown(page), `${src} ${keys.join(" ")}`).toBe(want);
+  };
+
+  // Up and Down land on the text, whichever marker is hidden there.
+  await after("# T\n\n- one|two", ["Enter", "ArrowUp"], "# T\n\n- |one\n- two");
+  await after("# T\n\n- [ ] one\n- [ ] |two", ["ArrowUp"], "# T\n\n- [ ] |one\n- [ ] two");
+  await after("# T\n\n> |one\n> two", ["ArrowDown"], "# T\n\n> one\n> |two");
+  await after("# T\n\n1. one\n2. |two", ["ArrowUp"], "# T\n\n1. |one\n2. two");
+  await after("# T\n\n- one\n  - two\n- |three", ["ArrowUp"], "# T\n\n- one\n  - |two\n- three");
+  await after("# T\n\n|a\n- b", ["ArrowDown"], "# T\n\na\n- |b");
+  // ...and keep their column for the lines after.
+  await after(
+    "# T\n\n|a\n- b\n- c\nd",
+    ["ArrowDown", "ArrowDown", "ArrowDown"],
+    "# T\n\na\n- b\n- c\n|d",
+  );
+
+  // Left and Right stop only at the line's start and its text.
+  await after("# T\n\n- one\n- t|wo", ["ArrowLeft"], "# T\n\n- one\n- |two");
+  await after("# T\n\n- one\n- t|wo", ["ArrowLeft", "ArrowLeft"], "# T\n\n- one\n|- two");
+  await after("# T\n\n- one\n|  - two", ["ArrowRight"], "# T\n\n- one\n  - |two");
+  await after("# T\n\n> one\n> t|wo", ["ArrowLeft", "ArrowLeft"], "# T\n\n> one\n|> two");
+
+  // Home goes to the text first, then to the line's start.
+  await after("# T\n\n- one\n- tw|o", ["Home"], "# T\n\n- one\n- |two");
+  await after("# T\n\n- one\n- tw|o", ["Home", "Home"], "# T\n\n- one\n|- two");
+  await after("# T\n\n- one\n- tw|o", ["Shift+Home"], "# T\n\n- one\n- [tw]o");
+
+  // The raw view stops everywhere.
+  await page.keyboard.press("ControlOrMeta+KeyE");
+  await expect(page.locator(".cm-md-source")).toHaveCount(1);
+  await after("# T\n\n- one\n- t|wo", ["ArrowLeft", "ArrowLeft"], "# T\n\n- one\n-| two");
+});

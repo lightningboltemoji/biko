@@ -14,6 +14,7 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
+import { caretStops } from "./caret";
 import { listDepth } from "./spans";
 import {
   BulletWidget,
@@ -492,6 +493,7 @@ export function rendered(ctx: WidgetContext): Extension {
   return [
     previewPlugin(ctx),
     tableField,
+    caretStops(),
     EditorView.editorAttributes.of({ class: "cm-md-rendered" }),
   ];
 }

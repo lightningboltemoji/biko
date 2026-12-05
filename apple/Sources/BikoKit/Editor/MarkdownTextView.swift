@@ -173,19 +173,6 @@ final class PeersOverlay: NSView {
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    /// In the text container's coordinates.
-    private func caretRect(at offset: Int, _ tlm: NSTextLayoutManager, _ tcm: NSTextContentManager) -> CGRect? {
-        guard let loc = tcm.location(tcm.documentRange.location, offsetBy: offset),
-              let range = NSTextRange(location: loc, end: loc) else { return nil }
-        tlm.ensureLayout(for: range)
-        var caret: CGRect?
-        tlm.enumerateTextSegments(in: range, type: .standard, options: [.rangeNotRequired]) { _, rect, _, _ in
-            caret = rect
-            return false
-        }
-        return caret
-    }
-
     private func caretBar(_ rect: CGRect, _ origin: CGPoint) -> CGRect {
         CGRect(x: origin.x + rect.minX - 1, y: origin.y + rect.minY + 3, width: 2, height: max(rect.height - 6, 14))
     }
@@ -220,13 +207,13 @@ final class PeersOverlay: NSView {
         }
     }
 
-    private func drawTitleHint(_ tv: MarkdownTextView, _ tlm: NSTextLayoutManager, _ tcm: NSTextContentManager) {
+    private func drawTitleHint(_ tv: MarkdownTextView) {
         guard titleHint, let storage = tv.textStorage else { return }
         let text = storage.string as NSString
         var end = NSMaxRange(text.lineRange(for: NSRange(location: 0, length: 0)))
         if end > 0, text.character(at: end - 1) == 10 { end -= 1 }
         guard end >= 2, text.substring(to: end).range(of: #"^#[ \t]+$"#, options: .regularExpression) != nil,
-              let rect = caretRect(at: end, tlm, tcm) else { return }
+              let rect = tv.caretRect(at: end) else { return }
         // The title's own type: the line's characters are all markers, maybe hidden.
         let (font, kern, line) = Styler.headingType(1, mode)
         let hint = NSAttributedString(string: "Untitled", attributes: [
@@ -237,18 +224,18 @@ final class PeersOverlay: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        guard let tv = textView, let tlm = tv.textLayoutManager, let tcm = tlm.textContentManager else { return }
+        guard let tv = textView, let tlm = tv.textLayoutManager else { return }
         if mode == .raw { drawGutter(tv, tlm, dirtyRect) }
-        drawTitleHint(tv, tlm, tcm)
+        drawTitleHint(tv)
         let origin = tv.textContainerOrigin
         let len = (tv.string as NSString).length
-        if let caret, let rect = caretRect(at: min(caret, len), tlm, tcm) {
+        if let caret, let rect = tv.caretRect(at: min(caret, len)) {
             Console.accent.setFill()
             NSBezierPath(rect: caretBar(rect, origin)).fill()
         }
         for p in peers {
             guard let sel = p.selection, sel.count == 2,
-                  let rect = caretRect(at: min(sel[1], len), tlm, tcm) else { continue }
+                  let rect = tv.caretRect(at: min(sel[1], len)) else { continue }
             let color = Console.color(for: p.account, me: me)
             color.setFill()
             let bar = caretBar(rect, origin)
@@ -395,6 +382,90 @@ public final class MarkdownTextView: NSTextView {
     public override func insertBacktab(_ sender: Any?) {
         if controller?.markdownIndent(outdent: true) == true { return }
         super.insertBacktab(sender)
+    }
+
+    /// The move under way, while it changes the selection.
+    private(set) var motion: CaretMotion?
+    /// A run of Up and Down: the x it keeps to, in the text container, and
+    /// where it last left the caret. TextKit loses its own x over a short
+    /// line, and once a caret it placed is moved, as one on a line's markers is.
+    private var column: (x: CGFloat, at: Int)?
+
+    private func move(_ motion: CaretMotion, _ step: () -> Void) {
+        self.motion = motion
+        defer { self.motion = nil }
+        step()
+    }
+
+    /// TextKit picks the line; the caret goes to the run's x on it, then past
+    /// the line's markers if that's on them.
+    private func vertical(down: Bool, _ step: () -> Void) {
+        let old = selectedRange()
+        guard old.length == 0, let from = caretRect(at: old.location, upstream: selectionAffinity == .upstream) else {
+            move(.vertical, step)
+            return
+        }
+        let x = column.flatMap { $0.at == old.location ? $0.x : nil } ?? from.minX
+        move(.vertical) {
+            step()
+            let sel = selectedRange()
+            guard sel.length == 0 else { return }
+            var pos = sel.location
+            // At the end of a wrapped line, TextKit's position also starts the
+            // next: the line it went to is the nearer one past where it was.
+            let lines = [caretRect(at: pos), caretRect(at: pos, upstream: true)].compactMap { $0?.midY }
+                .filter { down ? $0 > from.maxY : $0 < from.minY }
+            // With none, it stayed on its line, going to the document's start or end.
+            if let y = down ? lines.min() : lines.max() {
+                pos = characterIndexForInsertion(at: NSPoint(x: textContainerOrigin.x + x, y: textContainerOrigin.y + y))
+                // Past the end of a wrapped line is the next one's start.
+                if let at = caretRect(at: pos), at.minY > y { pos -= 1 }
+            }
+            pos = controller?.caret(pos, from: old.location, motion: .vertical) ?? pos
+            if pos != sel.location { setSelectedRange(NSRange(location: pos, length: 0)) }
+            column = (x, pos)
+        }
+    }
+
+    public override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
+        if motion != .vertical { column = nil }
+        super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
+    }
+
+    /// A caret's rect at a position, in the text container. At the end of a
+    /// wrapped line the position also starts the next; `upstream` asks for
+    /// the end.
+    func caretRect(at offset: Int, upstream: Bool = false) -> CGRect? {
+        let text = string as NSString
+        let back = upstream && offset > 0 && offset <= text.length && text.character(at: offset - 1) != 10
+        guard let tlm = textLayoutManager, let tcm = tlm.textContentManager,
+              let loc = tcm.location(tcm.documentRange.location, offsetBy: back ? offset - 1 : offset),
+              let end = tcm.location(loc, offsetBy: back ? 1 : 0),
+              let range = NSTextRange(location: loc, end: end) else { return nil }
+        tlm.ensureLayout(for: range)
+        var caret: CGRect?
+        tlm.enumerateTextSegments(in: range, type: .standard, options: [.rangeNotRequired]) { _, rect, _, _ in
+            caret = back ? CGRect(x: rect.maxX, y: rect.minY, width: 0, height: rect.height) : rect
+            return false
+        }
+        return caret
+    }
+
+    public override func moveUp(_ sender: Any?) { vertical(down: false) { super.moveUp(sender) } }
+    public override func moveDown(_ sender: Any?) { vertical(down: true) { super.moveDown(sender) } }
+    public override func pageUp(_ sender: Any?) { vertical(down: false) { super.pageUp(sender) } }
+    public override func pageDown(_ sender: Any?) { vertical(down: true) { super.pageDown(sender) } }
+    public override func moveToBeginningOfLine(_ sender: Any?) { move(.lineStart) { super.moveToBeginningOfLine(sender) } }
+    public override func moveToLeftEndOfLine(_ sender: Any?) { move(.lineStart) { super.moveToLeftEndOfLine(sender) } }
+    public override func moveToBeginningOfParagraph(_ sender: Any?) { move(.lineStart) { super.moveToBeginningOfParagraph(sender) } }
+    public override func moveToBeginningOfLineAndModifySelection(_ sender: Any?) {
+        move(.lineStart) { super.moveToBeginningOfLineAndModifySelection(sender) }
+    }
+    public override func moveToLeftEndOfLineAndModifySelection(_ sender: Any?) {
+        move(.lineStart) { super.moveToLeftEndOfLineAndModifySelection(sender) }
+    }
+    public override func moveToBeginningOfParagraphAndModifySelection(_ sender: Any?) {
+        move(.lineStart) { super.moveToBeginningOfParagraphAndModifySelection(sender) }
     }
 
     @objc public func undo(_ sender: Any?) { controller?.undo() }

@@ -109,6 +109,10 @@ public func centredBaseline(_ font: NSFont, line: CGFloat) -> CGFloat {
 public struct Styled {
     public var runs: [(NSRange, [NSAttributedString.Key: Any])] = []
     public var hidden: [NSRange] = []
+    /// Where a line's text starts, past its indentation, quote marks, list or
+    /// task marker, or heading #s, and the spaces after them; by the line's
+    /// start. A line with none isn't here.
+    public var textStarts: [Int: Int] = [:]
 
     /// The first run is the base and replaces whatever was there; the rest add
     /// to it, even one that covers the whole text (a note that is one link).
@@ -321,6 +325,9 @@ public enum Styler {
             out.hidden.append(r(a, b))
             out.runs.append((r(a, b), [.font: NSFont.systemFont(ofSize: 0.01), .foregroundColor: NSColor.clear, .bikoHidden: true, .kern: 0]))
         }
+        func textStart(_ line: Int, _ pos: Int) {
+            out.textStarts[line] = max(out.textStarts[line] ?? line, pos)
+        }
         func width(_ s: String, _ font: NSFont) -> CGFloat {
             (s as NSString).size(withAttributes: [.font: font]).width
         }
@@ -345,6 +352,7 @@ public enum Styler {
             var end = m[1]
             while end < lineEnd, text.character(at: end) == 32 { end += 1 }
             b.textStart = end - start
+            textStart(start, end)
             let shown = touches(selection, indentFrom, end)
             let mono = fonts.monospace(13)
             switch s.kind {
@@ -392,6 +400,7 @@ public enum Styler {
                 let h = hangingLead(s, in: text)
                 // Shown while the caret is anywhere on the heading, not only on its #s.
                 let shown = touches(selection, h.from, h.to)
+                if let lead = h.marks.first(where: { $0.count == 2 && $0[0] == h.from }) { textStart(lineStart(h.from), lead[1]) }
                 headingStyle(h, showMarks: shown)
                 if !shown { markers(h) }
             case "strong":
@@ -435,6 +444,7 @@ public enum Styler {
                     b.indent = max(b.indent, 26)
                     b.quoteAt = m[0] - lineStart(m[0])
                     quoteEnds[lineStart(m[0])] = max(quoteEnds[lineStart(m[0])] ?? 0, m[1])
+                    textStart(lineStart(m[0]), m[1])
                     if touches(selection, m[0], m[1]) {
                         // The ">" hangs left of the text, so the text stays put.
                         let gap: CGFloat = 5
