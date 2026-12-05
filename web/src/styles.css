@@ -1353,6 +1353,8 @@ body {
   line-height: 18px;
   text-align: left;
   cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
   box-shadow: var(--shadow);
   animation:
     peek-pop 500ms var(--peek-spring),

@@ -536,6 +536,15 @@ public final class MarkdownTextView: NSTextView {
         }
     }
 
+    public override func mouseMoved(with event: NSEvent) {
+        // NSTextView sets its I-beam on every move, even over a subview.
+        if let peek, peek.covers(convert(event.locationInWindow, from: nil)) {
+            NSCursor.pointingHand.set()
+        } else {
+            super.mouseMoved(with: event)
+        }
+    }
+
     /// The shown link drawn under a point in the view. Not from
     /// `characterIndexForInsertion`, the nearest caret position: past the end
     /// of a line, or below the last one, that's beside a link ending there.

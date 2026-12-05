@@ -82,6 +82,11 @@ final class LinkPeek {
         }
     }
 
+    /// Whether the bubble is under a point in the text view.
+    func covers(_ point: NSPoint) -> Bool {
+        bubble.superview != nil && bubble.frame.contains(point)
+    }
+
     private func hover(_ on: Bool) {
         hovering = on
         if !on, lingered { dismiss() }
