@@ -19,6 +19,10 @@ test("a link: one click peeks, a second on it or the bubble opens", async ({ bro
   const link = page.locator(".cm-md-link", { hasText: "the docs" });
   // Not one still fading out.
   const bubble = page.locator(".cm-md-peek-bubble:not(.is-leaving)");
+  // Playwright won't point at the bubble while it pops in, and its retries
+  // back off past the second the bubble stays unhovered.
+  const popped = () =>
+    bubble.evaluate((b) => Promise.all(b.getAnimations().map((a) => a.finished)).then(() => {}));
 
   // One click places the caret and peeks; unhovered, it's gone after a second.
   await link.click();
@@ -39,12 +43,14 @@ test("a link: one click peeks, a second on it or the bubble opens", async ({ bro
   // The bubble stays while the pointer's on it, goes as soon as it leaves
   // once the second is up, and opens the link on a click.
   await link.click();
+  await popped();
   await bubble.hover();
   await page.waitForTimeout(1500);
   await expect(bubble).toBeVisible();
   await page.mouse.move(5, 5);
   await expect(bubble).toHaveCount(0, { timeout: 400 });
   await link.click();
+  await popped();
   await bubble.click();
   expect(await opened()).toEqual(["https://example.com/docs/", "https://example.com/docs/"]);
 
