@@ -173,6 +173,12 @@ final class PeersOverlay: NSView {
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
+    /// Where a caret is drawn: as the text view draws its own.
+    private func shown(_ tv: MarkdownTextView, at offset: Int) -> CGRect? {
+        guard let rect = tv.caretRect(at: offset) else { return nil }
+        return (tv.textLayoutManager as? ColumnLayoutManager)?.caret(rect, at: offset) ?? rect
+    }
+
     private func caretBar(_ rect: CGRect, _ origin: CGPoint) -> CGRect {
         CGRect(x: origin.x + rect.minX - 1, y: origin.y + rect.minY + 3, width: 2, height: max(rect.height - 6, 14))
     }
@@ -229,13 +235,13 @@ final class PeersOverlay: NSView {
         drawTitleHint(tv)
         let origin = tv.textContainerOrigin
         let len = (tv.string as NSString).length
-        if let caret, let rect = tv.caretRect(at: min(caret, len)) {
+        if let caret, let rect = shown(tv, at: min(caret, len)) {
             Console.accent.setFill()
             NSBezierPath(rect: caretBar(rect, origin)).fill()
         }
         for p in peers {
             guard let sel = p.selection, sel.count == 2,
-                  let rect = tv.caretRect(at: min(sel[1], len)) else { continue }
+                  let rect = shown(tv, at: min(sel[1], len)) else { continue }
             let color = Console.color(for: p.account, me: me)
             color.setFill()
             let bar = caretBar(rect, origin)
@@ -256,10 +262,19 @@ final class PeersOverlay: NSView {
 /// the raw view's line numbers, and TextKit fills a selected line out to the
 /// container's edges: over the numbers. Only a heading's revealed #s, which
 /// hang left of the column, are highlighted out there.
+///
+/// Also stands the caret full height on a blank line (`caret(_:at:)`).
 final class ColumnLayoutManager: NSTextLayoutManager {
     override func enumerateTextSegments(in textRange: NSTextRange, type: NSTextLayoutManager.SegmentType, options: NSTextLayoutManager.SegmentOptions = [], using block: (NSTextRange?, CGRect, CGFloat, NSTextContainer) -> Bool) {
         guard type == .selection else {
             super.enumerateTextSegments(in: textRange, type: type, options: options, using: block)
+            return
+        }
+        if textRange.isEmpty, let tcm = textContentManager {
+            let offset = tcm.offset(from: tcm.documentRange.location, to: textRange.location)
+            super.enumerateTextSegments(in: textRange, type: type, options: options) { range, rect, baseline, container in
+                block(range, caret(rect, at: offset), baseline, container)
+            }
             return
         }
         super.enumerateTextSegments(in: textRange, type: type, options: options) { range, rect, baseline, container in
@@ -271,6 +286,24 @@ final class ColumnLayoutManager: NSTextLayoutManager {
             guard x1 > x0 else { return rect.width > 0 ? true : block(range, rect, baseline, container) }
             return block(range, CGRect(x: x0, y: rect.minY, width: x1 - x0, height: rect.height), baseline, container)
         }
+    }
+
+    /// A blank line between blocks is set at half height, but a caret there
+    /// stands as tall as on a line of text, so it keeps its size as typing
+    /// starts: across the line's middle, clear of the text either side, and
+    /// down from its top on the empty line that ends the note, where what's
+    /// typed will go.
+    func caret(_ rect: CGRect, at offset: Int) -> CGRect {
+        guard rect.height < Console.line, let storage = (textContentManager as? NSTextContentStorage)?.textStorage,
+              offset <= storage.length else { return rect }
+        let grow = Console.line - Console.blankLine
+        if offset < storage.length, storage.attribute(.bikoBlank, at: offset, effectiveRange: nil) != nil {
+            return rect.insetBy(dx: 0, dy: -grow / 2)
+        }
+        if offset == storage.length, offset > 0, storage.attribute(.bikoBlank, at: offset - 1, effectiveRange: nil) != nil {
+            return CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + grow)
+        }
+        return rect
     }
 
     private func textStart(atY y: CGFloat) -> CGFloat? {

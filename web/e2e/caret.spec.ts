@@ -68,3 +68,26 @@ test("the caret stops at a line's text, not on its markers", async ({ browser })
   await expect(page.locator(".cm-md-source")).toHaveCount(1);
   await after("# T\n\n- one\n- t|wo", ["ArrowLeft", "ArrowLeft"], "# T\n\n- one\n-| two");
 });
+
+test("the line that ends a note stays put as typing starts", async ({ browser }) => {
+  const { page } = await profile(browser);
+  await signUp(page, uniqueName("endline"), PW);
+  await newNote(page);
+  const line = () =>
+    page.evaluate(() => {
+      const node = window.getSelection()?.focusNode;
+      const el = node?.nodeType === 1 ? (node as Element) : node?.parentElement;
+      const r = el?.closest(".cm-line")?.getBoundingClientRect();
+      return r && { top: r.top, height: r.height };
+    });
+
+  // Enter twice ends a paragraph, a list or a quote, leaving a blank line.
+  for (const src of ["# T\n\nPara|", "# T\n\n- one|", "# T\n\n> one|"]) {
+    await set(page, src);
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    const before = await line();
+    await page.keyboard.type("x");
+    expect(await line(), src).toEqual(before);
+  }
+});

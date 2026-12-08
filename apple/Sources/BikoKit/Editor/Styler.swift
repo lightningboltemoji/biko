@@ -10,6 +10,8 @@ extension NSAttributedString.Key {
     /// A `BlockInfo` on every character of a paragraph that gets an adornment.
     public static let bikoBlock = NSAttributedString.Key("bikoBlock")
     public static let bikoHidden = NSAttributedString.Key("bikoHidden")
+    /// A blank line between blocks, set at half height.
+    public static let bikoBlank = NSAttributedString.Key("bikoBlank")
     /// A link target bikō will open (http, https, mailto, attachment).
     public static let bikoURL = NSAttributedString.Key("bikoURL")
 }
@@ -179,6 +181,25 @@ public enum Styler {
         if mode == .raw { return (fonts.monospace(Console.rawSize, weight: 600), 0, Console.rawLine) }
         let size = Console.headingSizes[level]
         return (fonts.text(size, weight: Console.headingWeights[level]), Console.headingTracking[level] * size, Console.headingLines[level])
+    }
+
+    /// What's typed takes until the restyle that follows: the body's style.
+    /// TextKit 2 also lays out the empty line that ends a note by them, as
+    /// tall as they say and as far below the top of the line before it: too
+    /// far below a half-height blank, so what's typed there would jump up.
+    /// With the caret on that line they take the blank's height, then, and
+    /// `ColumnLayoutManager.caret` keeps the caret full height.
+    public static func typingAttributes(mode: ViewMode, selection: NSRange, in storage: NSAttributedString) -> [NSAttributedString.Key: Any] {
+        let font = mode == .raw ? Console.mono(Console.rawSize) : Console.sans(Console.body)
+        let line = mode == .raw ? Console.rawLine : Console.line
+        let end = storage.length > 0 && selection == NSRange(location: storage.length, length: 0)
+            && storage.attribute(.bikoBlank, at: storage.length - 1, effectiveRange: nil) != nil
+        return [
+            .font: font,
+            .foregroundColor: Palette.text,
+            .paragraphStyle: paragraph(line: end ? Console.blankLine : line, font: font),
+            .baselineOffset: baseline(font, line: line),
+        ]
     }
 
     public static func style(text: NSString, spans: [Span], selection: [NSRange], mode: ViewMode, fonts: Fonts = Fonts(), tableWidth: CGFloat? = nil) -> Styled {
@@ -514,15 +535,17 @@ public enum Styler {
             }
         }
 
-        // A blank line between blocks is half a line (not inside code).
+        // A blank line between blocks is half a line (not inside code). The
+        // note's last line isn't: the next text is typed there.
         let code = spans.filter { $0.kind == "codeblock" || $0.kind == "table" }
         var pos = 0
         while pos < text.length {
             let line = text.lineRange(for: NSRange(location: pos, length: 0))
             guard NSMaxRange(line) > pos else { break }
-            let blank = text.substring(with: line).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            if blank, NSMaxRange(line) < text.length, !code.contains(where: { $0.from <= line.location && line.location < $0.to }) {
-                out.runs.append((line, [.paragraphStyle: paragraph(line: Console.blankLine, font: bodyFont)]))
+            let source = text.substring(with: line)
+            if source.last?.isNewline == true, source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               !code.contains(where: { $0.from <= line.location && line.location < $0.to }) {
+                out.runs.append((line, [.paragraphStyle: paragraph(line: Console.blankLine, font: bodyFont), .bikoBlank: true]))
             }
             pos = NSMaxRange(line)
         }

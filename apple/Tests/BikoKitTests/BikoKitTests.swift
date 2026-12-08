@@ -313,6 +313,52 @@ final class MarkdownTests: XCTestCase {
         }
     }
 
+    /// A blank line between blocks is half height, but a caret on it is as
+    /// tall as on a line of text; and the empty line that ends a note sits
+    /// where what's typed there will, after a full layout too.
+    @MainActor
+    func testCaretKeepsItsHeightOnBlankLines() throws {
+        let tv = MarkdownTextView.make()
+        tv.frame = NSRect(x: 0, y: 0, width: 900, height: 600)
+        let storage = try XCTUnwrap(tv.textStorage)
+        let tlm = try XCTUnwrap(tv.textLayoutManager)
+        let tcm = try XCTUnwrap(tlm.textContentManager)
+        func restyle() {
+            Styler.style(text: storage.string as NSString, spans: Styler.spans(storage.string), selection: tv.selectedRanges.map(\.rangeValue), mode: .rendered).apply(to: storage)
+            tv.typingAttributes = Styler.typingAttributes(mode: .rendered, selection: tv.selectedRange(), in: storage)
+            tlm.invalidateLayout(for: tlm.documentRange)
+        }
+        func caret(at offset: Int) throws -> CGRect {
+            let at = try XCTUnwrap(tcm.location(tcm.documentRange.location, offsetBy: offset))
+            var out = CGRect.null
+            tlm.enumerateTextSegments(in: NSTextRange(location: at), type: .selection, options: []) { _, rect, _, _ in
+                out = rect
+                return false
+            }
+            return out
+        }
+
+        tv.string = "Para one.\n\nPara two."
+        tv.setSelectedRange(NSRange(location: 10, length: 0))
+        restyle()
+        let text = try caret(at: 3), blank = try caret(at: 10)
+        XCTAssertEqual(blank.height, text.height, accuracy: 0.5)
+        XCTAssertLessThan(blank.minY, text.maxY, "across the blank line's middle")
+
+        for start in ["Para one.\n\n", "- one\n\n"] {
+            tv.string = start
+            let end = (start as NSString).length
+            tv.setSelectedRange(NSRange(location: end, length: 0))
+            restyle()
+            let before = try caret(at: end)
+            tv.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
+            restyle()
+            let after = try caret(at: end + 1)
+            XCTAssertEqual(after.minY, before.minY, accuracy: 0.5, start)
+            XCTAssertEqual(after.height, before.height, accuracy: 0.5, start)
+        }
+    }
+
     /// A click beside a link, or below one that ends the note, isn't on it.
     @MainActor
     func testOnlyALinksOwnTextOpensIt() throws {

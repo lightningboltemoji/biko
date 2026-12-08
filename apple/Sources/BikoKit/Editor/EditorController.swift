@@ -194,14 +194,7 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         applyingRemote = true
         styled.apply(to: storage)
         applyingRemote = false
-        let font = mode == .raw ? Console.mono(Console.rawSize) : Console.sans(Console.body)
-        let line = mode == .raw ? Console.rawLine : Console.line
-        textView.typingAttributes = [
-            .font: font,
-            .foregroundColor: Palette.text,
-            .paragraphStyle: paragraph(line: line, font: font),
-            .baselineOffset: baseline(font, line: line),
-        ]
+        textView.typingAttributes = Styler.typingAttributes(mode: mode, selection: textView.selectedRange(), in: storage)
         publishOutline(text: text)
         onText?(storage.string)
         drawPeers()
