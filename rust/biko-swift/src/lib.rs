@@ -3,8 +3,8 @@
 //! unit NSString uses.
 
 use biko_core::doc::index::SortOrder;
-use biko_core::doc::md;
 use biko_core::doc::text::TextChange;
+use biko_core::doc::{md, table};
 use biko_core::engine::{
     Clock, ComputeJob, Config, Effect, Engine, Event, HttpBody, Method, OpResult,
 };
@@ -197,6 +197,28 @@ pub fn md_toggle_wrap(text: String, from: u32, to: u32, marker: String) -> Strin
 #[uniffi::export]
 pub fn md_wrap_link(text: String, from: u32, to: u32) -> String {
     json(&md::wrap_link(&text, from as usize, to as usize))
+}
+
+#[uniffi::export]
+pub fn md_table(source: String) -> Option<String> {
+    table::parse(&source).map(|t| json(&t))
+}
+
+/// `op` is a `table::Op` as JSON.
+#[uniffi::export]
+pub fn md_table_edit(source: String, op: String) -> Option<String> {
+    let op: table::Op = serde_json::from_str(&op).ok()?;
+    table::edit(&source, &op).map(|c| json(&c))
+}
+
+#[uniffi::export]
+pub fn md_table_move(text: String, from: u32, to: u32, target: u32) -> Option<String> {
+    table::move_table(&text, from as usize, to as usize, target as usize).map(|e| json(&e))
+}
+
+#[uniffi::export]
+pub fn md_block_starts(text: String) -> Vec<u32> {
+    table::block_starts(&text).into_iter().map(|p| p as u32).collect()
 }
 
 #[uniffi::export]

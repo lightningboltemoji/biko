@@ -24,6 +24,11 @@ final class BlockFragment: NSTextLayoutFragment {
         textLineFragments.first?.typographicBounds ?? CGRect(x: 0, y: 0, width: 10, height: 20)
     }
 
+    /// Where a table's grid has its top-left, in the text container.
+    var tableOrigin: CGPoint {
+        CGPoint(x: Console.hang + column.padding, y: layoutFragmentFrame.minY + firstLine.minY)
+    }
+
     /// The x of a character in the first line, from the fragment origin.
     private func x(at index: Int) -> CGFloat {
         guard let line = textLineFragments.first else { return info.indent }
@@ -293,7 +298,15 @@ final class ColumnLayoutManager: NSTextLayoutManager {
     /// starts: across the line's middle, clear of the text either side, and
     /// down from its top on the empty line that ends the note, where what's
     /// typed will go.
+    /// Where grids end the note (TableEditor keeps it).
+    var gridEnds: Set<Int> = []
+
     func caret(_ rect: CGRect, at offset: Int) -> CGRect {
+        // On the end of a note that ends with a table, the caret stands below
+        // the grid, on the line what's typed will start.
+        if gridEnds.contains(offset) {
+            return CGRect(x: Console.hang + (textContainer?.lineFragmentPadding ?? 5), y: rect.minY + 6, width: max(rect.width, 2), height: Console.line)
+        }
         guard rect.height < Console.line, let storage = (textContentManager as? NSTextContentStorage)?.textStorage,
               offset <= storage.length else { return rect }
         let grow = Console.line - Console.blankLine
@@ -350,6 +363,7 @@ public final class MarkdownTextView: NSTextView {
 
     public override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
+        controller?.tableEditor.chrome.frame = bounds
         controller?.widthMayHaveChanged()
         peek?.place()
     }
@@ -390,6 +404,16 @@ public final class MarkdownTextView: NSTextView {
     public override func insertText(_ string: Any, replacementRange: NSRange) {
         let typed = (string as? String) ?? (string as? NSAttributedString)?.string ?? ""
         let sel = selectedRange()
+        // Typed at a grid's edge, where the note starts or ends with it, text
+        // gets its own paragraph rather than joining the header or last row.
+        if !typed.isEmpty, !hasMarkedText(), replacementRange.location == NSNotFound, sel.length == 0,
+           let g = controller?.tableEditor.edge(sel.location) {
+            let end = sel.location == g.upperBound
+            let insert = end ? "\n\n" + typed : typed + "\n\n"
+            let caret = sel.location + (end ? (insert as NSString).length : (typed as NSString).length)
+            controller?.applyEdit([TextChange(from: sel.location, to: sel.location, insert: insert)], select: NSRange(location: caret, length: 0))
+            return
+        }
         if typed.hasPrefix("#"), !hasMarkedText(), replacementRange.location == NSNotFound, sel.length == 0 {
             let text = self.string as NSString
             var lineEnd = 0
@@ -443,6 +467,12 @@ public final class MarkdownTextView: NSTextView {
             step()
             let sel = selectedRange()
             guard sel.length == 0 else { return }
+            // Up and Down go into a table's cells, rather than past its source.
+            if let tables = controller?.tableEditor, let from = tables.crossed(from: old.location, to: sel.location, down: down) {
+                setSelectedRange(old)
+                tables.enter(from, down ? .top : .bottom, x: textContainerOrigin.x + x)
+                return
+            }
             var pos = sel.location
             // At the end of a wrapped line, TextKit's position also starts the
             // next: the line it went to is the nearer one past where it was.
@@ -482,6 +512,95 @@ public final class MarkdownTextView: NSTextView {
             return false
         }
         return caret
+    }
+
+    public override func moveRight(_ sender: Any?) {
+        let sel = selectedRange()
+        if sel.length == 0, let tables = controller?.tableEditor, let from = tables.beside(sel.location, forward: true) {
+            tables.enter(from, .first)
+            return
+        }
+        super.moveRight(sender)
+    }
+
+    public override func moveLeft(_ sender: Any?) {
+        let sel = selectedRange()
+        if sel.length == 0, let tables = controller?.tableEditor, let from = tables.beside(sel.location, forward: false) {
+            tables.enter(from, .last)
+            return
+        }
+        super.moveLeft(sender)
+    }
+
+    /// Joining the line after a table to its last row (or the one before to
+    /// its header) would rewrite the table: the keys go into it instead.
+    private func joinsTable(forward: Bool) -> Bool {
+        let sel = selectedRange()
+        guard sel.length == 0, let tables = controller?.tableEditor, let from = tables.beside(sel.location, forward: forward) else { return false }
+        let text = string as NSString
+        let line = text.substring(with: text.lineRange(for: NSRange(location: sel.location, length: 0)))
+        // A blank line beside the table goes as it would anywhere; on its edge, nothing does.
+        guard tables.edge(sel.location) != nil || !line.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        tables.enter(from, forward ? .first : .last)
+        return true
+    }
+
+    public override func deleteBackward(_ sender: Any?) {
+        if !joinsTable(forward: false) { super.deleteBackward(sender) }
+    }
+
+    public override func deleteForward(_ sender: Any?) {
+        if !joinsTable(forward: true) { super.deleteForward(sender) }
+    }
+
+    /// The grid of the table starting at `from`, and its top-left in the view.
+    func tableGrid(at from: Int) -> (TableGrid, CGPoint)? {
+        guard let tlm = textLayoutManager, let tcm = tlm.textContentManager,
+              let loc = tcm.location(tcm.documentRange.location, offsetBy: from) else { return nil }
+        tlm.ensureLayout(for: NSTextRange(location: loc))
+        guard let frag = tlm.textLayoutFragment(for: loc) as? BlockFragment, let grid = frag.info.table else { return nil }
+        let o = frag.tableOrigin
+        return (grid, CGPoint(x: o.x + textContainerOrigin.x, y: o.y + textContainerOrigin.y))
+    }
+
+    /// The grid beside a point in the view, across the page's width: the
+    /// table's start, its grid and its top-left. With `reach`, the strips
+    /// above and below the grid where its handles are count too.
+    func tableGrid(under point: NSPoint, reach: CGFloat = 0) -> (Int, TableGrid, CGPoint)? {
+        guard let tlm = textLayoutManager, let tcm = tlm.textContentManager else { return nil }
+        let y = point.y - textContainerOrigin.y
+        for dy: CGFloat in reach > 0 ? [0, 16, -16] : [0] {
+            guard let frag = tlm.textLayoutFragment(for: CGPoint(x: Console.hang + 20, y: y + dy)) as? BlockFragment,
+                  let grid = frag.info.table else { continue }
+            let o = frag.tableOrigin
+            let top = o.y + (dy == 0 ? 0 : -16), bottom = o.y + grid.height + (dy == 0 ? 0 : 16)
+            guard y >= top, y < bottom else { continue }
+            if reach > 0, point.x - textContainerOrigin.x < o.x - reach || point.x - textContainerOrigin.x > o.x + grid.width + reach { return nil }
+            let from = tcm.offset(from: tcm.documentRange.location, to: frag.rangeInElement.location)
+            return (from, grid, CGPoint(x: o.x + textContainerOrigin.x, y: o.y + textContainerOrigin.y))
+        }
+        return nil
+    }
+
+    func invalidateLayout(from offset: Int) {
+        guard let tlm = textLayoutManager, let tcm = tlm.textContentManager,
+              let loc = tcm.location(tcm.documentRange.location, offsetBy: min(offset, (string as NSString).length)),
+              let range = NSTextRange(location: loc, end: tcm.documentRange.endLocation) else { return }
+        tlm.invalidateLayout(for: range)
+        tlm.textViewportLayoutController.layoutViewport()
+        needsDisplay = true
+    }
+
+    /// The top of the line at `offset` in the view, or the bottom of the
+    /// last line for the end of the note.
+    func lineTop(at offset: Int, end: Bool) -> CGFloat? {
+        guard let tlm = textLayoutManager, let tcm = tlm.textContentManager else { return nil }
+        let len = (string as NSString).length
+        let at = end ? max(0, len - 1) : min(offset, max(0, len - 1))
+        guard let loc = tcm.location(tcm.documentRange.location, offsetBy: at) else { return nil }
+        tlm.ensureLayout(for: NSTextRange(location: loc))
+        guard let frag = tlm.textLayoutFragment(for: loc) else { return nil }
+        return textContainerOrigin.y + (end ? frag.layoutFragmentFrame.maxY : frag.layoutFragmentFrame.minY)
     }
 
     public override func moveUp(_ sender: Any?) { vertical(down: false) { super.moveUp(sender) } }
@@ -540,6 +659,7 @@ public final class MarkdownTextView: NSTextView {
 
     public override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
+        if controller?.tableEditor.mouseDown(at: point) == true { return }
         let containerPoint = CGPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y)
         if let tlm = textLayoutManager, let tcm = tlm.textContentManager,
            let frag = tlm.textLayoutFragment(for: containerPoint) as? BlockFragment,
@@ -571,8 +691,11 @@ public final class MarkdownTextView: NSTextView {
 
     public override func mouseMoved(with event: NSEvent) {
         // NSTextView sets its I-beam on every move, even over a subview.
-        if let peek, peek.covers(convert(event.locationInWindow, from: nil)) {
+        let point = convert(event.locationInWindow, from: nil)
+        if let peek, peek.covers(point) {
             NSCursor.pointingHand.set()
+        } else if controller?.tableEditor.chrome.part(at: point) != nil {
+            NSCursor.arrow.set()
         } else {
             super.mouseMoved(with: event)
         }

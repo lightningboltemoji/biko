@@ -2,8 +2,8 @@
 //! `Uint8Array`. The page never parses frames or touches keys itself.
 
 use biko_core::doc::index::SortOrder;
-use biko_core::doc::md;
 use biko_core::doc::text::TextChange;
+use biko_core::doc::{md, table};
 use biko_core::engine::{Clock, ComputeJob, ComputeResult, Config, Engine};
 use biko_core::ids::{AccountId, AttachmentId, LogId, SessionId, SpaceId};
 use biko_core::protocol::Role;
@@ -746,6 +746,27 @@ pub fn md_toggle_wrap(text: &str, from: usize, to: usize, marker: &str) -> JsVal
 #[wasm_bindgen(js_name = mdWrapLink)]
 pub fn md_wrap_link(text: &str, from: usize, to: usize) -> JsValue {
     to_js(&md::wrap_link(text, from, to))
+}
+
+#[wasm_bindgen(js_name = mdTable)]
+pub fn md_table(source: &str) -> JsValue {
+    to_js(&table::parse(source))
+}
+
+#[wasm_bindgen(js_name = mdTableEdit)]
+pub fn md_table_edit(source: &str, op: JsValue) -> Result<JsValue, JsError> {
+    let op: table::Op = serde_wasm_bindgen::from_value(op).map_err(err)?;
+    Ok(to_js(&table::edit(source, &op)))
+}
+
+#[wasm_bindgen(js_name = mdTableMove)]
+pub fn md_table_move(text: &str, from: usize, to: usize, target: usize) -> JsValue {
+    to_js(&table::move_table(text, from, to, target))
+}
+
+#[wasm_bindgen(js_name = mdBlockStarts)]
+pub fn md_block_starts(text: &str) -> Vec<u32> {
+    table::block_starts(text).into_iter().map(|p| p as u32).collect()
 }
 
 #[wasm_bindgen(js_name = noteTitle)]

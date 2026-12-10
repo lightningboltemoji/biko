@@ -15,6 +15,12 @@ public struct OwnUndo {
     private var redoStack: [[Step]] = []
     private var lastAt = Date.distantPast
     public var groupInterval: TimeInterval = 1.0
+    /// Typing that groups by time alone, as into a table's cell, where each
+    /// keystroke may also move the cell's padding.
+    public var joinTyping = false
+    /// Between `beginEdit` and `endEdit`, what's recorded is one step:
+    /// whether it has begun.
+    private var edit: Bool?
 
     public init() {}
 
@@ -26,8 +32,16 @@ public struct OwnUndo {
         let removed = text.substring(with: NSRange(location: c.from, length: c.to - c.from))
         let step = Step(from: c.from, removed: removed, inserted: c.insert, at: now)
         let typingRun = now.timeIntervalSince(lastAt) < groupInterval && !c.insert.contains("\n")
-        if typingRun, var group = undoStack.popLast(), let last = group.last,
-           last.from + (last.inserted as NSString).length == c.from || c.to == last.from + (last.inserted as NSString).length {
+        if let started = edit {
+            if started, var group = undoStack.popLast() {
+                group.append(step)
+                undoStack.append(group)
+            } else {
+                undoStack.append([step])
+            }
+            edit = true
+        } else if typingRun, var group = undoStack.popLast(), let last = group.last,
+           joinTyping || last.from + (last.inserted as NSString).length == c.from || c.to == last.from + (last.inserted as NSString).length {
             group.append(step)
             undoStack.append(group)
         } else {
@@ -38,6 +52,17 @@ public struct OwnUndo {
     }
 
     public mutating func breakGroup() {
+        lastAt = .distantPast
+    }
+
+    /// An edit of several changes (a table moved, a word wrapped in `**`)
+    /// undoes as one.
+    public mutating func beginEdit() {
+        edit = false
+    }
+
+    public mutating func endEdit() {
+        edit = nil
         lastAt = .distantPast
     }
 

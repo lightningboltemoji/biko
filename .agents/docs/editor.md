@@ -18,3 +18,12 @@ When markers appear, the text they belong to stays where it was:
 - A quote's `>` hangs left of its text.
 - List markers sit in a fixed column. The text starts after it, wrapped lines align with the text, and each level of nesting steps in one column, whatever the source's indentation.
 - Inline markers (`**`, backticks, link brackets) are the exception: they push their line's text aside.
+
+## Tables
+
+Each editor draws its own grid; `biko_core::doc::table` reads the table and makes every change to it, so the two agree on what a cell holds and how a change lands.
+
+- **Web:** a block widget (`table.ts`) holds an HTML table. The cell being edited is a `<textarea>` in place of its runs, and a `<colgroup>` of the columns' measured widths holds them still. CodeMirror ignores events and DOM changes inside a widget, so the textarea keeps the keyboard; what's typed goes in as `input.type` transactions, which the history groups. The widget is `eq` only for the same source in the same place, so a table that moved hears where it is through `updateDOM`. The row being edited is its line's start, mapped through every change, so others' rows added above don't move the edit.
+- **Mac:** the table's first line's `BlockFragment` draws `TableGrid`. `TableEditor` lays a `CellField` (an NSTextView) over the cell being edited, and `TableChrome`, a view over the text view that takes clicks only on the handles, draws them. While a cell is edited the Styler keeps its columns' widths and measures its row by its markdown, so the row grows as on the web.
+- **The note's caret** waits on the line after the table while a cell is edited: where undo puts it back, instead of inside the source, where it would show the source.
+

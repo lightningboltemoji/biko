@@ -1,15 +1,47 @@
-// A GFM table in the rendered view: a grid drawn in place of its source while
-// no selection touches it, as the web's TableWidget and `.cm-md-table` draw
-// it. The Styler reserves its height on the table's first line and hides the
-// source; that line's BlockFragment draws the grid.
+// A GFM table in the rendered view: a grid drawn in place of its source,
+// which stays a grid while TableEditor edits it, as the web's GridView does.
+// The Styler reserves its height on the table's first line and hides the
+// source; that line's BlockFragment draws the grid. biko-core reads the
+// table: each cell's markdown, and the runs it shows.
 
 import AppKit
+import BikoCore
+
+public struct TableRun: Codable, Equatable, Sendable {
+    public var text: String
+    public var at: Int
+    public var strong: Bool?
+    public var emphasis: Bool?
+    public var strike: Bool?
+    public var code: Bool?
+    public var link: Bool?
+}
+
+public struct TableCell: Codable, Equatable, Sendable {
+    /// Its markdown, as a cell editor shows it.
+    public var text: String
+    /// Where that markdown is in the table's source (UTF-16).
+    public var from: Int
+    public var to: Int
+    public var runs: [TableRun]
+}
+
+public struct TableModel: Codable, Equatable, Sendable {
+    public var align: [String?]
+    /// The header first; every row has a cell per column.
+    public var rows: [[TableCell]]
+
+    /// The table in `source` (its lines, from the first's start), as biko-core reads it.
+    public static func parse(_ source: String) -> TableModel? {
+        mdTable(source: source).flatMap { decodeJSON(TableModel.self, $0) }
+    }
+}
 
 public struct TableGrid: Equatable {
-    /// Cells by row, the header first, inline markdown removed. Every row has
-    /// the header's number of cells, as GFM reads it.
-    public var rows: [[String]]
+    public var model: TableModel
     public var align: [NSTextAlignment]
+    /// The cell being edited: its editor draws it, and its markdown sizes its row.
+    public var editing: GridCell?
     /// The width it was measured at, its columns' widths and its rows' heights there.
     public var width: CGFloat
     public var columns: [CGFloat] = []
@@ -17,154 +49,242 @@ public struct TableGrid: Equatable {
 
     public var height: CGFloat { heights.reduce(0, +) + 2 * Self.margin }
 
+    /// What each cell shows, by row.
+    public var shown: [[String]] { model.rows.map { $0.map { $0.runs.map(\.text).joined() } } }
+
     // As `.cm-md-table` in styles.css.
     static let margin: CGFloat = 4
     static let gap: CGFloat = 16
     static let padding: (header: (top: CGFloat, bottom: CGFloat), body: (top: CGFloat, bottom: CGFloat)) = ((6, 8), (8, 8))
-    static var headerFont: NSFont { Console.mono(11, weight: 500) }
-    static var cellFont: NSFont { Console.sans(13.5) }
+    static func font(header: Bool, strong: Bool = false, emphasis: Bool = false, code: Bool = false) -> NSFont {
+        if header { return Console.mono(11, weight: strong ? 600 : 500) }
+        if code { return Console.mono(12.5) }
+        return Console.sans(13.5, weight: strong ? 600 : 400, italic: emphasis)
+    }
     static let cellLine: CGFloat = 13.5 * 1.4
 
     /// The table in `text[from..<to]`, measured at `width`, or nil if it
     /// isn't one this can draw: one inside a quote or a list keeps its source.
-    public init?(text: NSString, from: Int, to: Int, width: CGFloat) {
+    /// While a cell is edited its columns keep the widths in `frozen`.
+    public init?(text: NSString, from: Int, to: Int, width: CGFloat, editing: GridCell? = nil, frozen: [CGFloat]? = nil) {
         let start = text.lineRange(for: NSRange(location: from, length: 0)).location
-        guard start == from || text.substring(with: NSRange(location: start, length: from - start)).allSatisfy({ $0 == " " }) else { return nil }
-        var lines: [String] = []
-        text.substring(with: NSRange(location: start, length: max(0, to - start))).enumerateLines { line, _ in lines.append(line) }
-        guard lines.count >= 2 else { return nil }
-        let header = Self.cells(lines[0])
-        let n = header.count
-        align = Self.cells(lines[1]).map { c in
-            switch (c.hasPrefix(":"), c.hasSuffix(":")) {
-            case (true, true): .center
-            case (false, true): .right
+        guard start == from || text.substring(with: NSRange(location: start, length: from - start)).allSatisfy({ $0 == " " }),
+              let model = TableModel.parse(text.substring(with: NSRange(location: start, length: max(0, to - start))))
+        else { return nil }
+        self.model = model
+        align = model.align.map { a in
+            switch a {
+            case "center": .center
+            case "right": .right
             default: .left
             }
         }
-        align += Array(repeating: .left, count: max(0, n - align.count))
-        rows = ([header] + lines.dropFirst(2).map(Self.cells)).map { row in
-            (0..<n).map { $0 < row.count ? Self.stripInline(row[$0]) : "" }
-        }
+        self.editing = editing.flatMap { model.rows.indices.contains($0.row) && model.align.indices.contains($0.col) ? $0 : nil }
         self.width = width
-        (columns, heights) = layout(width)
+        (columns, heights) = layout(width, frozen: frozen)
     }
 
-    static func cells(_ line: String) -> [String] {
-        var t = Substring(line.trimmingCharacters(in: .whitespaces))
-        if t.hasPrefix("|") { t = t.dropFirst() }
-        if t.hasSuffix("|") && !t.hasSuffix("\\|") { t = t.dropLast() }
-        var out: [String] = []
-        var cur = ""
-        var i = t.startIndex
-        while i < t.endIndex {
-            let c = t[i]
-            let next = t.index(after: i)
-            if c == "\\", next < t.endIndex, t[next] == "|" {
-                cur.append("|")
-                i = t.index(after: next)
-                continue
+    /// A cell as it's drawn: its runs, styled, a header's in capitals.
+    static func cell(_ c: TableCell, header: Bool, align: NSTextAlignment) -> NSAttributedString {
+        let out = NSMutableAttributedString()
+        for r in c.runs {
+            var attrs: [NSAttributedString.Key: Any] = [
+                .font: font(header: header, strong: r.strong == true, emphasis: r.emphasis == true, code: r.code == true),
+                .kern: header ? 0.06 * 11 : 0,
+                .foregroundColor: header ? Console.muted : (r.strong == true || r.code == true ? Console.head : Console.bodyInk),
+            ]
+            if r.strike == true {
+                attrs[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
+                attrs[.foregroundColor] = Console.muted
             }
-            if c == "|" {
-                out.append(cur.trimmingCharacters(in: .whitespaces))
-                cur = ""
-            } else {
-                cur.append(c)
+            if r.link == true {
+                attrs[.underlineStyle] = NSUnderlineStyle.single.rawValue
+                attrs[.underlineColor] = Palette.link
             }
-            i = next
+            out.append(NSAttributedString(string: header ? r.text.uppercased() : r.text, attributes: attrs))
         }
-        out.append(cur.trimmingCharacters(in: .whitespaces))
+        out.addAttribute(.paragraphStyle, value: paragraph(header: header, align: align), range: NSRange(location: 0, length: out.length))
         return out
     }
 
-    private static let inline: [(NSRegularExpression, String)] = [
-        (#"!\[([^\]]*)\]\([^)]*\)"#, "$1"),
-        (#"\[([^\]]*)\]\([^)]*\)"#, "$1"),
-        (#"(\*\*|__)(.+?)\1"#, "$2"),
-        (#"(\*|_)(.+?)\1"#, "$2"),
-        (#"~~(.+?)~~"#, "$1"),
-        (#"`([^`]*)`"#, "$1"),
-        (#"\\([\\`*_{}\[\]()#+\-.!|~])"#, "$1"),
-    ].map { (try! NSRegularExpression(pattern: $0.0), $0.1) }
-
-    /// Inline markdown removed, as the web's `stripInline` does it.
-    static func stripInline(_ s: String) -> String {
-        var out = s
-        for (re, template) in inline {
-            out = re.stringByReplacingMatches(in: out, range: NSRange(location: 0, length: (out as NSString).length), withTemplate: template)
-        }
-        return out.trimmingCharacters(in: .whitespaces)
+    /// A cell's markdown as its editor shows it: plain, in its face.
+    public static func raw(_ text: String, header: Bool, align: NSTextAlignment) -> NSAttributedString {
+        NSAttributedString(string: text, attributes: editorAttributes(header: header, align: align))
     }
 
-    static func cell(_ s: String, header: Bool, align: NSTextAlignment) -> NSAttributedString {
-        let font = header ? headerFont : cellFont
+    public static func editorAttributes(header: Bool, align: NSTextAlignment) -> [NSAttributedString.Key: Any] {
+        [
+            .font: font(header: header),
+            .kern: header ? 0.06 * 11 : 0,
+            .foregroundColor: Console.ink,
+            .paragraphStyle: paragraph(header: header, align: align),
+        ]
+    }
+
+    static func paragraph(header: Bool, align: NSTextAlignment) -> NSParagraphStyle {
         let p = NSMutableParagraphStyle()
         p.alignment = align
         p.lineBreakMode = .byWordWrapping
-        if !header { p.lineSpacing = max(0, cellLine - (font.ascender - font.descender + font.leading)) }
-        return NSAttributedString(string: header ? s.uppercased() : s, attributes: [
-            .font: font,
-            .kern: header ? 0.06 * 11 : 0,
-            .foregroundColor: header ? Console.muted : Console.bodyInk,
-            .paragraphStyle: p,
-        ])
+        if !header {
+            let f = font(header: false)
+            p.lineSpacing = max(0, cellLine - (f.ascender - f.descender + f.leading))
+        }
+        return p
+    }
+
+    /// One line of a cell, so an empty one is as tall as a filled one.
+    static func lineHeight(header: Bool) -> CGFloat {
+        let f = font(header: header)
+        return ceil(header ? f.ascender - f.descender + f.leading : cellLine)
     }
 
     private static let drawing: NSString.DrawingOptions = [.usesLineFragmentOrigin, .usesFontLeading]
+
+    func content(_ i: Int, _ j: Int) -> NSAttributedString {
+        let c = model.rows[i][j]
+        if editing?.row == i && editing?.col == j { return Self.raw(c.text, header: i == 0, align: align[j]) }
+        return Self.cell(c, header: i == 0, align: align[j])
+    }
 
     /// Columns as a table set `width: 100%` gets them: each as wide as its
     /// widest cell, any room left shared out in proportion; when that's too
     /// wide, each keeps its longest word and the rest of the room goes where
     /// the cells have most to wrap. Each column ends in a gap.
-    func layout(_ width: CGFloat) -> (columns: [CGFloat], heights: [CGFloat]) {
+    func layout(_ width: CGFloat, frozen: [CGFloat]? = nil) -> (columns: [CGFloat], heights: [CGFloat]) {
         let n = align.count
         guard n > 0 else { return ([], []) }
-        var most = [CGFloat](repeating: Self.gap, count: n)
-        var least = most
-        for (i, row) in rows.enumerated() {
-            for (j, s) in row.enumerated() {
-                let cell = Self.cell(s, header: i == 0, align: .left)
-                most[j] = max(most[j], ceil(cell.size().width) + Self.gap)
-                let words = s.split(whereSeparator: \.isWhitespace).map { Self.cell(String($0), header: i == 0, align: .left).size().width }
-                least[j] = max(least[j], ceil(words.max() ?? 0) + Self.gap)
+        var columns: [CGFloat]
+        if let frozen, frozen.count == n, frozen.reduce(0, +) > 0 {
+            let sum = frozen.reduce(0, +)
+            columns = frozen.map { $0 * width / sum }
+        } else {
+            var most = [CGFloat](repeating: Self.gap, count: n)
+            var least = most
+            for i in model.rows.indices {
+                for j in 0..<n {
+                    let cell = content(i, j)
+                    most[j] = max(most[j], ceil(cell.size().width) + Self.gap)
+                    var longest: CGFloat = 0
+                    (cell.string as NSString).enumerateSubstrings(in: NSRange(location: 0, length: cell.length), options: .byWords) { _, r, _, _ in
+                        longest = max(longest, cell.attributedSubstring(from: r).size().width)
+                    }
+                    least[j] = max(least[j], ceil(longest) + Self.gap)
+                }
+            }
+            let sumMost = most.reduce(0, +), sumLeast = least.reduce(0, +)
+            if sumMost <= width {
+                columns = most.map { $0 + (width - sumMost) * $0 / sumMost }
+            } else if sumLeast >= width {
+                columns = least.map { $0 * width / sumLeast }
+            } else {
+                columns = zip(least, most).map { lo, hi in lo + (hi - lo) * (width - sumLeast) / (sumMost - sumLeast) }
             }
         }
-        let sumMost = most.reduce(0, +), sumLeast = least.reduce(0, +)
-        let columns: [CGFloat]
-        if sumMost <= width {
-            columns = most.map { $0 + (width - sumMost) * $0 / sumMost }
-        } else if sumLeast >= width {
-            columns = least.map { $0 * width / sumLeast }
-        } else {
-            columns = zip(least, most).map { lo, hi in lo + (hi - lo) * (width - sumLeast) / (sumMost - sumLeast) }
-        }
-        let heights = rows.enumerated().map { i, row in
+        let heights = model.rows.indices.map { i in
             let pad = i == 0 ? Self.padding.header : Self.padding.body
-            let text = row.enumerated().map { j, s in
-                ceil(Self.cell(s, header: i == 0, align: align[j])
-                    .boundingRect(with: CGSize(width: max(1, columns[j] - Self.gap), height: .greatestFiniteMagnitude), options: Self.drawing).height)
+            let text = (0..<n).map { j in
+                ceil(content(i, j).boundingRect(with: CGSize(width: max(1, columns[j] - Self.gap), height: .greatestFiniteMagnitude), options: Self.drawing).height)
             }.max() ?? 0
-            return pad.top + text + pad.bottom + 1
+            return pad.top + max(text, Self.lineHeight(header: i == 0)) + pad.bottom + 1
         }
         return (columns, heights)
     }
 
+    /// Measured again at `width` if it was measured at another (a resize the
+    /// restyle hasn't caught up with).
+    func measured(_ width: CGFloat) -> (columns: [CGFloat], heights: [CGFloat]) {
+        abs(width - self.width) < 0.5 ? (columns, heights) : layout(width, frozen: editing != nil ? columns : nil)
+    }
+
+    /// A row's band, from the grid's top-left.
+    public func rowRect(_ i: Int) -> CGRect {
+        let y = Self.margin + heights.prefix(i).reduce(0, +)
+        return CGRect(x: 0, y: y, width: width, height: heights.indices.contains(i) ? heights[i] : 0)
+    }
+
+    /// A column's band, from the grid's top-left, its gap included.
+    public func columnRect(_ j: Int) -> CGRect {
+        CGRect(x: columns.prefix(j).reduce(0, +), y: Self.margin, width: columns.indices.contains(j) ? columns[j] : 0, height: heights.reduce(0, +))
+    }
+
+    /// Where a cell's text goes, from the grid's top-left.
+    public func textRect(_ i: Int, _ j: Int) -> CGRect {
+        let pad = i == 0 ? Self.padding.header : Self.padding.body
+        let r = rowRect(i), c = columnRect(j)
+        return CGRect(x: c.minX, y: r.minY + pad.top, width: max(1, c.width - Self.gap), height: max(1, r.height - pad.top - pad.bottom - 1))
+    }
+
+    /// The cell under a point from the grid's top-left.
+    public func cell(at p: CGPoint) -> GridCell? {
+        guard p.x >= 0, p.x < width, p.y >= Self.margin, p.y < height - Self.margin else { return nil }
+        var y = Self.margin
+        guard let i = heights.indices.first(where: { y += heights[$0]; return p.y < y }) else { return nil }
+        var x: CGFloat = 0
+        guard let j = columns.indices.first(where: { x += columns[$0]; return p.x < x }) else { return nil }
+        return GridCell(row: i, col: j)
+    }
+
+    /// Where in a cell's markdown a point lands, near enough: by the run it
+    /// hits and how far into it. Nil past the text.
+    public func offset(at p: CGPoint, in c: GridCell) -> Int? {
+        let shown = Self.cell(model.rows[c.row][c.col], header: c.row == 0, align: align[c.col])
+        let rect = textRect(c.row, c.col)
+        let storage = NSTextStorage(attributedString: shown)
+        let layout = NSLayoutManager()
+        let container = NSTextContainer(size: CGSize(width: rect.width, height: .greatestFiniteMagnitude))
+        container.lineFragmentPadding = 0
+        layout.addTextContainer(container)
+        storage.addLayoutManager(layout)
+        var fraction: CGFloat = 0
+        let local = CGPoint(x: p.x - rect.minX, y: p.y - rect.minY)
+        let used = layout.usedRect(for: container)
+        guard used.contains(CGPoint(x: min(max(local.x, used.minX), used.maxX - 0.5), y: local.y)) else { return nil }
+        let i = layout.characterIndex(for: local, in: container, fractionOfDistanceBetweenInsertionPoints: &fraction)
+        let at = i + (fraction > 0.5 ? 1 : 0)
+        // Its run, and how far into it.
+        var start = 0
+        for r in model.rows[c.row][c.col].runs {
+            let n = (r.text as NSString).length
+            if at <= start + n { return r.at + (at - start) }
+            start += n
+        }
+        return nil
+    }
+
     /// Draws the grid with its top-left at `origin`, in a flipped context.
     func draw(at origin: CGPoint, width: CGFloat) {
-        // Measured at another width (a resize the restyle hasn't caught up with).
-        let (columns, heights) = abs(width - self.width) < 0.5 ? (self.columns, self.heights) : layout(width)
+        let (columns, heights) = measured(width)
         var y = origin.y + Self.margin
-        for (i, row) in rows.enumerated() {
+        var mark: CGRect?
+        for i in model.rows.indices {
             let pad = i == 0 ? Self.padding.header : Self.padding.body
             var x = origin.x
-            for (j, s) in row.enumerated() where j < columns.count {
+            for j in model.rows[i].indices where j < columns.count {
                 let rect = CGRect(x: x, y: y + pad.top, width: max(1, columns[j] - Self.gap), height: heights[i] - pad.top)
-                Self.cell(s, header: i == 0, align: align[j]).draw(with: rect, options: Self.drawing)
+                // Its editor draws the cell being edited; a line in the accent marks it.
+                if editing?.row == i && editing?.col == j {
+                    mark = CGRect(x: x, y: y + heights[i] - 2, width: columns[j], height: 2)
+                } else {
+                    Self.cell(model.rows[i][j], header: i == 0, align: align[j]).draw(with: rect, options: Self.drawing)
+                }
                 x += columns[j]
             }
             y += heights[i]
             (i == 0 ? Console.rule : Console.press).setFill()
             NSBezierPath(rect: CGRect(x: origin.x, y: y - 1, width: width, height: 1)).fill()
         }
+        if let mark {
+            Console.accent.setFill()
+            NSBezierPath(rect: mark).fill()
+        }
+    }
+}
+
+public struct GridCell: Equatable, Hashable, Sendable {
+    public var row: Int
+    public var col: Int
+    public init(row: Int, col: Int) {
+        self.row = row
+        self.col = col
     }
 }

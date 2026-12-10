@@ -17,7 +17,12 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
     public let note: String
     public let textView: MarkdownTextView
     public private(set) var mode: ViewMode
-    public var canWrite: Bool { didSet { textView.isEditable = canWrite } }
+    public var canWrite: Bool {
+        didSet {
+            textView.isEditable = canWrite
+            if !canWrite { tableEditor.finish(focus: false) }
+        }
+    }
 
     private var undoStack = OwnUndo()
     private var pending: [TextChange] = []
@@ -35,6 +40,8 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
     private var tables: (any: Bool, width: CGFloat?) = (false, nil)
     private var peers: [String: PresenceInfo] = [:]
     private let overlay = PeersOverlay()
+    /// Edits tables' grids in place.
+    private(set) lazy var tableEditor = TableEditor(controller: self)
 
     public var onOutline: (([Heading]) -> Void)?
     public var onCurrentHeading: ((Int?) -> Void)?
@@ -84,6 +91,9 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         overlay.frame = textView.bounds
         overlay.autoresizingMask = [.width, .height]
         textView.addSubview(overlay)
+        // Sized with the text view as it grows (MarkdownTextView.setFrameSize).
+        tableEditor.chrome.frame = textView.bounds
+        textView.addSubview(tableEditor.chrome)
         textView.registerForDraggedTypes([.fileURL, .png, .tiff])
         textView.setAccessibilityIdentifier("editor")
         themeObserver = NotificationCenter.default.addObserver(forName: Appearance.didChange, object: nil, queue: .main) { [weak self] note in
@@ -148,6 +158,7 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
 
     public func setMode(_ m: ViewMode) {
         guard m != mode else { return }
+        tableEditor.modeWillChange()
         mode = m
         overlay.mode = m
         restyle()
@@ -189,7 +200,7 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         let selection = live ? textView.selectedRanges.map(\.rangeValue) : []
         let spans = Styler.spans(storage.string)
         tables = (spans.contains { $0.kind == "table" }, textView.tableWidth)
-        let styled = Styler.style(text: text, spans: spans, selection: selection, mode: mode, tableWidth: tables.width)
+        let styled = Styler.style(text: text, spans: spans, selection: selection, mode: mode, tableWidth: tables.width, tables: tableEditor.context())
         stops = CaretStops(hidden: styled.hidden, textStarts: styled.textStarts)
         applyingRemote = true
         styled.apply(to: storage)
@@ -199,6 +210,7 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         onText?(storage.string)
         drawPeers()
         textView.peek?.place()
+        tableEditor.didRestyle(styled)
     }
 
     private func publishOutline(text: NSString) {
@@ -390,6 +402,9 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         for (i, v) in ranges.enumerated().reversed() {
             textView.peek?.textWillChange(v.rangeValue, inserting: ((strings?[i] ?? "") as NSString).length)
         }
+        tableEditor.map(ranges.enumerated().map { i, v in
+            TextChange(from: v.rangeValue.location, to: NSMaxRange(v.rangeValue), insert: strings?[i] ?? "")
+        }.sorted { $0.from < $1.from })
         if applyingRemote { return true }
         guard canWrite else { return false }
         let text = tv.string as NSString
@@ -419,7 +434,8 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
     }
 
     public func textViewDidChangeSelection(_ notification: Notification) {
-        if applyingRemote { return }
+        // A cell's text going in moves the note's caret, but no one moved it.
+        if applyingRemote || tableEditor.writing { return }
         undoStack.breakGroup()
         let sel = textView.selectedRange()
         if let peek = textView.peek, sel.length > 0 || sel.location < peek.link.range.location || sel.location > NSMaxRange(peek.link.range) {
@@ -444,7 +460,7 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         let oldPos = old.first?.rangeValue.location ?? 0
         return new.map { v in
             let r = v.rangeValue
-            let at = caret(r.location, from: oldPos, motion: motion)
+            let at = tableEditor.offEdge(caret(r.location, from: oldPos, motion: motion))
             if r.length == 0 { return NSValue(range: NSRange(location: at, length: 0)) }
             // ⇧⌘← selects the line's text, not its markers.
             guard motion == .lineStart, at > r.location else { return v }
@@ -462,6 +478,9 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
     /// (ascending, as biko-core returns them), as local edits.
     func applyEdit(_ changes: [TextChange], select: NSRange?) {
         guard canWrite, let storage = textView.textStorage else { return }
+        let several = changes.count > 1 && !undoing
+        if several { undoStack.beginEdit() }
+        defer { if several { undoStack.endEdit() } }
         for c in changes.sorted(by: { $0.from > $1.from }) {
             let r = NSRange(location: c.from, length: c.to - c.from)
             guard NSMaxRange(r) <= storage.length, textView.shouldChangeText(in: r, replacementString: c.insert) else { continue }
@@ -523,6 +542,7 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
     }
 
     /// Undo steps apply one after another, each in the text as it then is.
+    /// While a cell is being edited, the note's caret stays where it waited.
     private func applySteps(_ steps: [TextChange]) {
         undoing = true
         var caret = textView.selectedRange().location
@@ -531,7 +551,18 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
             caret = s.from + (s.insert as NSString).length
         }
         undoing = false
-        textView.setSelectedRange(NSRange(location: caret, length: 0))
+        if tableEditor.isEditing { return }
+        textView.setSelectedRange(NSRange(location: tableEditor.outside(caret), length: 0))
+    }
+
+    func breakUndoGroup() {
+        undoStack.breakGroup()
+    }
+
+    /// While a cell's typing goes in, it undoes as one run.
+    var joinTyping: Bool {
+        get { undoStack.joinTyping }
+        set { undoStack.joinTyping = newValue }
     }
 
     /// What a link's peek calls it.
@@ -600,6 +631,7 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         applyingRemote = true
         for batch in batches {
             undoStack.mapRemote(batch)
+            tableEditor.map(batch.sorted { $0.from < $1.from })
             for c in batch.sorted(by: { $0.from > $1.from }) {
                 let len = storage.length
                 let r = NSRange(location: min(c.from, len), length: max(0, min(c.to, len) - min(c.from, len)))

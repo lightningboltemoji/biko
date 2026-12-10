@@ -39,7 +39,7 @@ Where each area's code is, and what to read before changing it. This is the only
 | Engine hosts | `rust/biko-wasm/`, `web/src/core/`; `rust/biko-swift/`, `apple/Sources/BikoKit/` | |
 | Server: API, socket hub, SQLite, blobs, admin CLI | `rust/biko-server/` | `spec/protocol.md`, `.agents/docs/deploy.md` |
 | This Mac | `rust/biko-server/src/embedded.rs`, `rust/biko-swift/src/local.rs`, `apple/Sources/BikoKit/Transport.swift` | `.agents/docs/this-mac.md` |
-| Markdown and the editors | `rust/biko-core/src/`: `markdown.rs`, `doc/md.rs`; `web/src/editor/`; `apple/Sources/BikoKit/Editor/` | `spec/markdown.md`, `.agents/docs/editor.md` |
+| Markdown and the editors | `rust/biko-core/src/`: `markdown.rs`, `doc/md.rs`, `doc/table.rs`; `web/src/editor/`; `apple/Sources/BikoKit/Editor/` | `spec/markdown.md`, `.agents/docs/editor.md` |
 | Interface | `web/src/ui/`, `web/src/state/`; `apple/Sources/Biko/`, `apple/Sources/BikoShare/` | `.agents/docs/interface.md` |
 | Themes | `web/src/`: `ui/theme.ts`, `state/theme.ts`; `apple/Sources/`: `BikoKit/Theme.swift`, `Biko/Theme*.swift` | `spec/themes.md` |
 | Dependencies and licences | `rust/Cargo.toml`, `web/package.json` | `rust/deny.toml` |

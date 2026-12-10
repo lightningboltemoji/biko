@@ -2,6 +2,7 @@ pub mod index;
 pub mod md;
 pub mod note;
 pub mod settings;
+pub mod table;
 pub mod text;
 pub mod title;
 

@@ -265,7 +265,8 @@ final class MarkdownTests: XCTestCase {
         let spans = Styler.spans(text as String)
         let table = try XCTUnwrap(spans.first { $0.kind == "table" })
         let grid = try XCTUnwrap(TableGrid(text: text, from: table.from, to: table.to, width: 600))
-        XCTAssertEqual(grid.rows, [["Day", "Hours", "Focus"], ["Mon–Fri", "2h main", "Main: code | pipes"], ["Sat", "", ""]])
+        XCTAssertEqual(grid.shown, [["Day", "Hours", "Focus"], ["Mon–Fri", "2h main", "Main: code | pipes"], ["Sat", "", ""]])
+        XCTAssertEqual(grid.model.rows[1][2].text, "Main: `code` | pipes")
         XCTAssertEqual(grid.align, [.left, .center, .right])
         XCTAssertEqual(grid.columns.reduce(0, +), 600, accuracy: 0.5)
         XCTAssertEqual(grid.heights.count, 3)
@@ -279,8 +280,24 @@ final class MarkdownTests: XCTestCase {
         let after = text.range(of: "After").location
         XCTAssertNil(storage.attribute(.bikoHidden, at: after, effectiveRange: nil))
 
+        // A selection ending inside the table shows its source; one at its
+        // edge, or a cell being edited, doesn't.
         let inside = Styler.style(text: text, spans: spans, selection: [NSRange(location: 3, length: 0)], mode: .rendered, tableWidth: 600)
         XCTAssertFalse(inside.runs.contains { ($0.1[.bikoBlock] as? BlockInfo)?.table != nil })
+        XCTAssertEqual(inside.revealed, [0])
+        let edge = Styler.style(text: text, spans: spans, selection: [NSRange(location: 0, length: 0)], mode: .rendered, tableWidth: 600)
+        XCTAssertEqual(edge.grids, [0..<table.to])
+        var editing = TableContext()
+        editing.editing = (0, GridCell(row: 1, col: 1), grid.columns)
+        let edited = Styler.style(text: text, spans: spans, selection: [], mode: .rendered, tableWidth: 600, tables: editing)
+        let editedGrid = try XCTUnwrap(edited.runs.lazy.compactMap { ($0.1[.bikoBlock] as? BlockInfo)?.table }.first)
+        XCTAssertEqual(editedGrid.editing, GridCell(row: 1, col: 1))
+        XCTAssertEqual(editedGrid.columns, grid.columns, "its columns keep their widths")
+        // Asked to show its source, it does while the selection touches it.
+        var asked = TableContext()
+        asked.revealed = [0]
+        XCTAssertEqual(Styler.style(text: text, spans: spans, selection: [NSRange(location: 0, length: 0)], mode: .rendered, tableWidth: 600, tables: asked).revealed, [0])
+        XCTAssertTrue(Styler.style(text: text, spans: spans, selection: [NSRange(location: text.length, length: 0)], mode: .rendered, tableWidth: 600, tables: asked).revealed.isEmpty)
 
         let quoted = "> | a | b |\n> | - | - |\n> | 1 | 2 |" as NSString
         let t = try XCTUnwrap(Styler.spans(quoted as String).first { $0.kind == "table" })
@@ -426,6 +443,24 @@ final class UndoTests: XCTestCase {
         XCTAssertEqual(u.undo()?.count, 1)
         XCTAssertEqual(u.undo()?.count, 2)
         XCTAssertNil(u.undo())
+    }
+
+    /// A table moved is two changes, one with newlines; a cell's typing may
+    /// shift its padding. Each undoes as one step.
+    func testEditsAndCellTypingUndoWhole() {
+        var u = OwnUndo()
+        let t0 = Date()
+        u.record(TextChange(from: 0, to: 0, insert: "x"), in: "", now: t0)
+        u.beginEdit()
+        u.record(TextChange(from: 20, to: 20, insert: "\n| a |\n| - |"), in: ("x" + String(repeating: " ", count: 30)) as NSString, now: t0)
+        u.record(TextChange(from: 2, to: 10, insert: ""), in: ("x" + String(repeating: " ", count: 40)) as NSString, now: t0)
+        u.endEdit()
+        XCTAssertEqual(u.undo()?.count, 2)
+        XCTAssertEqual(u.undo()?.count, 1)
+        u.joinTyping = true
+        u.record(TextChange(from: 2, to: 3, insert: "r"), in: "| new |", now: t0)
+        u.record(TextChange(from: 7, to: 7, insert: "o"), in: "| nrw    |", now: t0.addingTimeInterval(0.1))
+        XCTAssertEqual(u.undo()?.count, 2)
     }
 }
 

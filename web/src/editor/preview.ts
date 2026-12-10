@@ -1,11 +1,5 @@
 import { syntaxTree } from "@codemirror/language";
-import {
-  type EditorState,
-  type Extension,
-  RangeSet,
-  StateField,
-  type Transaction,
-} from "@codemirror/state";
+import { type EditorState, type Extension, RangeSet } from "@codemirror/state";
 import {
   Decoration,
   type DecorationSet,
@@ -16,6 +10,7 @@ import {
 import type { SyntaxNode } from "@lezer/common";
 import { caretStops } from "./caret";
 import { listDepth } from "./spans";
+import { inGrid, tables } from "./table";
 import {
   BulletWidget,
   CheckboxWidget,
@@ -23,7 +18,6 @@ import {
   FileWidget,
   ImageWidget,
   RuleWidget,
-  TableWidget,
   type WidgetContext,
 } from "./widgets";
 
@@ -76,7 +70,9 @@ function build(view: EditorView, ctx: WidgetContext): Built {
   // Markers reveal only while the note is being edited: an unfocused page
   // (just opened, or read from the margins) stays clean. The find line counts
   // as editing, so a match inside a link's address is seen, not just selected.
-  const live = view.hasFocus || view.dom.contains(view.root.activeElement);
+  // A table's cell doesn't: the note's caret waits outside the table.
+  const active = view.root.activeElement;
+  const live = view.hasFocus || (view.dom.contains(active) && !inGrid(active));
   const touched = (from: number, to: number) => live && touches(state, from, to);
   const anyTouched = (ranges: Range[]) => live && anyTouch(state, ranges);
   const items: Item[] = [];
@@ -357,7 +353,9 @@ function build(view: EditorView, ctx: WidgetContext): Built {
             return false;
           }
           case "Table":
-            return false; // drawn by the table field
+            // A grid (./table) unless its source is showing.
+            lines(node.from, node.to, "cm-md-table-source");
+            return false;
           case "HTMLBlock":
           case "HTMLTag":
             return false; // raw HTML stays literal text
@@ -404,79 +402,6 @@ export function previewPlugin(ctx: WidgetContext) {
   );
 }
 
-// ---------------------------------------------------------------- tables
-
-function parseRow(text: string): string[] {
-  let t = text.trim();
-  if (t.startsWith("|")) t = t.slice(1);
-  if (t.endsWith("|") && !t.endsWith("\\|")) t = t.slice(0, -1);
-  const cells: string[] = [];
-  let cur = "";
-  for (let i = 0; i < t.length; i++) {
-    const c = t[i];
-    if (c === "\\" && t[i + 1] === "|") {
-      cur += "|";
-      i++;
-    } else if (c === "|") {
-      cells.push(cur.trim());
-      cur = "";
-    } else cur += c;
-  }
-  cells.push(cur.trim());
-  return cells;
-}
-
-function tableDecos(state: EditorState): DecorationSet {
-  const out: ReturnType<Decoration["range"]>[] = [];
-  syntaxTree(state).iterate({
-    enter: (ref) => {
-      if (ref.name !== "Table") return;
-      const node = ref.node;
-      if (touches(state, node.from, node.to)) return false;
-      const first = state.doc.lineAt(node.from);
-      const last = state.doc.lineAt(node.to);
-      const rows: string[][] = [];
-      let align: ("left" | "center" | "right" | null)[] = [];
-      for (let n = first.number; n <= last.number; n++) {
-        const text = state.doc.line(n).text;
-        if (n === first.number + 1 && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(text)) {
-          align = parseRow(text).map((c) =>
-            c.startsWith(":") && c.endsWith(":")
-              ? "center"
-              : c.endsWith(":")
-                ? "right"
-                : c.startsWith(":")
-                  ? "left"
-                  : null,
-          );
-          continue;
-        }
-        rows.push(parseRow(text));
-      }
-      out.push(
-        Decoration.replace({ widget: new TableWidget(rows, align, node.from), block: true }).range(
-          first.from,
-          last.to,
-        ),
-      );
-      return false;
-    },
-  });
-  return Decoration.set(out, true);
-}
-
-/** Tables replace whole lines, so they come from a field, not a plugin. */
-export const tableField = StateField.define<DecorationSet>({
-  create: (s) => tableDecos(s),
-  update(value: DecorationSet, tr: Transaction) {
-    if (tr.docChanged || tr.selection || syntaxTree(tr.startState) !== syntaxTree(tr.state)) {
-      return tableDecos(tr.state);
-    }
-    return value;
-  },
-  provide: (f) => [EditorView.decorations.from(f)],
-});
-
 export function previewHandlers(onToggleTask: (view: EditorView, pos: number) => void): Extension {
   return EditorView.domEventHandlers({
     mousedown(e, view) {
@@ -494,7 +419,7 @@ export function previewHandlers(onToggleTask: (view: EditorView, pos: number) =>
 export function rendered(ctx: WidgetContext): Extension {
   return [
     previewPlugin(ctx),
-    tableField,
+    tables(),
     caretStops(),
     EditorView.editorAttributes.of({ class: "cm-md-rendered" }),
   ];

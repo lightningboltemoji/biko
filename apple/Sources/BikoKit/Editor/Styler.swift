@@ -108,9 +108,21 @@ public func centredBaseline(_ font: NSFont, line: CGFloat) -> CGFloat {
     max(0, line - (font.ascender - font.descender)) / 2 + font.ascender
 }
 
+/// How the Styler draws tables: the cell being edited, and its columns'
+/// widths when editing began; and the tables showing their source.
+public struct TableContext {
+    public var editing: (from: Int, cell: GridCell, columns: [CGFloat]?)?
+    public var revealed: Set<Int> = []
+    public init() {}
+}
+
 public struct Styled {
     public var runs: [(NSRange, [NSAttributedString.Key: Any])] = []
     public var hidden: [NSRange] = []
+    /// The tables drawn as grids, from their first line's start to their end.
+    public var grids: [Range<Int>] = []
+    /// The tables showing their source, by their first line's start.
+    public var revealed: Set<Int> = []
     /// Where a line's text starts, past its indentation, quote marks, list or
     /// task marker, or heading #s, and the spaces after them; by the line's
     /// start. A line with none isn't here.
@@ -202,7 +214,7 @@ public enum Styler {
         ]
     }
 
-    public static func style(text: NSString, spans: [Span], selection: [NSRange], mode: ViewMode, fonts: Fonts = Fonts(), tableWidth: CGFloat? = nil) -> Styled {
+    public static func style(text: NSString, spans: [Span], selection: [NSRange], mode: ViewMode, fonts: Fonts = Fonts(), tableWidth: CGFloat? = nil, tables: TableContext = TableContext()) -> Styled {
         var out = Styled()
         let full = NSRange(location: 0, length: text.length)
         let bodyFont = fonts.text()
@@ -512,14 +524,19 @@ public enum Styler {
                     markers(s, faintOnly: true)
                 }
             case "table":
-                if !touches(selection, s.from, s.to),
-                   let grid = TableGrid(text: text, from: s.from, to: s.to, width: tableWidth ?? Console.column - 10) {
+                // The source shows for a selection that ends inside the
+                // table, as find and undo leave one, and for as long as the
+                // selection stays on a table asked to show it.
+                let first = lineStart(s.from)
+                let inside = selection.contains { r in [r.location, NSMaxRange(r)].contains { $0 > first && $0 < s.to } }
+                let source = inside || (tables.revealed.contains(first) && touches(selection, first, s.to))
+                let edit = tables.editing.flatMap { $0.from == first ? $0 : nil }
+                if !source,
+                   let grid = TableGrid(text: text, from: s.from, to: s.to, width: tableWidth ?? Console.column - 10, editing: edit?.cell, frozen: edit?.columns) {
                     // The grid on the first line, which is as tall; the rest
-                    // of the source takes no room. Hidden, but not atomic: a
-                    // caret that lands in it reveals the source.
-                    let first = lineStart(s.from)
+                    // of the source takes no room.
+                    out.grids.append(first..<s.to)
                     block(at: first).table = grid
-                    out.runs.append((r(first, s.to), [.font: NSFont.systemFont(ofSize: 0.01), .foregroundColor: NSColor.clear, .bikoHidden: true, .kern: 0]))
                     var pos = NSMaxRange(text.lineRange(for: NSRange(location: first, length: 0)))
                     while pos < s.to {
                         let line = text.lineRange(for: NSRange(location: pos, length: 0))
@@ -528,11 +545,21 @@ public enum Styler {
                         pos = NSMaxRange(line)
                     }
                 } else {
+                    if source { out.revealed.insert(first) }
                     add(s.from, s.to, [.font: codeFont, .paragraphStyle: codePara(0), .baselineOffset: baseline(codeFont, line: 24)])
                 }
             default:
                 break
             }
+        }
+
+        // A grid's source hides after everything else, so the styles of
+        // what's in its cells don't show through.
+        for g in out.grids {
+            out.runs.append((r(g.lowerBound, g.upperBound), [
+                .font: NSFont.systemFont(ofSize: 0.01), .foregroundColor: NSColor.clear, .bikoHidden: true, .kern: 0,
+                .strikethroughStyle: 0, .underlineStyle: 0,
+            ]))
         }
 
         // A blank line between blocks is half a line (not inside code). The
