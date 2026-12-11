@@ -154,7 +154,8 @@ final class BlockFragment: NSTextLayoutFragment {
             let y0 = box.minY.rounded(), y1 = box.maxY.rounded()
             let rect = ctx.convertToUserSpace(CGRect(x: box.minX, y: y0, width: box.width, height: y1 - y0))
             let top: CGFloat = code.first ? 6 : 0, bottom: CGFloat = code.last ? 6 : 0
-            fillCode(rect, .init(topLeading: top, bottomLeading: bottom, bottomTrailing: bottom, topTrailing: top), in: ctx)
+            // Square beside a quote's bar.
+            fillCode(rect, .init(topLeading: info.quote ? 0 : top, bottomLeading: info.quote ? 0 : bottom, bottomTrailing: bottom, topTrailing: top), in: ctx)
         }
         drawInlineCode(at: point, in: ctx)
         super.draw(at: point, in: ctx)

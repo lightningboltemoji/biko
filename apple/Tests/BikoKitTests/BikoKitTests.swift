@@ -416,6 +416,24 @@ final class MarkdownTests: XCTestCase {
         }
     }
 
+    /// A quote's fences are hidden, and take no room, as any others are.
+    func testFencesInAQuoteFold() throws {
+        let doc = "> a\n>\n> ```js\n> x\n> ```\n\nb" as NSString
+        let storage = NSTextStorage(string: doc as String)
+        Styler.style(text: doc, spans: Styler.spans(doc as String), selection: [], mode: .rendered).apply(to: storage)
+        let height = { (at: Int) in (storage.attribute(.paragraphStyle, at: at, effectiveRange: nil) as? NSParagraphStyle)?.maximumLineHeight ?? 0 }
+        let open = doc.range(of: "```js").location, close = doc.range(of: "```", options: .backwards).location
+        for at in [open, close] {
+            XCTAssertNotNil(storage.attribute(.bikoHidden, at: at, effectiveRange: nil))
+            XCTAssertLessThan(height(at), 1)
+            XCTAssertEqual((storage.attribute(.bikoBlock, at: at, effectiveRange: nil) as? BlockInfo)?.quote, true, "its bar goes on")
+        }
+        let x = doc.range(of: "x").location
+        XCTAssertGreaterThan(height(x), 20)
+        let code = (storage.attribute(.bikoBlock, at: x, effectiveRange: nil) as? BlockInfo)?.code
+        XCTAssertTrue(code?.first == true && code?.last == true)
+    }
+
     /// A blank line between blocks is half height, but a caret on it is as
     /// tall as on a line of text; and the empty line that ends a note sits
     /// where what's typed there will, after a full layout too.

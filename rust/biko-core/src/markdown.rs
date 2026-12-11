@@ -76,6 +76,19 @@ fn line_end(text: &str, at: usize) -> usize {
     text[at..].find('\n').map_or(text.len(), |i| at + i)
 }
 
+/// Past a line's marks for `depth` quotes, and the space after each.
+fn past_quotes(text: &str, mut at: usize, depth: usize) -> usize {
+    let b = text.as_bytes();
+    for _ in 0..depth {
+        let mark = at + run(text, at, b' ');
+        if b.get(mark) != Some(&b'>') {
+            break;
+        }
+        at = mark + 1 + usize::from(b.get(mark + 1) == Some(&b' '));
+    }
+    at
+}
+
 fn run(text: &str, at: usize, ch: u8) -> usize {
     text.as_bytes()[at..].iter().take_while(|&&b| b == ch).count()
 }
@@ -320,6 +333,7 @@ pub fn spans(text: &str) -> Vec<Span> {
     // Plain text outside links, images and code blocks, merged where it
     // touches (pulldown-cmark splits it at characters like `_`), for bare URLs.
     let mut quiet = 0; // inside a link, an image or a code block
+    let mut quotes = 0;
     let mut runs: Vec<(usize, usize)> = Vec::new();
     let mut items: Vec<Item> = Vec::new();
     let mut code: Vec<(usize, usize)> = Vec::new();
@@ -332,6 +346,8 @@ pub fn spans(text: &str) -> Vec<Span> {
                 code.push((s, e));
             }
             Event::End(TagEnd::Link | TagEnd::Image | TagEnd::CodeBlock) => quiet -= 1,
+            Event::Start(Tag::BlockQuote(_)) => quotes += 1,
+            Event::End(TagEnd::BlockQuote(_)) => quotes -= 1,
             Event::Text(_) if quiet == 0 => match runs.last_mut() {
                 Some(last) if last.1 == s => last.1 = e,
                 _ => runs.push((s, e)),
@@ -498,6 +514,7 @@ pub fn spans(text: &str) -> Vec<Span> {
                 let end = trim_end(text, s, e);
                 let first_end = line_end(text, s).min(end);
                 let last_start = text[..end].rfind('\n').map_or(s, |i| i + 1).max(s);
+                let last_start = past_quotes(text, last_start, quotes).min(end);
                 let mut marks = vec![(u(s), u(first_end))];
                 let last = text[last_start..end].trim();
                 if last_start > s && (last.starts_with("```") || last.starts_with("~~~")) {

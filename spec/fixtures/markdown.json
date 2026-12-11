@@ -17,6 +17,7 @@
   { "name": "task done", "text": "- [x] paid", "spans": [{ "kind": "task", "checked": true, "level": 1, "from": 0, "to": 10, "marks": [[0, 6]] }] },
   { "name": "quote", "text": "> one\n> two", "spans": [{ "kind": "quote", "from": 0, "to": 11, "marks": [[0, 2], [6, 8]] }] },
   { "name": "fenced code", "text": "```rust\nfn x() {}\n```", "spans": [{ "kind": "codeblock", "lang": "rust", "from": 0, "to": 21, "marks": [[0, 7], [18, 21]] }] },
+  { "name": "fenced code in a quote", "text": "> ```js\n> x\n>\n> ```", "spans": [{ "kind": "quote", "from": 0, "to": 19, "marks": [[0, 2], [8, 10], [12, 13], [14, 16]] }, { "kind": "codeblock", "lang": "js", "from": 2, "to": 19, "marks": [[2, 7], [16, 19]] }] },
   { "name": "indented code", "text": "a\n\n    one\n\n      two\n\nb", "spans": [{ "kind": "codeblock", "from": 7, "to": 21, "marks": [] }] },
   { "name": "indented code in a list", "text": "- a\n\n      one\n      two", "spans": [{ "kind": "bullet", "level": 1, "from": 0, "to": 3, "marks": [[0, 2]] }, { "kind": "codeblock", "from": 11, "to": 24, "marks": [] }] },
   { "name": "rule", "text": "a\n\n---\n\nb", "spans": [{ "kind": "rule", "from": 3, "to": 6, "marks": [[3, 6]] }] },

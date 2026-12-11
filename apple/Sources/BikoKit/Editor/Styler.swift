@@ -378,6 +378,8 @@ public enum Styler {
         /// Where a line's quote marks end, so a list item inside a quote
         /// hides only its own indentation.
         var quoteEnds: [Int: Int] = [:]
+        /// The lines of hidden fences, which in a quote still draw its bar.
+        var folded: Set<Int> = []
         /// A list item's marker sits in a column `Console.listMark` wide and
         /// the source's indentation is hidden, so a revealed marker hangs left
         /// of the text and the text never moves.
@@ -530,6 +532,7 @@ public enum Styler {
                 }
                 // A hidden fence takes no line of its own.
                 if !revealed {
+                    folded.formUnion(fenceLines)
                     for start in fenceLines {
                         out.runs.append((text.lineRange(for: NSRange(location: start, length: 0)), [.paragraphStyle: paragraph(line: 0.5), .baselineOffset: 0]))
                     }
@@ -599,6 +602,10 @@ public enum Styler {
         for (start, b) in blocks {
             let line = text.lineRange(for: NSRange(location: start, length: 0))
             let p: NSMutableParagraphStyle
+            if folded.contains(start) {
+                out.runs.append((line, [.bikoBlock: b]))
+                continue
+            }
             if let table = b.table {
                 p = NSMutableParagraphStyle()
                 p.minimumLineHeight = table.height

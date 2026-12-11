@@ -25,8 +25,25 @@ import {
   type SelectionRange,
 } from "@codemirror/state";
 import { type Command, keymap } from "@codemirror/view";
+import type { SyntaxNode } from "@lezer/common";
 
 const MARKS = new Set(["QuoteMark", "ListMark", "TaskMarker", "HeaderMark"]);
+
+/** Past a quote's mark and the spaces hidden with it: all of them, or before
+ *  code just the one that's the mark's, as the rest are the code's. */
+export function quoteMarkEnd(state: EditorState, mark: SyntaxNode): number {
+  const line = state.doc.lineAt(mark.from);
+  const next = mark.nextSibling;
+  const code =
+    /^(FencedCode|CodeBlock)$/.test(mark.parent?.name ?? "") ||
+    (next?.name === "CodeBlock" && next.from <= line.to);
+  let end = mark.to;
+  while (end < line.to && state.sliceDoc(end, end + 1) === " ") {
+    end++;
+    if (code) break;
+  }
+  return end;
+}
 
 /** Past the line's indentation, quote, list or task marker, or heading #s, and the spaces after each. */
 export function textStart(state: EditorState, line: Line): number {
@@ -39,6 +56,10 @@ export function textStart(state: EditorState, line: Line): number {
       // A setext heading's underline is a line of its own, not markers before text.
       if (n.name === "HeaderMark" && !n.node.parent?.name.startsWith("ATX")) return;
       if (!/^[ \t]*$/.test(state.sliceDoc(end, n.from))) return;
+      if (n.name === "QuoteMark") {
+        end = quoteMarkEnd(state, n.node);
+        return;
+      }
       end = n.to;
       while (end < line.to && state.sliceDoc(end, end + 1) === " ") end++;
     },

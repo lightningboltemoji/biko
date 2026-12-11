@@ -210,10 +210,11 @@ export function spans(text: string): Span[] {
         case "FencedCode": {
           const end = trimEnd(text, n.from, n.to);
           const firstEnd = Math.min(lineEnd(text, n.from), end);
-          const lastStart = Math.max(n.from, text.lastIndexOf("\n", end - 1) + 1);
+          const lastLine = Math.max(n.from, text.lastIndexOf("\n", end - 1) + 1);
+          const quote = kids(n, "QuoteMark").findLast((m) => m.from >= lastLine);
+          const lastStart = quote ? quote.to + (text[quote.to] === " " ? 1 : 0) : lastLine;
           const marks: [number, number][] = [[n.from, firstEnd]];
-          if (lastStart > n.from && /^\s*(`{3,}|~{3,})\s*$/.test(text.slice(lastStart, end)))
-            marks.push([lastStart, end]);
+          if (kids(n, "CodeMark").length > 1) marks.push([lastStart, end]);
           const info = kids(n, "CodeInfo")[0];
           out.push({
             kind: "codeblock",

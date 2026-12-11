@@ -8,7 +8,7 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
-import { caretStops } from "./caret";
+import { caretStops, quoteMarkEnd } from "./caret";
 import { listDepth } from "./spans";
 import { inGrid, tables } from "./table";
 import {
@@ -111,6 +111,14 @@ function build(view: EditorView, ctx: WidgetContext): Built {
       const ends = [cls, n === a && first, n === b && last].filter(Boolean);
       items.push({ from: l.from, to: l.from, deco: lineCls(ends.join(" ")) });
     }
+  };
+
+  const quoteMark = (mark: SyntaxNode) => {
+    const end = quoteMarkEnd(state, mark);
+    if (touched(mark.from, end)) {
+      add(mark.from, mark.to, markCls("cm-md-marker cm-md-quotemark"));
+      addHidden(mark.to, end);
+    } else addHidden(mark.from, end);
   };
 
   const tree = syntaxTree(state);
@@ -310,14 +318,9 @@ function build(view: EditorView, ctx: WidgetContext): Built {
             lines(node.from, node.to, "cm-md-quote", "cm-md-quote-first");
             return;
           }
-          case "QuoteMark": {
-            const end = skipSpaces(state, node.to, state.doc.lineAt(node.from).to);
-            if (touched(node.from, end)) {
-              add(node.from, node.to, markCls("cm-md-marker cm-md-quotemark"));
-              addHidden(node.to, end);
-            } else addHidden(node.from, end);
+          case "QuoteMark":
+            quoteMark(node);
             return;
-          }
           case "FencedCode": {
             lines(
               node.from,
@@ -337,12 +340,12 @@ function build(view: EditorView, ctx: WidgetContext): Built {
                 Decoration.replace({ widget: new FenceWidget(lang) }),
               );
             }
-            if (
-              last.number !== first.number &&
-              /^\s*(`{3,}|~{3,})\s*$/.test(last.text) &&
-              !touched(last.from, last.to)
-            ) {
-              addHidden(last.from, last.to);
+            const quotes = children(node, "QuoteMark");
+            quotes.forEach(quoteMark);
+            const closed = children(node, "CodeMark").length > 1;
+            if (closed && !touched(last.from, last.to)) {
+              const quote = quotes.findLast((m) => m.from >= last.from);
+              addHidden(quote ? quoteMarkEnd(state, quote) : last.from, last.to);
               line(last.from, "cm-md-fence-folded");
             }
             return false;
@@ -355,6 +358,7 @@ function build(view: EditorView, ctx: WidgetContext): Built {
               "cm-md-codeblock-first",
               "cm-md-codeblock-last",
             );
+            children(node, "QuoteMark").forEach(quoteMark);
             return false;
           }
           case "HorizontalRule": {
