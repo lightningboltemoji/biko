@@ -395,6 +395,27 @@ final class MarkdownTests: XCTestCase {
         }
     }
 
+    /// Indented code is a block like a fenced one, its first line's indent as
+    /// wide as the others'.
+    func testIndentedCodeIsABlock() throws {
+        for (doc, first, last) in [("a\n\n    one\n    two\n\nb", 3, 11), ("> a\n>\n>     one\n>     two", 6, 16)] {
+            let storage = NSTextStorage(string: doc)
+            Styler.style(text: doc as NSString, spans: Styler.spans(doc), selection: [], mode: .rendered).apply(to: storage)
+            let code = { (at: Int) in (storage.attribute(.bikoBlock, at: at, effectiveRange: nil) as? BlockInfo)?.code }
+            XCTAssertEqual(code(first)?.first, true, doc)
+            XCTAssertEqual(code(last)?.last, true, doc)
+            for word in ["one", "two"] {
+                let start = (doc as NSString).range(of: word).location
+                for at in (start - 4)..<(start + 3) {
+                    XCTAssertEqual(storage.attribute(.font, at: at, effectiveRange: nil) as? NSFont, Console.mono(Console.codeSize), "\(doc) \(at)")
+                }
+                guard doc.hasPrefix(">") else { continue }
+                let mark = storage.attribute(.font, at: start - 6, effectiveRange: nil) as? NSFont
+                XCTAssertLessThan(mark?.pointSize ?? 99, 1, "the quote's hidden mark takes no room, \(word)")
+            }
+        }
+    }
+
     /// A blank line between blocks is half height, but a caret on it is as
     /// tall as on a line of text; and the empty line that ends a note sits
     /// where what's typed there will, after a full layout too.

@@ -17,6 +17,8 @@
   { "name": "task done", "text": "- [x] paid", "spans": [{ "kind": "task", "checked": true, "level": 1, "from": 0, "to": 10, "marks": [[0, 6]] }] },
   { "name": "quote", "text": "> one\n> two", "spans": [{ "kind": "quote", "from": 0, "to": 11, "marks": [[0, 2], [6, 8]] }] },
   { "name": "fenced code", "text": "```rust\nfn x() {}\n```", "spans": [{ "kind": "codeblock", "lang": "rust", "from": 0, "to": 21, "marks": [[0, 7], [18, 21]] }] },
+  { "name": "indented code", "text": "a\n\n    one\n\n      two\n\nb", "spans": [{ "kind": "codeblock", "from": 7, "to": 21, "marks": [] }] },
+  { "name": "indented code in a list", "text": "- a\n\n      one\n      two", "spans": [{ "kind": "bullet", "level": 1, "from": 0, "to": 3, "marks": [[0, 2]] }, { "kind": "codeblock", "from": 11, "to": 24, "marks": [] }] },
   { "name": "rule", "text": "a\n\n---\n\nb", "spans": [{ "kind": "rule", "from": 3, "to": 6, "marks": [[3, 6]] }] },
   { "name": "table", "text": "| a | b |\n| - | - |\n| 1 | 2 |", "spans": [{ "kind": "table", "from": 0, "to": 29, "marks": [] }] },
   { "name": "raw html stays text", "text": "<b>bold</b>", "spans": [] },

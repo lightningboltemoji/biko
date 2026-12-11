@@ -87,7 +87,7 @@ Offsets are UTF-16 code units into `text`. Spans are compared as a set, sorted b
 | `url`           | A bare URL or email address (GFM's extended autolinks, as Lezer's GFM extension finds them) | none | `url`: `https://` added before `www.`, `mailto:` before an email address |
 | `bullet`, `ordered`, `task` | The item's first line                  | The marker and the space after it (for a task, through `] `) | `level` (1 in a top-level list, 2 in a list inside it…), `checked` |
 | `quote`         | The blockquote                                     | Each line's `>` and the space after it     |            |
-| `codeblock`     | Opening fence to closing fence                     | The two fence lines                        | `lang`     |
+| `codeblock`     | Opening fence to closing fence; for indented code, its text, from past the first line's indent | The two fence lines; none for indented code | `lang`, if fenced |
 | `rule`          | The rule line                                      | The same range                             |            |
 | `table`         | The table                                          | none                                       |            |
 

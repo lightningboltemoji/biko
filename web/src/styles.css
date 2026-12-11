@@ -1504,11 +1504,13 @@ body {
 }
 .cm-md-rendered .cm-md-codeblock-first {
   padding-top: 8px !important;
-  border-radius: 6px 6px 0 0;
+  border-start-start-radius: 6px;
+  border-start-end-radius: 6px;
 }
 .cm-md-rendered .cm-md-codeblock-last {
   padding-bottom: 8px !important;
-  border-radius: 0 0 6px 6px;
+  border-end-start-radius: 6px;
+  border-end-end-radius: 6px;
 }
 .cm-md-rendered .cm-md-codeblock.cm-md-fence-folded {
   line-height: 1.2;

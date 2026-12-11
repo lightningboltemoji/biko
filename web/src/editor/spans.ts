@@ -224,6 +224,9 @@ export function spans(text: string): Span[] {
           });
           return false;
         }
+        case "CodeBlock":
+          out.push({ kind: "codeblock", from: n.from, to: trimEnd(text, n.from, n.to), marks: [] });
+          return false;
         case "HorizontalRule":
           out.push({ kind: "rule", from: n.from, to: n.to, marks: [[n.from, n.to]] });
           return false;

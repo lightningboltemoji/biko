@@ -108,8 +108,8 @@ function build(view: EditorView, ctx: WidgetContext): Built {
     const b = state.doc.lineAt(to).number;
     for (let n = a; n <= b; n++) {
       const l = state.doc.line(n);
-      const extra = n === a && first ? ` ${first}` : n === b && last ? ` ${last}` : "";
-      items.push({ from: l.from, to: l.from, deco: lineCls(cls + extra) });
+      const ends = [cls, n === a && first, n === b && last].filter(Boolean);
+      items.push({ from: l.from, to: l.from, deco: lineCls(ends.join(" ")) });
     }
   };
 
@@ -348,7 +348,13 @@ function build(view: EditorView, ctx: WidgetContext): Built {
             return false;
           }
           case "CodeBlock": {
-            lines(node.from, node.to, "cm-md-codeblock cm-md-indented");
+            lines(
+              node.from,
+              node.to,
+              "cm-md-codeblock",
+              "cm-md-codeblock-first",
+              "cm-md-codeblock-last",
+            );
             return false;
           }
           case "HorizontalRule": {

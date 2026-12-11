@@ -480,7 +480,7 @@ public enum Styler {
             case "bullet", "ordered", "task":
                 listItem(s)
             case "quote":
-                add(s.from, s.to, [.font: fonts.text(italic: true)])
+                add(s.from, s.to, [.foregroundColor: Palette.muted])
                 for (i, m) in s.marks.enumerated() where m.count == 2 {
                     let b = block(at: m[0])
                     b.quote = true
@@ -494,13 +494,12 @@ public enum Styler {
                         let gap: CGFloat = 5
                         add(m[0], m[0] + 1, [.foregroundColor: Palette.marker, .kern: gap])
                         hide(m[0] + 1, m[1])
-                        b.lead += width(text.substring(with: r(m[0], m[0] + 1)), fonts.text(italic: true)) + gap
+                        b.lead += width(text.substring(with: r(m[0], m[0] + 1)), bodyFont) + gap
                     } else {
                         hide(m[0], m[1])
                     }
                 }
             case "codeblock":
-                add(s.from, s.to, [.font: codeFont, .baselineOffset: baseline(codeFont, line: 24)])
                 let fences = s.marks.filter { $0.count == 2 }
                 let revealed = fences.contains { touches(selection, $0[0], $0[1]) }
                 let fenceLines = Set(fences.map { lineStart($0[0]) })
@@ -512,6 +511,14 @@ public enum Styler {
                     let line = text.lineRange(for: NSRange(location: pos, length: 0))
                     let end = line.location + line.length
                     guard end > pos else { break }
+                    // An indented block's span starts past its first line's
+                    // indent, which is as wide as the other lines'. A quote's
+                    // marks before the code keep their own style.
+                    let marked = max(line.location, quoteEnds[line.location] ?? 0)
+                    let indent = text.substring(with: r(marked, pos)).allSatisfy { $0 == " " || $0 == "\t" }
+                    add(indent ? marked : pos, min(end, s.to), [
+                        .font: codeFont, .foregroundColor: Palette.text, .baselineOffset: baseline(codeFont, line: 24),
+                    ])
                     if revealed || !fenceLines.contains(line.location) { lines.append(line.location) }
                     pos = end
                 }

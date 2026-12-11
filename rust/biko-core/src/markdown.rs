@@ -507,6 +507,10 @@ pub fn spans(text: &str) -> Vec<Span> {
                 sp.lang = Some(lang.to_string());
                 out.push(sp);
             }
+            Event::Start(Tag::CodeBlock(CodeBlockKind::Indented)) => {
+                let end = trim_end(text, s, e);
+                out.push(Span::new(SpanKind::Codeblock, u(s), u(end), Vec::new()));
+            }
             Event::Rule => {
                 let end = trim_end(text, s, e);
                 out.push(Span::new(SpanKind::Rule, u(s), u(end), vec![(u(s), u(end))]));
