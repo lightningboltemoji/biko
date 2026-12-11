@@ -503,12 +503,15 @@ final class TableEditor: NSObject, NSTextViewDelegate {
         }
     }
 
-    func moveTable(_ from: Int, to target: Int) {
+    /// Where the table starts once moved, or nil if it couldn't be.
+    @discardableResult
+    func moveTable(_ from: Int, to target: Int) -> Int? {
         guard controller.canWrite, let t = table(at: from),
               let json = mdTableMove(text: textView.string, from: UInt32(t.from), to: UInt32(t.to), target: UInt32(target)),
-              let edit = decodeJSON(Edit.self, json) else { return }
+              let edit = decodeJSON(Edit.self, json) else { return nil }
         finish(focus: false)
         controller.applyEdit(edit.changes, select: nil)
+        return edit.anchor
     }
 
     /// Where a caret on a grid's edge goes instead: to the line beside it.
@@ -780,6 +783,10 @@ final class TableChrome: NSView {
             editor.finish(focus: false)
             if editor.apply(s.from, ["op": "insertColumn", "at": s.grid.model.align.count]) { editor.start(s.from, GridCell(row: 0, col: s.grid.model.align.count)) }
         case let .handle(kind):
+            // The handles stay with this table and cell through a drag,
+            // though the edit that was showing them ends.
+            table = s.from
+            cell = s.cell
             let index = kind == .row ? s.cell?.row ?? 0 : kind == .column ? s.cell?.col ?? 0 : 0
             track(kind, index: index, from: s.from, event: event)
         }
@@ -822,10 +829,14 @@ final class TableChrome: NSView {
             return
         }
         guard let target else { return }
+        // The handles go with what moved.
         switch kind {
-        case .row: editor.apply(from, ["op": "moveRow", "from": index, "to": target])
-        case .column: editor.apply(from, ["op": "moveColumn", "from": index, "to": target])
-        case .table: editor.moveTable(from, to: target)
+        case .row:
+            if editor.apply(from, ["op": "moveRow", "from": index, "to": target]), let c = cell { cell = GridCell(row: target, col: c.col) }
+        case .column:
+            if editor.apply(from, ["op": "moveColumn", "from": index, "to": target]), let c = cell { cell = GridCell(row: c.row, col: target) }
+        case .table:
+            if let at = editor.moveTable(from, to: target) { table = at }
         }
     }
 

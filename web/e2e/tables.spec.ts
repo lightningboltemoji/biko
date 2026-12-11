@@ -157,6 +157,10 @@ test("rows, columns and the table from their handles", async ({ browser }) => {
   expect(await shown(page)).toContain(
     "| --- | --: |\n| Bob | dev |\n| Ann | **lead** |\n| Ada |     |",
   );
+  // Its handle goes with it, and stays for the pointer left beside it.
+  await expect(handle("row")).toHaveAttribute("data-index", "1");
+  await page.waitForTimeout(400);
+  await expect(grid).toHaveClass(/is-hover/);
 
   // The table's own menu shows its markdown until the caret leaves it.
   await handle("table").click();

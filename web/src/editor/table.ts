@@ -242,7 +242,10 @@ class GridView {
   frozen = false;
   /** Rebuilding the DOM, which can take the focus from the cell being edited. */
   quiet = false;
+  /** The cell the handles are beside, while the pointer is near the grid. */
   hover: { row: number; col: number } | null = null;
+  /** Following the pointer, which came onto the grid and hasn't gone far. */
+  near = false;
   unhover = 0;
   menuOpen = false;
   dragging = false;
@@ -303,20 +306,7 @@ class GridView {
     queueMicrotask(() => this.syncGap());
 
     this.dom.addEventListener("mousedown", (e) => this.onMouseDown(e));
-    this.dom.addEventListener("pointermove", (e) => this.onHover(e));
-    // The handles sit outside the table: the pointer has a moment to reach them.
-    this.dom.addEventListener("pointerenter", () => {
-      window.clearTimeout(this.unhover);
-      this.dom.classList.add("is-hover");
-    });
-    this.dom.addEventListener("pointerleave", () => {
-      window.clearTimeout(this.unhover);
-      this.unhover = window.setTimeout(() => {
-        this.hover = null;
-        this.dom.classList.remove("is-hover");
-        this.place();
-      }, 300);
-    });
+    this.dom.addEventListener("pointerenter", this.onPointer);
     for (const [h, kind] of [
       [this.rowHandle, "row"],
       [this.colHandle, "col"],
@@ -445,6 +435,8 @@ class GridView {
 
   destroy() {
     live.delete(this);
+    window.removeEventListener("pointermove", this.onPointer);
+    window.clearTimeout(this.unhover);
     const e = this.editing;
     if (!e || document.activeElement !== e.input) return;
     // The grid went (raw view, say) while a cell was being edited: the caret
@@ -753,15 +745,65 @@ class GridView {
     this.start(row, col, { at: offsetAt(td, e.clientX, e.clientY) });
   }
 
-  onHover(e: PointerEvent) {
+  /** The pointer, followed from the window once it's come onto the grid. As
+   *  on the Mac, within reach of the grid counts as on it: the handles sit
+   *  beside it, and a drag drops the pointer there. */
+  onPointer = (e: PointerEvent) => {
     if (this.dragging) return;
-    const td = (e.target as HTMLElement).closest("td, th") as HTMLTableCellElement | null;
-    if (!td) return;
-    const row = (td.parentElement as HTMLTableRowElement).rowIndex;
-    const col = td.cellIndex;
-    if (this.hover?.row === row && this.hover.col === col) return;
-    this.hover = { row, col };
+    if (!this.near) {
+      this.near = true;
+      this.dom.classList.add("is-hover");
+      window.addEventListener("pointermove", this.onPointer);
+    }
+    const handle = (e.target as Element).closest?.(".cm-md-table-handle, .cm-md-table-add");
+    const on = !!handle && this.dom.contains(handle);
+    const at = on ? this.hover : this.cellNear(e.clientX, e.clientY);
+    if (!at && !on) {
+      // A moment to come back, as from overshooting a handle.
+      this.unhover ||= window.setTimeout(() => {
+        this.unhover = 0;
+        if (!this.menuOpen) this.far();
+      }, 300);
+      return;
+    }
+    window.clearTimeout(this.unhover);
+    this.unhover = 0;
+    if (!at || (this.hover?.row === at.row && this.hover.col === at.col)) return;
+    this.hover = at;
     this.place();
+  };
+
+  /** The pointer's gone: so are the handles, but for a cell being edited. */
+  far() {
+    this.near = false;
+    window.removeEventListener("pointermove", this.onPointer);
+    this.hover = null;
+    this.dom.classList.remove("is-hover");
+    this.place();
+  }
+
+  /** The cell beside a point on the grid or within reach of it, or null. Off
+   *  the grid's side the row is the one level with it and the column stays;
+   *  above or below, the other way round. */
+  cellNear(x: number, y: number): { row: number; col: number } | null {
+    const rows = [...(this.table.tBodies[0]?.rows ?? [])];
+    const first = rows[0];
+    const last = rows[rows.length - 1];
+    if (!first || !last) return null;
+    const box = this.scroll.getBoundingClientRect();
+    const top = first.getBoundingClientRect().top;
+    const bottom = last.getBoundingClientRect().bottom;
+    if (x < box.left - 24 || x > box.right + 24 || y < top - 16 || y > bottom + 16) return null;
+    let row = this.hover?.row ?? 0;
+    if (y >= top && y < bottom) row = rows.findLastIndex((r) => r.getBoundingClientRect().top <= y);
+    let col = this.hover?.col ?? 0;
+    if (x >= box.left && x < box.right) {
+      col = Math.max(
+        0,
+        [...first.cells].findLastIndex((c) => c.getBoundingClientRect().left <= x),
+      );
+    }
+    return { row: Math.min(row, rows.length - 1), col: Math.min(col, first.cells.length - 1) };
   }
 
   /** The handles beside the row and column pointed at, or being edited. */
@@ -993,12 +1035,16 @@ class GridView {
       },
       end: (ok) => {
         end();
-        if (ok && to >= 0)
-          this.apply(
-            kind === "row"
-              ? { op: "moveRow", from: index, to }
-              : { op: "moveColumn", from: index, to },
-          );
+        if (!ok || to < 0) return;
+        const op: Op =
+          kind === "row"
+            ? { op: "moveRow", from: index, to }
+            : { op: "moveColumn", from: index, to };
+        // The handles go with what moved.
+        if (this.apply(op) && this.hover) {
+          this.hover = kind === "row" ? { ...this.hover, row: to } : { ...this.hover, col: to };
+          this.place();
+        }
       },
     };
   }
