@@ -329,11 +329,12 @@ final class PeersOverlay: NSView {
     }
 }
 
-/// Keeps a selection's highlight in the text column. The container reaches
-/// `Console.hang` past the column on both sides, for markers that hang and
-/// the raw view's line numbers, and TextKit fills a selected line out to the
-/// container's edges: over the numbers. Only a heading's revealed #s, which
-/// hang left of the column, are highlighted out there.
+/// Keeps a selection's highlight in the text column, as the web's
+/// selection.ts draws it. The container reaches `Console.hang` past the column
+/// on both sides, for markers that hang and the raw view's line numbers, and
+/// TextKit fills a selected line out to the container's edges: over the
+/// numbers. Only revealed markers that hang left of the column (a heading's
+/// #s, a task's "- [ ]") are highlighted out there.
 ///
 /// Also stands the caret full height on a blank line (`caret(_:at:)`).
 final class ColumnLayoutManager: NSTextLayoutManager {
@@ -349,15 +350,42 @@ final class ColumnLayoutManager: NSTextLayoutManager {
             }
             return
         }
+        // The text view asks for no ranges, so this goes by where segments are.
+        var row = CGRect.null
         super.enumerateTextSegments(in: textRange, type: type, options: options) { range, rect, baseline, container in
-            let lo = min(Console.hang, textStart(atY: rect.midY) ?? Console.hang)
-            let hi = container.size.width - Console.hang
-            let x0 = max(rect.minX, lo), x1 = min(rect.maxX, hi)
-            // Wholly outside the column: nothing to draw. A zero-width
-            // segment is a position, not a highlight, and stays as it is.
-            guard x1 > x0 else { return rect.width > 0 ? true : block(range, rect, baseline, container) }
-            return block(range, CGRect(x: x0, y: rect.minY, width: x1 - x0, height: rect.height), baseline, container)
+            // A zero-width segment is a position, not a highlight, and stays as it is.
+            guard rect.width > 0 else { return block(range, rect, baseline, container) }
+            let left = Console.hang + container.lineFragmentPadding
+            let right = container.size.width - left
+            let line = self.line(atY: rect.maxY - 0.5)
+            var from = rect.minX
+            if rect.maxX > right {
+                if row.minY == rect.minY {
+                    // The rest of a line, past its newline, starts after any
+                    // kerning before that (a shown ">" has some).
+                    from = min(from, row.maxX)
+                } else if row.isNull, self.startsParagraph(textRange.location) {
+                    from = min(from, left)
+                }
+            }
+            row = row.minY == rect.minY ? row.union(rect) : rect
+            // To whole points: where two lines' highlights shared a pixel, a
+            // hairline would show.
+            let y0 = rect.minY.rounded(), y1 = rect.maxY.rounded()
+            if let line, line.start < left {
+                let x0 = max(from, line.start), x1 = min(rect.maxX, left), top = max(y0, line.top.rounded())
+                if x1 > x0, y1 > top, !block(range, CGRect(x: x0, y: top, width: x1 - x0, height: y1 - top), baseline, container) { return false }
+            }
+            let x0 = max(from, left), x1 = min(rect.maxX, right)
+            guard x1 > x0, y1 > y0 else { return true }
+            return block(range, CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0), baseline, container)
         }
+    }
+
+    private func startsParagraph(_ location: NSTextLocation) -> Bool {
+        guard let tcm = textContentManager, let text = (tcm as? NSTextContentStorage)?.textStorage?.string as NSString? else { return false }
+        let at = tcm.offset(from: tcm.documentRange.location, to: location)
+        return at == 0 || (at <= text.length && text.character(at: at - 1) == 10)
     }
 
     /// A blank line between blocks is set at half height, but a caret there
@@ -386,13 +414,16 @@ final class ColumnLayoutManager: NSTextLayoutManager {
         return rect
     }
 
-    private func textStart(atY y: CGFloat) -> CGFloat? {
-        guard let frag = textLayoutFragment(for: CGPoint(x: 0, y: y)) else { return nil }
+    /// The line of text at `y`: where its first character is, and its top,
+    /// below the space a heading leaves above it. None for a table: its source
+    /// is hidden, and isn't where the grid is.
+    private func line(atY y: CGFloat) -> (start: CGFloat, top: CGFloat)? {
+        guard let frag = textLayoutFragment(for: CGPoint(x: 0, y: y)), (frag as? BlockFragment)?.info.table == nil else { return nil }
         let origin = frag.layoutFragmentFrame.origin
         for line in frag.textLineFragments {
             let b = line.typographicBounds.offsetBy(dx: origin.x, dy: origin.y)
             if y >= b.minY, y < b.maxY {
-                return b.minX + line.locationForCharacter(at: line.characterRange.location).x
+                return (b.minX + line.locationForCharacter(at: line.characterRange.location).x, b.minY)
             }
         }
         return nil

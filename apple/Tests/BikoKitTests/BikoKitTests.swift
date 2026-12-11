@@ -3,6 +3,13 @@ import Foundation
 import XCTest
 @testable import BikoKit
 
+/// Lays a note out with the editor's own fragments.
+private final class Fragments: NSObject, NSTextLayoutManagerDelegate {
+    func textLayoutManager(_ m: NSTextLayoutManager, textLayoutFragmentFor location: NSTextLocation, in element: NSTextElement) -> NSTextLayoutFragment {
+        BlockFragment.make(for: element) { _ in nil }
+    }
+}
+
 final class MarkdownTests: XCTestCase {
     struct Fixture: Decodable {
         let name: String
@@ -346,29 +353,45 @@ final class MarkdownTests: XCTestCase {
         }
     }
 
-    /// The container reaches past the column on both sides, where the raw view
-    /// numbers its lines.
+    /// Selected all through, a note is one column with no gaps, overlaps or
+    /// split pixels. The container reaches past it on both sides, where the raw
+    /// view numbers its lines; only markers that hang there are highlighted.
     @MainActor
     func testSelectionStaysInTheColumn() throws {
         let tv = MarkdownTextView.make()
+        let fragments = Fragments()
+        tv.textLayoutManager?.delegate = fragments
         tv.frame = NSRect(x: 0, y: 0, width: 900, height: 600)
-        tv.string = "# Title\n\nA paragraph long enough to wrap across the column and onto a second line, and then some more words after that.\n\nNext.\n"
-        for mode in [ViewMode.raw, .rendered] {
-            Styler.style(text: tv.string as NSString, spans: Styler.spans(tv.string), selection: [], mode: mode).apply(to: try XCTUnwrap(tv.textStorage))
+        tv.string = "# Title\n\nA paragraph long enough to wrap across the column and onto a second line, and then some more words after that.\n\n- one\n\n## Two\n\n> a\n>\n> b\n\n| h |\n| - |\n| c |\n\n```\ncode\n```\n\nNext.\n"
+        let all = NSRange(location: 0, length: (tv.string as NSString).length)
+        // The text view asks without ranges.
+        for (mode, options): (ViewMode, NSTextLayoutManager.SegmentOptions) in [(.raw, []), (.rendered, []), (.rendered, .rangeNotRequired)] {
+            Styler.style(text: tv.string as NSString, spans: Styler.spans(tv.string), selection: [all], mode: mode, tableWidth: tv.tableWidth).apply(to: try XCTUnwrap(tv.textStorage))
             let tlm = try XCTUnwrap(tv.textLayoutManager)
+            tlm.invalidateLayout(for: tlm.documentRange)
             tlm.ensureLayout(for: tlm.documentRange)
-            var rects: [CGRect] = []
-            tlm.enumerateTextSegments(in: tlm.documentRange, type: .selection, options: []) { _, rect, _, _ in
-                rects.append(rect)
+            let container = try XCTUnwrap(tv.textContainer)
+            let left = Console.hang + container.lineFragmentPadding, right = container.size.width - left
+            var column: [CGRect] = [], hanging: [CGRect] = []
+            tlm.enumerateTextSegments(in: tlm.documentRange, type: .selection, options: options) { _, rect, _, _ in
+                if rect.maxX <= left { hanging.append(rect) } else { column.append(rect) }
                 return true
             }
-            let width = try XCTUnwrap(tv.textContainer).size.width
-            XCTAssertFalse(rects.isEmpty)
-            XCTAssertTrue(rects.contains { abs($0.minX - Console.hang) < 0.5 }, "a whole line starts at the column, \(mode)")
-            for r in rects {
-                XCTAssertGreaterThanOrEqual(r.minX, Console.hang - 0.5, "\(mode)")
-                XCTAssertLessThanOrEqual(r.maxX, width - Console.hang + 0.5, "\(mode)")
+            XCTAssertEqual(hanging.count, mode == .raw ? 0 : 2, "the headings' #s, \(mode)")
+            for r in hanging { XCTAssertLessThan(r.height, 40, "no taller than its line, \(mode)") }
+            var y: CGFloat = 0, x = left
+            for r in column {
+                if r.minY != y {
+                    XCTAssertEqual(x, right, "a line is highlighted to its end, \(mode) \(r)")
+                    y = r.minY
+                    x = left
+                }
+                XCTAssertEqual(r.minX, x, "\(mode) \(r)")
+                XCTAssertEqual(r.maxY, r.maxY.rounded(), "\(mode) \(r)")
+                x = r.maxX
             }
+            let rows = Set(column.map(\.minY)).sorted()
+            XCTAssertEqual(Array(rows.dropFirst()), Array(Set(column.map(\.maxY)).sorted().dropLast()), "each row starts where one ends, \(mode)")
         }
     }
 

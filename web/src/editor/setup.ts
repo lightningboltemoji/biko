@@ -38,6 +38,7 @@ import { mdEnter, mdIndent, mdToggleTask, mdToggleWrap, mdWrapLink } from "../wa
 import { find } from "./find";
 import { linkPeek } from "./peek";
 import { previewHandlers, rendered } from "./preview";
+import { selectionColumn } from "./selection";
 import type { WidgetContext } from "./widgets";
 
 export type { ViewMode };
@@ -329,6 +330,11 @@ export const theme = EditorView.theme(
     },
     "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection":
       { backgroundColor: "color-mix(in srgb, var(--accent) 24%, transparent)" },
+    "&.cm-has-selection .cm-content ::selection": {
+      backgroundColor: "transparent",
+      // The page's would be inherited, and flatten the note's colours.
+      color: "currentcolor",
+    },
     ".cm-panels": {
       backgroundColor: "var(--page)",
       color: "var(--ink)",
@@ -357,6 +363,7 @@ export function baseExtensions(opts: {
     language(),
     history(),
     EditorView.lineWrapping,
+    selectionColumn(),
     highlightSelectionMatches(),
     find(),
     syntaxHighlighting(codeHighlight),

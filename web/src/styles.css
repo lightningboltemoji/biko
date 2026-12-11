@@ -171,6 +171,8 @@
   --ctl-hover: color-mix(in srgb, var(--page), var(--muted) 34.63%);
   --sep: color-mix(in srgb, var(--page), var(--muted) 47.81%);
   --faint: color-mix(in srgb, var(--page), var(--muted) 89.16%);
+  /* --press, laid over what's there: the note's selection is drawn behind it. */
+  --code: color-mix(in srgb, var(--muted) 10.34%, transparent);
 
   --ink2: color-mix(in srgb, var(--muted), var(--ink) 42.18%);
   --body: color-mix(in srgb, var(--muted), var(--ink) 60.67%);
@@ -1312,7 +1314,7 @@ body {
   font-family: var(--font-mono);
   font-size: 13px;
   color: var(--head);
-  background: var(--press);
+  background: var(--code);
   border-radius: 4px;
   padding: 1px 4px;
 }
@@ -1473,6 +1475,8 @@ body {
   color: var(--muted);
   padding-left: 16px !important;
   border-left: 2px solid var(--ctl);
+  /* A shown ">" is out of the flow, and may be all its line has. */
+  min-height: 1lh;
 }
 .cm-md-rendered .cm-md-quotemark {
   position: absolute;
@@ -1494,7 +1498,7 @@ body {
   font-size: 13px;
   line-height: 21px;
   color: var(--body);
-  background: var(--press);
+  background: var(--code);
   padding-left: 14px !important;
   padding-right: 14px !important;
 }
@@ -1604,6 +1608,10 @@ body {
   text-indent: 0;
   white-space: pre;
   vertical-align: baseline;
+}
+/* Not the colour code gives an atom. */
+.cm-md-rendered .cm-md-taskmark span {
+  color: inherit;
 }
 .cm-md-rendered .cm-md-olmark {
   color: var(--faint);

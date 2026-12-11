@@ -7,6 +7,7 @@ import { Annotation, EditorState, Transaction } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { editorView, rawView } from "../state/editor";
 import { blameGutter } from "./blame";
+import { selectionColumn } from "./selection";
 import { cspNonce, language, markdownKeymap, rawExtensions, theme } from "./setup";
 
 /** So a forwarded transaction isn't sent back. */
@@ -42,6 +43,7 @@ export function mountRawPane(
         language(),
         history(),
         EditorView.lineWrapping,
+        selectionColumn(),
         markdownKeymap,
         keymap.of([...historyKeymap, ...searchKeymap, ...defaultKeymap]),
         authors ? blameGutter() : [],

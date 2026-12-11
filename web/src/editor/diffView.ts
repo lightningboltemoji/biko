@@ -2,6 +2,7 @@ import { type Extension, RangeSetBuilder } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType } from "@codemirror/view";
 import type { Preview } from "../core/types";
 import { mountRendered } from "./readOnly";
+import { selectionColumn } from "./selection";
 import type { WidgetContext } from "./widgets";
 
 class Removed extends WidgetType {
@@ -45,5 +46,8 @@ export function mountVersion(
   p: Preview,
   opts: { compare: boolean; color: string | null; ctx: WidgetContext },
 ): EditorView {
-  return mountRendered(parent, p.text, opts.ctx, opts.compare ? marks(p, opts.color) : []);
+  return mountRendered(parent, p.text, opts.ctx, [
+    selectionColumn(),
+    opts.compare ? marks(p, opts.color) : [],
+  ]);
 }
