@@ -132,7 +132,7 @@ const codeHighlight = HighlightStyle.define([
   },
   { tag: [t.string, t.special(t.string), t.regexp], color: "var(--code-string)" },
   { tag: [t.number, t.bool, t.null, t.atom], color: "var(--code-number)" },
-  { tag: t.comment, color: "var(--faint)", fontStyle: "italic" },
+  { tag: t.comment, color: "var(--muted)", fontStyle: "italic" },
   { tag: [t.typeName, t.className, t.tagName], color: "var(--code-type)" },
   { tag: [t.function(t.variableName), t.function(t.propertyName)], color: "var(--code-fn)" },
   { tag: [t.propertyName, t.attributeName, t.operator], color: "var(--ink2)" },

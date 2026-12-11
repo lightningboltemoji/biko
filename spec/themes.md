@@ -27,10 +27,10 @@ Every other colour is a mix of two others in sRGB: for each channel, `a Ã— (1 âˆ
 | -------------- | -------- | ------- | ------- | -------- |
 | `well`         | page     | muted   | 2.32%   | history's footer, the hatch |
 | `wash`         | page     | muted   | 4%      | table rows under the pointer, the hatch |
-| `pop`          | page     | muted   | 5.42%   | popovers, code blocks |
+| `pop`          | page     | muted   | 5.42%   | popovers |
 | `raise`        | page     | muted   | 7.24%   | hovered rows and fields |
 | `track`        | page     | muted   | 8.79%   | Focus's progress track |
-| `press`        | page     | muted   | 10.34%  | the active tab, pressed controls |
+| `press`        | page     | muted   | 10.34%  | the active tab, pressed controls, behind code |
 | `menu`         | page     | muted   | 11.88%  | menus |
 | `hover`        | page     | muted   | 12.41%  | rows in palettes and columns |
 | `chrome`       | page     | muted   | 12.66%  | the window's hairlines |
@@ -52,7 +52,7 @@ The accent's tint is the accent at 12% opacity, and the text selection is the ac
 
 **People** wear one of seven colours, chosen by account ID in biko-core (`person_color`), and you wear the accent. A dark theme uses `#7C9CFF #FF7A9A #4FD1B5 #C792EA #F78C6C #C3E88D #89DDFF`. A light theme uses the same hues darker, at OKLCH lightness 0.52: `#4661BE #B13359 #017B67 #824FA1 #A94627 #567516 #137392`. On every preset each is at least 4.5:1 against the page (6.2:1 on the dark ones). So a person's colour is the same for everyone wearing the same theme.
 
-**Code** in fenced blocks (on the web) colours strings, numbers, types and function names: `#C3E88D #F78C6C #89DDFF #82AAFF` for a dark theme, and `#506F0C #A24021 #056E8C #3C5FAD` for a light one. Keywords are `head`, comments `faint`, properties and operators `ink2`.
+**Code** in fenced blocks (on the web) colours strings, numbers, types and function names: `#C3E88D #F78C6C #89DDFF #82AAFF` for a dark theme, and `#506F0C #A24021 #056E8C #3C5FAD` for a light one. Keywords are `head`, comments `muted`, properties and operators `ink2`. `faint` isn't used on code's background, where it loses its contrast: backticks and fences are `muted` there.
 
 ## 3. Theme codes
 

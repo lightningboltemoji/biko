@@ -304,6 +304,41 @@ final class MarkdownTests: XCTestCase {
         XCTAssertNil(TableGrid(text: quoted, from: t.from, to: t.to, width: 600))
     }
 
+    func testInlineCodePadding() throws {
+        func styled(_ doc: String, caret: Int? = nil) -> NSTextStorage {
+            let storage = NSTextStorage(string: doc)
+            let sel = caret.map { [NSRange(location: $0, length: 0)] } ?? []
+            Styler.style(text: doc as NSString, spans: Styler.spans(doc), selection: sel, mode: .rendered, tableWidth: 600).apply(to: storage)
+            return storage
+        }
+        func kern(_ s: NSTextStorage, _ i: Int) -> CGFloat { s.attribute(.kern, at: i, effectiveRange: nil) as? CGFloat ?? 0 }
+
+        // Hidden, the outer backticks make the room; shown, they are it.
+        let doc = "a ``b`` c"
+        let hidden = styled(doc), shown = styled(doc, caret: 3)
+        XCTAssertEqual((0..<9).map { kern(hidden, $0) }, [0, 0, 4, 0, 0, 0, 4, 0, 0])
+        XCTAssertEqual((0..<9).map { kern(shown, $0) }, [CGFloat](repeating: 0, count: 9))
+        for s in [hidden, shown] {
+            var r = NSRange()
+            XCTAssertEqual(s.attribute(.bikoCode, at: 2, longestEffectiveRange: &r, in: NSRange(location: 0, length: s.length)) as? Bool, true)
+            XCTAssertEqual(r, NSRange(location: 2, length: 5))
+        }
+
+        // The source under a grid draws no background.
+        let table = "| h |\n| - |\n| `a` |\n"
+        let source = styled(table)
+        XCTAssertEqual(source.attribute(.bikoCode, at: (table as NSString).range(of: "`a`").location, effectiveRange: nil) as? Bool, false)
+
+        // A cell fits on one line at the width it measures.
+        for text in ["`code`", "a `code`", "`code` b", "`a` `b`"] {
+            let src = "| h |\n| - |\n| \(text) |\n" as NSString
+            let grid = try XCTUnwrap(TableGrid(text: src, from: 0, to: src.length, width: 600))
+            let cell = TableGrid.cell(grid.model.rows[1][0], header: false, align: .left)
+            let box = cell.boundingRect(with: CGSize(width: ceil(TableGrid.width(cell)), height: 1000), options: [.usesLineFragmentOrigin, .usesFontLeading])
+            XCTAssertLessThan(box.height, 1.5 * TableGrid.cellLine, text)
+        }
+    }
+
     /// The container reaches past the column on both sides, where the raw view
     /// numbers its lines.
     @MainActor

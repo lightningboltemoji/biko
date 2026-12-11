@@ -96,11 +96,7 @@ public final class RenderedNoteView: NSView, @preconcurrency NSTextLayoutManager
     }
 
     public func textLayoutManager(_ m: NSTextLayoutManager, textLayoutFragmentFor location: NSTextLocation, in element: NSTextElement) -> NSTextLayoutFragment {
-        if let p = element as? NSTextParagraph, p.attributedString.length > 0,
-           let info = p.attributedString.attribute(.bikoBlock, at: 0, effectiveRange: nil) as? BlockInfo {
-            // Images aren't fetched; they show as their placeholder.
-            return BlockFragment(textElement: element, range: element.elementRange, info: info) { nil }
-        }
-        return NSTextLayoutFragment(textElement: element, range: element.elementRange)
+        // Images aren't fetched; they show as their placeholder.
+        BlockFragment.make(for: element) { _ in nil }
     }
 }

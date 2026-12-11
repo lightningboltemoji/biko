@@ -12,6 +12,9 @@ extension NSAttributedString.Key {
     public static let bikoHidden = NSAttributedString.Key("bikoHidden")
     /// A blank line between blocks, set at half height.
     public static let bikoBlank = NSAttributedString.Key("bikoBlank")
+    /// True on inline code, its backticks too: `BlockFragment` and `TableGrid`
+    /// draw its background.
+    static let bikoCode = NSAttributedString.Key("bikoCode")
     /// A link target bikō will open (http, https, mailto, attachment).
     public static let bikoURL = NSAttributedString.Key("bikoURL")
 }
@@ -282,7 +285,7 @@ public enum Styler {
             add(s.from, s.to, [.font: fonts.text(size(at: s.from), weight: weight(at: s.from, strong: true)), .foregroundColor: Palette.head])
         }
         func code(_ s: Span) {
-            add(s.from, s.to, [.font: fonts.monospace(Console.codeSize), .foregroundColor: Palette.head])
+            add(s.from, s.to, [.font: fonts.monospace(Console.codeSize), .foregroundColor: Palette.head, .bikoCode: true])
         }
         func linkStyle(_ a: Int, _ b: Int, url: String?) {
             var attrs: [NSAttributedString.Key: Any] = [
@@ -340,9 +343,17 @@ public enum Styler {
         func markers(_ s: Span, faintOnly: Bool = false) {
             let ms = s.marks.filter { $0.count == 2 }
             if faintOnly || ms.contains(where: { touches(selection, $0[0], $0[1]) }) {
-                for m in ms { add(m[0], m[1], [.foregroundColor: faintOnly ? Palette.muted : Palette.marker]) }
+                // The markers' own colour loses its contrast on code's background.
+                let onCode = s.kind == "code" || s.kind == "codeblock"
+                for m in ms { add(m[0], m[1], [.foregroundColor: faintOnly || onCode ? Palette.muted : Palette.marker]) }
             } else {
                 for m in ms { hide(m[0], m[1]) }
+                // Hidden backticks are the padding inside the background;
+                // shown, they take its place.
+                if s.kind == "code", ms.count == 2 {
+                    add(ms[0][0], ms[0][0] + 1, [.kern: Console.codePad])
+                    add(ms[1][1] - 1, ms[1][1], [.kern: Console.codePad])
+                }
             }
         }
         /// Keeps markers' width but draws nothing, so an adornment can sit on top.
@@ -507,6 +518,7 @@ public enum Styler {
                 for (i, start) in lines.enumerated() {
                     let b = block(at: start)
                     b.code = (i == 0, i == lines.count - 1)
+                    b.indent = max(b.indent, Console.codeInset)
                     if i == 0, let lang = s.lang, !lang.isEmpty { b.lang = lang }
                 }
                 // A hidden fence takes no line of its own.
@@ -558,7 +570,7 @@ public enum Styler {
         for g in out.grids {
             out.runs.append((r(g.lowerBound, g.upperBound), [
                 .font: NSFont.systemFont(ofSize: 0.01), .foregroundColor: NSColor.clear, .bikoHidden: true, .kern: 0,
-                .strikethroughStyle: 0, .underlineStyle: 0,
+                .strikethroughStyle: 0, .underlineStyle: 0, .bikoCode: false,
             ]))
         }
 
@@ -589,6 +601,7 @@ public enum Styler {
             }
             if let code = b.code {
                 p = paragraph(line: 24, font: codeFont, before: code.first ? 6 : 0, after: code.last ? 8 : 0, indent: b.indent)
+                p.tailIndent -= Console.codeInset
             } else {
                 p = paragraph(line: Console.line, font: bodyFont, indent: b.indent)
             }

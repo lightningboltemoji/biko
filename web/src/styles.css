@@ -1312,6 +1312,13 @@ body {
   font-family: var(--font-mono);
   font-size: 13px;
   color: var(--head);
+  background: var(--press);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+/* Its backticks take the padding's place, so showing them moves less. */
+.cm-md-code.is-open {
+  padding-inline: 0;
 }
 /* Links: underlined in the accent, so they read as links in every theme. */
 .cm-md-link {
@@ -1487,7 +1494,7 @@ body {
   font-size: 13px;
   line-height: 21px;
   color: var(--body);
-  background: var(--pop);
+  background: var(--press);
   padding-left: 14px !important;
   padding-right: 14px !important;
 }
@@ -1541,6 +1548,10 @@ body {
   font-style: normal;
   letter-spacing: 0;
   color: var(--faint);
+}
+/* --faint loses its contrast on code's background. */
+.cm-md-code .cm-md-marker {
+  color: var(--muted);
 }
 .cm-md-source .cm-md-hmk,
 .cm-md-source .cm-md-hmk .cm-md-mk {

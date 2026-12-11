@@ -87,6 +87,7 @@ public struct TableGrid: Equatable {
     /// A cell as it's drawn: its runs, styled, a header's in capitals.
     static func cell(_ c: TableCell, header: Bool, align: NSTextAlignment) -> NSAttributedString {
         let out = NSMutableAttributedString()
+        var indent: CGFloat = 0
         for r in c.runs {
             var attrs: [NSAttributedString.Key: Any] = [
                 .font: font(header: header, strong: r.strong == true, emphasis: r.emphasis == true, code: r.code == true),
@@ -101,10 +102,32 @@ public struct TableGrid: Equatable {
                 attrs[.underlineStyle] = NSUnderlineStyle.single.rawValue
                 attrs[.underlineColor] = Palette.link
             }
+            if r.code == true {
+                attrs[.bikoCode] = true
+                if out.length == 0 { indent = Console.codePad } else { pad(out) }
+            }
             out.append(NSAttributedString(string: header ? r.text.uppercased() : r.text, attributes: attrs))
+            if r.code == true { pad(out) }
         }
-        out.addAttribute(.paragraphStyle, value: paragraph(header: header, align: align), range: NSRange(location: 0, length: out.length))
+        let p = paragraph(header: header, align: align)
+        p.firstLineHeadIndent = indent
+        out.addAttribute(.paragraphStyle, value: p, range: NSRange(location: 0, length: out.length))
         return out
+    }
+
+    /// On one line, with the indent that size() leaves out.
+    static func width(_ s: NSAttributedString) -> CGFloat {
+        guard s.length > 0 else { return 0 }
+        let p = s.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
+        return s.size().width + (p?.firstLineHeadIndent ?? 0)
+    }
+
+    /// Room after the last character, for the edge of inline code's background.
+    private static func pad(_ s: NSMutableAttributedString) {
+        guard s.length > 0 else { return }
+        let last = (s.string as NSString).rangeOfComposedCharacterSequence(at: s.length - 1)
+        let kern = s.attribute(.kern, at: last.location, effectiveRange: nil) as? CGFloat ?? 0
+        s.addAttribute(.kern, value: kern + Console.codePad, range: last)
     }
 
     /// A cell's markdown as its editor shows it: plain, in its face.
@@ -121,7 +144,7 @@ public struct TableGrid: Equatable {
         ]
     }
 
-    static func paragraph(header: Bool, align: NSTextAlignment) -> NSParagraphStyle {
+    static func paragraph(header: Bool, align: NSTextAlignment) -> NSMutableParagraphStyle {
         let p = NSMutableParagraphStyle()
         p.alignment = align
         p.lineBreakMode = .byWordWrapping
@@ -163,10 +186,10 @@ public struct TableGrid: Equatable {
             for i in model.rows.indices {
                 for j in 0..<n {
                     let cell = content(i, j)
-                    most[j] = max(most[j], ceil(cell.size().width) + Self.gap)
+                    most[j] = max(most[j], ceil(Self.width(cell)) + Self.gap)
                     var longest: CGFloat = 0
                     (cell.string as NSString).enumerateSubstrings(in: NSRange(location: 0, length: cell.length), options: .byWords) { _, r, _, _ in
-                        longest = max(longest, cell.attributedSubstring(from: r).size().width)
+                        longest = max(longest, Self.width(cell.attributedSubstring(from: r)))
                     }
                     least[j] = max(least[j], ceil(longest) + Self.gap)
                 }
@@ -224,17 +247,25 @@ public struct TableGrid: Equatable {
         return GridCell(row: i, col: j)
     }
 
+    /// A cell's text laid out as drawing it does. The layout manager doesn't
+    /// keep the storage.
+    private static func laidOut(_ text: NSAttributedString, width: CGFloat) -> (NSTextStorage, NSLayoutManager, NSTextContainer) {
+        let storage = NSTextStorage(attributedString: text)
+        let layout = NSLayoutManager()
+        let container = NSTextContainer(size: CGSize(width: width, height: .greatestFiniteMagnitude))
+        container.lineFragmentPadding = 0
+        layout.addTextContainer(container)
+        storage.addLayoutManager(layout)
+        return (storage, layout, container)
+    }
+
     /// Where in a cell's markdown a point lands, near enough: by the run it
     /// hits and how far into it. Nil past the text.
     public func offset(at p: CGPoint, in c: GridCell) -> Int? {
         let shown = Self.cell(model.rows[c.row][c.col], header: c.row == 0, align: align[c.col])
         let rect = textRect(c.row, c.col)
-        let storage = NSTextStorage(attributedString: shown)
-        let layout = NSLayoutManager()
-        let container = NSTextContainer(size: CGSize(width: rect.width, height: .greatestFiniteMagnitude))
-        container.lineFragmentPadding = 0
-        layout.addTextContainer(container)
-        storage.addLayoutManager(layout)
+        let (storage, layout, container) = Self.laidOut(shown, width: rect.width)
+        defer { withExtendedLifetime(storage) {} }
         var fraction: CGFloat = 0
         let local = CGPoint(x: p.x - rect.minX, y: p.y - rect.minY)
         let used = layout.usedRect(for: container)
@@ -251,6 +282,26 @@ public struct TableGrid: Equatable {
         return nil
     }
 
+    private static func fillCode(behind text: NSAttributedString, in rect: CGRect, font: NSFont) {
+        guard let ctx = NSGraphicsContext.current?.cgContext else { return }
+        let (storage, layout, container) = laidOut(text, width: rect.width)
+        layout.ensureLayout(for: container)
+        storage.enumerateAttribute(.bikoCode, in: NSRange(location: 0, length: storage.length)) { on, r, _ in
+            guard on as? Bool == true else { return }
+            let code = layout.glyphRange(forCharacterRange: r, actualCharacterRange: nil)
+            layout.enumerateLineFragments(forGlyphRange: code) { line, used, _, glyphs, _ in
+                let part = NSIntersectionRange(code, glyphs)
+                let starts = part.location == code.location, ends = NSMaxRange(part) == NSMaxRange(code)
+                let first = layout.location(forGlyphAt: part.location)
+                let end = NSMaxRange(part) < NSMaxRange(glyphs) ? line.minX + layout.location(forGlyphAt: NSMaxRange(part)).x : used.maxX
+                fillInlineCode(
+                    from: rect.minX + line.minX + first.x - (starts ? Console.codePad : 0), to: rect.minX + end,
+                    baseline: rect.minY + line.minY + first.y, font: font, starts: starts, ends: ends, in: ctx
+                )
+            }
+        }
+    }
+
     /// Draws the grid with its top-left at `origin`, in a flipped context.
     func draw(at origin: CGPoint, width: CGFloat) {
         let (columns, heights) = measured(width)
@@ -265,7 +316,11 @@ public struct TableGrid: Equatable {
                 if editing?.row == i && editing?.col == j {
                     mark = CGRect(x: x, y: y + heights[i] - 2, width: columns[j], height: 2)
                 } else {
-                    Self.cell(model.rows[i][j], header: i == 0, align: align[j]).draw(with: rect, options: Self.drawing)
+                    let text = Self.cell(model.rows[i][j], header: i == 0, align: align[j])
+                    if model.rows[i][j].runs.contains(where: { $0.code == true }) {
+                        Self.fillCode(behind: text, in: rect, font: Self.font(header: i == 0, code: true))
+                    }
+                    text.draw(with: rect, options: Self.drawing)
                 }
                 x += columns[j]
             }

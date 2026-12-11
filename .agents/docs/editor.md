@@ -8,6 +8,7 @@ Both apps edit a note's markdown directly; neither converts it to another model.
 - **Where the caret stops** on a line's markers is the exception: each editor works it out from its own parse, as it does what to hide. On the Mac, Up and Down keep their column themselves, since TextKit loses it.
 - **Views:** rendered, raw and split all edit the same text, and switching changes neither the text, the selection nor the undo history. Raw shows every marker in mono with line numbers; with authors on (⇧⌘B), each line has a strip in its last writer's colour.
 - **Blank lines** between blocks are half height, so paragraphs sit like typeset text, but the note's last line stays whole: the next text is typed there. A caret on a blank line is as tall as on text; the browser's always is, and the Mac stands its own up.
+- **Code**, inline and in blocks, sits on one background. Inline, it's padded either side; revealed backticks take the padding's place, and code that wraps is cut square where the line breaks.
 - **Undo** undoes only this device's own edits, even while someone else types: remote changes never enter the local history.
 
 ## Revealing never moves text

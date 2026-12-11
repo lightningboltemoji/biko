@@ -60,6 +60,8 @@ export function safeUrl(url: string): string | null {
 
 interface Built {
   deco: DecorationSet;
+  /** Inline code, whose padded background any other mark would split. */
+  code: DecorationSet;
   atomic: RangeSet<Decoration>;
 }
 
@@ -77,6 +79,7 @@ function build(view: EditorView, ctx: WidgetContext): Built {
   const anyTouched = (ranges: Range[]) => live && anyTouch(state, ranges);
   const items: Item[] = [];
   const atomic: Item[] = [];
+  const code: Item[] = [];
   const add = (from: number, to: number, deco: Decoration) => {
     if (from < to) items.push({ from, to, deco });
   };
@@ -177,8 +180,10 @@ function build(view: EditorView, ctx: WidgetContext): Built {
             return;
           }
           case "InlineCode": {
-            add(node.from, node.to, markCls("cm-md-code"));
-            markers(children(node, "CodeMark").map((m): Range => [m.from, m.to]));
+            const marks = children(node, "CodeMark").map((m): Range => [m.from, m.to]);
+            const cls = anyTouched(marks) ? "cm-md-code is-open" : "cm-md-code";
+            code.push({ from: node.from, to: node.to, deco: markCls(cls) });
+            markers(marks);
             return false;
           }
           case "Escape": {
@@ -364,7 +369,7 @@ function build(view: EditorView, ctx: WidgetContext): Built {
       },
     });
   }
-  return { deco: sortDecos(items), atomic: sortDecos(atomic) };
+  return { deco: sortDecos(items), code: sortDecos(code), atomic: sortDecos(atomic) };
 }
 
 function sortDecos(items: Item[]): RangeSet<Decoration> {
@@ -378,9 +383,10 @@ export function previewPlugin(ctx: WidgetContext) {
   return ViewPlugin.fromClass(
     class {
       deco: DecorationSet;
+      code: DecorationSet;
       atomic: RangeSet<Decoration>;
       constructor(view: EditorView) {
-        ({ deco: this.deco, atomic: this.atomic } = build(view, ctx));
+        ({ deco: this.deco, code: this.code, atomic: this.atomic } = build(view, ctx));
       }
       update(u: ViewUpdate) {
         if (
@@ -390,14 +396,16 @@ export function previewPlugin(ctx: WidgetContext) {
           u.viewportChanged ||
           syntaxTree(u.startState) !== syntaxTree(u.state)
         ) {
-          ({ deco: this.deco, atomic: this.atomic } = build(u.view, ctx));
+          ({ deco: this.deco, code: this.code, atomic: this.atomic } = build(u.view, ctx));
         }
       }
     },
     {
       decorations: (v) => v.deco,
-      provide: (p) =>
+      provide: (p) => [
+        EditorView.outerDecorations.of((view) => view.plugin(p)?.code ?? Decoration.none),
         EditorView.atomicRanges.of((view) => view.plugin(p)?.atomic ?? RangeSet.empty),
+      ],
     },
   );
 }

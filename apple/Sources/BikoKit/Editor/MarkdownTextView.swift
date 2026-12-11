@@ -1,6 +1,26 @@
 import AppKit
 import BikoCore
+import SwiftUI
 import UniformTypeIdentifiers
+
+/// Fills behind code, rounded only at the corners where the code starts or ends.
+func fillCode(_ rect: CGRect, _ radii: RectangleCornerRadii, in ctx: CGContext) {
+    ctx.saveGState()
+    ctx.setFillColor(Console.codeFill.cgColor)
+    ctx.addPath(UnevenRoundedRectangle(cornerRadii: radii, style: .circular).path(in: rect).cgPath)
+    ctx.fillPath()
+    ctx.restoreGState()
+}
+
+/// Fills behind a stretch of inline code on one line, as tall as the web's: the
+/// font's height and a point either side. `starts` and `ends` say whether the
+/// code does here, or wraps.
+func fillInlineCode(from x0: CGFloat, to x1: CGFloat, baseline: CGFloat, font: NSFont, starts: Bool, ends: Bool, in ctx: CGContext) {
+    guard x1 > x0 else { return }
+    let rect = CGRect(x: x0, y: baseline - font.ascender - 1, width: x1 - x0, height: font.ascender - font.descender + 2)
+    let l: CGFloat = starts ? 4 : 0, r: CGFloat = ends ? 4 : 0
+    fillCode(rect, .init(topLeading: l, bottomLeading: l, bottomTrailing: r, topTrailing: r), in: ctx)
+}
 
 final class BlockFragment: NSTextLayoutFragment {
     let info: BlockInfo
@@ -13,6 +33,24 @@ final class BlockFragment: NSTextLayoutFragment {
     }
 
     required init?(coder: NSCoder) { fatalError("unused") }
+
+    /// The fragment for a paragraph: one of these if it has something to draw
+    /// besides its text. `image` finds an image by its URL.
+    static func make(for element: NSTextElement, image: @escaping (String) -> NSImage?) -> NSTextLayoutFragment {
+        if let text = (element as? NSTextParagraph)?.attributedString, text.length > 0 {
+            var info = text.attribute(.bikoBlock, at: 0, effectiveRange: nil) as? BlockInfo
+            if info == nil {
+                text.enumerateAttribute(.bikoCode, in: NSRange(location: 0, length: text.length)) { on, _, stop in
+                    if on as? Bool == true { info = BlockInfo(); stop.pointee = true }
+                }
+            }
+            if let info {
+                let url = info.image?.url
+                return BlockFragment(textElement: element, range: element.elementRange, info: info) { url.flatMap(image) }
+            }
+        }
+        return NSTextLayoutFragment(textElement: element, range: element.elementRange)
+    }
 
     static let imageHeight: CGFloat = 210
 
@@ -75,21 +113,50 @@ final class BlockFragment: NSTextLayoutFragment {
         return firstLine.minY + centredBaseline(Console.sans(Console.body), line: Console.line)
     }
 
+    private func drawInlineCode(at point: CGPoint, in ctx: CGContext) {
+        let font = Console.mono(Console.codeSize)
+        let edge = column.x + column.width - column.padding
+        for line in textLineFragments {
+            let text = line.attributedString
+            let string = text.string as NSString
+            text.enumerateAttribute(.bikoCode, in: line.characterRange) { on, r, _ in
+                guard on as? Bool == true else { return }
+                var all = NSRange()
+                _ = text.attribute(.bikoCode, at: r.location, longestEffectiveRange: &all, in: NSRange(location: 0, length: text.length))
+                // Code can also go on from the line of source before, or into the next.
+                let starts = r.location == all.location && (r.location > 0 || string.character(at: 0) == 96)
+                let last = NSMaxRange(r) - 1
+                let newline = string.character(at: last) == 10
+                let ends = last + 1 == NSMaxRange(all) && !newline
+                let x = { (i: Int) in line.typographicBounds.minX + line.locationForCharacter(at: i).x }
+                // Beside a kerned character its location is halfway into the
+                // kerning, so a hidden backtick's is added by hand.
+                let padded = ends && text.attribute(.bikoHidden, at: last, effectiveRange: nil) != nil
+                let end = padded ? x(last) + Console.codePad : x(newline ? last : last + 1)
+                let raised = text.attribute(.baselineOffset, at: r.location, effectiveRange: nil) as? CGFloat ?? 0
+                fillInlineCode(
+                    from: point.x + x(r.location), to: point.x + min(end, edge),
+                    baseline: point.y + line.typographicBounds.minY + line.glyphOrigin.y - raised, font: font,
+                    starts: starts, ends: ends, in: ctx
+                )
+            }
+        }
+    }
+
     override func draw(at point: CGPoint, in ctx: CGContext) {
         let line = firstLine
         let c = column
         let base = point.y + baseline
         let mid = base - Console.sans(Console.body).xHeight / 2
         if let code = info.code {
-            NSGraphicsContext.saveGraphicsState()
-            Console.pop.setFill()
-            let rect = CGRect(x: point.x + c.x, y: point.y, width: c.width, height: layoutFragmentFrame.height)
-            let path = NSBezierPath(roundedRect: rect, xRadius: code.first || code.last ? 6 : 0, yRadius: code.first || code.last ? 6 : 0)
-            path.fill()
-            if !code.first { NSBezierPath(rect: CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: min(8, rect.height))).fill() }
-            if !code.last { NSBezierPath(rect: CGRect(x: rect.minX, y: rect.maxY - min(8, rect.height), width: rect.width, height: min(8, rect.height))).fill() }
-            NSGraphicsContext.restoreGraphicsState()
+            let box = ctx.convertToDeviceSpace(CGRect(x: point.x + c.x + c.padding, y: point.y, width: c.width - 2 * c.padding, height: layoutFragmentFrame.height))
+            // To whole pixels: where two lines' boxes shared one, a hairline would show.
+            let y0 = box.minY.rounded(), y1 = box.maxY.rounded()
+            let rect = ctx.convertToUserSpace(CGRect(x: box.minX, y: y0, width: box.width, height: y1 - y0))
+            let top: CGFloat = code.first ? 6 : 0, bottom: CGFloat = code.last ? 6 : 0
+            fillCode(rect, .init(topLeading: top, bottomLeading: bottom, bottomTrailing: bottom, topTrailing: top), in: ctx)
         }
+        drawInlineCode(at: point, in: ctx)
         super.draw(at: point, in: ctx)
         if info.quote {
             NSGraphicsContext.saveGraphicsState()
@@ -103,7 +170,7 @@ final class BlockFragment: NSTextLayoutFragment {
                 .font: font, .kern: 0.6, .foregroundColor: Console.muted,
             ])
             let size = label.size()
-            label.draw(at: CGPoint(x: point.x + c.x + c.width - 14 - size.width, y: base - font.ascender - 0.5))
+            label.draw(at: CGPoint(x: point.x + c.x + c.width - c.padding - Console.codeInset - size.width, y: base - font.ascender - 0.5))
         }
         if info.bullet {
             NSGraphicsContext.saveGraphicsState()

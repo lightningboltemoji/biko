@@ -46,6 +46,11 @@ public enum Console {
     public static var ok: NSColor { token("ok") }
     public static var danger: NSColor { token("danger") }
 
+    /// Behind code: `press`, as the `muted` it mixes into the page, laid over
+    /// what's there. TextKit draws the selection under a fragment, so an
+    /// opaque fill would hide it.
+    static var codeFill: NSColor { token("muted", alpha: ThemeTokens.amount("press")) }
+
     public static var dark: Bool { Appearance.shared.tokens.dark }
     public static var scrim: NSColor { hex(0x050506, dark ? 0.45 : 0.2) }
 
@@ -115,6 +120,10 @@ public enum Console {
     public static let rawLine: CGFloat = 23
     public static let codeSize: CGFloat = 13
     public static let codeLine: CGFloat = 21
+    /// How far a code block's text sits inside its box.
+    static let codeInset: CGFloat = 14
+    /// How far inline code's background reaches past it, either side.
+    static let codePad: CGFloat = 4
     public static let column: CGFloat = 680
     public static let outline: CGFloat = 270
     /// Room either side of the column inside the text container, where a

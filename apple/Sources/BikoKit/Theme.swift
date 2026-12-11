@@ -272,6 +272,12 @@ public struct ThemeTokens: Equatable, Sendable {
         ("accent-hover", "accent", "hi", 0.15),
     ]
 
+    /// How far toward its second colour a mix goes.
+    static func amount(_ name: String) -> Double {
+        guard let m = mixes.first(where: { $0.0 == name }) else { fatalError("no mix \(name)") }
+        return m.3
+    }
+
     /// People for each kind of page: on a light one, the same hues darker
     /// (web/src/ui/theme.ts, SPECTRUM).
     static let darkPeople: [UInt32] = [0x7C9CFF, 0xFF7A9A, 0x4FD1B5, 0xC792EA, 0xF78C6C, 0xC3E88D, 0x89DDFF]

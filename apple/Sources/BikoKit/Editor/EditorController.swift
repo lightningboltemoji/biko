@@ -344,15 +344,7 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
     }
 
     public func textLayoutManager(_ m: NSTextLayoutManager, textLayoutFragmentFor location: NSTextLocation, in element: NSTextElement) -> NSTextLayoutFragment {
-        if let p = element as? NSTextParagraph, p.attributedString.length > 0,
-           let info = p.attributedString.attribute(.bikoBlock, at: 0, effectiveRange: nil) as? BlockInfo {
-            let url = info.image?.url
-            return BlockFragment(textElement: element, range: element.elementRange, info: info) { [weak self] in
-                guard let self, let url else { return nil }
-                return self.image(for: url)
-            }
-        }
-        return NSTextLayoutFragment(textElement: element, range: element.elementRange)
+        BlockFragment.make(for: element) { [weak self] in self?.image(for: $0) }
     }
 
     private func image(for url: String) -> NSImage? {
