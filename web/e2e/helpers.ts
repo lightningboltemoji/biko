@@ -49,6 +49,9 @@ export function uniqueName(prefix: string): string {
 export async function signUp(page: Page, username: string, password: string) {
   await page.goto("/signup");
   await page.getByLabel("Username").fill(username);
+  // WebKit has, rarely, reached the end of the form with no name in it. This
+  // tells a name that was never typed from one that was lost.
+  await expect(page.getByLabel("Username")).toHaveValue(username);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByLabel("Password again").fill(password);
   await page.getByText("I understand").click();
