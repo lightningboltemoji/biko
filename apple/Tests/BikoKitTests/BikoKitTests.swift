@@ -271,6 +271,13 @@ final class MarkdownTests: XCTestCase {
         XCTAssertEqual(grid.columns.reduce(0, +), 600, accuracy: 0.5)
         XCTAssertEqual(grid.heights.count, 3)
 
+        // A click lands by the text under it, and past the text nowhere.
+        let cell = GridCell(row: 1, col: 1), box = grid.textRect(1, 1)
+        let shown = TableGrid.cell(grid.model.rows[1][1], header: false, align: .center).size().width
+        XCTAssertEqual(grid.offset(at: CGPoint(x: box.midX - shown / 2 + 1, y: box.minY + 8), in: cell), 0)
+        XCTAssertEqual(grid.offset(at: CGPoint(x: box.midX + shown / 2 - 1, y: box.minY + 8), in: cell), grid.model.rows[1][1].runs[1].at + 4)
+        XCTAssertNil(grid.offset(at: CGPoint(x: box.midX, y: box.maxY + 20), in: cell))
+
         // The grid hangs on the first line, which is as tall; the source hides.
         let storage = NSTextStorage(string: text as String)
         Styler.style(text: text, spans: spans, selection: [], mode: .rendered, tableWidth: 600).apply(to: storage)

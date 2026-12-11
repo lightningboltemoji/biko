@@ -256,6 +256,8 @@ public struct TableGrid: Equatable {
         container.lineFragmentPadding = 0
         layout.addTextContainer(container)
         storage.addLayoutManager(layout)
+        // usedRect(for:) doesn't lay anything out itself.
+        layout.ensureLayout(for: container)
         return (storage, layout, container)
     }
 
@@ -285,7 +287,6 @@ public struct TableGrid: Equatable {
     private static func fillCode(behind text: NSAttributedString, in rect: CGRect, font: NSFont) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         let (storage, layout, container) = laidOut(text, width: rect.width)
-        layout.ensureLayout(for: container)
         storage.enumerateAttribute(.bikoCode, in: NSRange(location: 0, length: storage.length)) { on, r, _ in
             guard on as? Bool == true else { return }
             let code = layout.glyphRange(forCharacterRange: r, actualCharacterRange: nil)
