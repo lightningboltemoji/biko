@@ -35,6 +35,7 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
     private var lastAuthors: [LineAuthor]?
     private var images: [String: NSImage] = [:]
     private var loading: Set<String> = []
+    /// A restyle is due on the run loop's next turn, unless one comes sooner.
     private var restyleQueued = false
     /// Whether the note has a table, and the width its grids were measured at.
     private var tables: (any: Bool, width: CGFloat?) = (false, nil)
@@ -179,8 +180,7 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         guard !restyleQueued else { return }
         restyleQueued = true
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            self.restyleQueued = false
+            guard let self, self.restyleQueued else { return }
             self.restyle()
         }
     }
@@ -192,6 +192,7 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
     }
 
     public func restyle() {
+        restyleQueued = false
         guard let storage = textView.textStorage else { return }
         let text = storage.string as NSString
         // Markers reveal only while the note has the keyboard, so an unfocused
@@ -488,6 +489,9 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
             textView.didChangeText()
         }
         if let select { textView.setSelectedRange(select) }
+        // Styled before it's drawn: a frame between would show the new text
+        // in the old styles, a moved row's grid in its old order.
+        if !undoing { restyle() }
     }
 
     // ------------------------------------------------------------ commands
@@ -551,8 +555,10 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
             caret = s.from + (s.insert as NSString).length
         }
         undoing = false
-        if tableEditor.isEditing { return }
-        textView.setSelectedRange(NSRange(location: tableEditor.outside(caret), length: 0))
+        if !tableEditor.isEditing {
+            textView.setSelectedRange(NSRange(location: tableEditor.outside(caret), length: 0))
+        }
+        restyle()
     }
 
     func breakUndoGroup() {
