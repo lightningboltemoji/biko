@@ -422,6 +422,124 @@ function Account() {
   );
 }
 
+/** Whether pins as wide as `nav` would take more than half the room they share with the tabs. */
+function overHalf(nav: HTMLElement | null): boolean {
+  const room = nav?.parentElement;
+  return !!nav && !!room && nav.offsetWidth > room.clientWidth / 2;
+}
+
+/**
+ * The pins, given up to half the room they share with the tabs; past that
+ * they fold into one Pins menu. Folded, they're still laid out out of sight,
+ * so the room they'd take is known as titles and the window change.
+ */
+function Pins({
+  pins,
+  items,
+  act,
+  space,
+  active,
+}: {
+  pins: TreeItem[];
+  items: TreeItem[];
+  act: Actions;
+  space: string;
+  active: string | null;
+}) {
+  const overlay = useAtomValue(overlayAtom);
+  const nav = useRef<HTMLElement>(null);
+  const [folded, setFolded] = useState(false);
+  useLayoutEffect(() => setFolded(overHalf(nav.current)));
+  useEffect(() => {
+    const room = nav.current?.parentElement;
+    if (!room) return;
+    const resized = new ResizeObserver(() => setFolded(overHalf(nav.current)));
+    resized.observe(room);
+    return () => resized.disconnect();
+  }, []);
+  return (
+    <>
+      <nav
+        ref={nav}
+        aria-label="Pinned"
+        className={`c-pins c-wide-only flex flex-none items-center gap-0.5 ${folded ? "is-folded" : ""}`}
+      >
+        {pins.map((it) =>
+          it.kind === "folder" ? (
+            <PinnedFolder
+              key={it.id}
+              it={it}
+              items={items}
+              act={act}
+              open={overlay?.kind === "launcher" && overlay.node === it.id}
+            />
+          ) : (
+            <PinnedNote key={it.id} it={it} space={space} active={active === `pin:${it.note}`} />
+          ),
+        )}
+      </nav>
+      {folded && <PinsMenu pins={pins} items={items} space={space} active={active} />}
+      <span aria-hidden="true" className="c-divider c-wide-only" />
+    </>
+  );
+}
+
+function PinsMenu({
+  pins,
+  items,
+  space,
+  active,
+}: {
+  pins: TreeItem[];
+  items: TreeItem[];
+  space: string;
+  active: string | null;
+}) {
+  const menu = useMenu();
+  const setOverlay = useSetAtom(overlayAtom);
+  const showing = (p: TreeItem) => !!p.note && active === `pin:${p.note}`;
+  const changed = (p: TreeItem) =>
+    p.kind === "folder" ? notesUnder(items, p.id).some((n) => n.unread) : !!p.unread;
+  const unread = pins.some(changed);
+  return (
+    <>
+      <button
+        type="button"
+        className="c-tab c-wide-only flex-none pr-[7px]"
+        aria-haspopup="menu"
+        aria-expanded={menu.isOpen}
+        aria-current={pins.some(showing) ? "page" : undefined}
+        title={unread ? "Pins · some updated by others" : "Pins"}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          menu.open(
+            menuAtButton(e.currentTarget),
+            // A folder's ends in "…", as it opens its launcher, and a pin with
+            // changes since you looked has the dot it would have in the strip.
+            pins.map((p) => ({
+              label: p.title + (p.kind === "folder" ? "…" : "") + (changed(p) ? "  •" : ""),
+              checked: showing(p),
+              onSelect: () => {
+                if (p.kind === "folder")
+                  setOverlay({ kind: "launcher", node: p.id, x: r.left, y: r.bottom + 6 });
+                else if (p.note) open({ kind: "note", space, note: p.note }, { pinned: true });
+              },
+            })),
+          );
+        }}
+      >
+        <Icon name="pin" size={13} className="text-muted" />
+        <span>Pins</span>
+        {unread && (
+          <span role="img" aria-label="Some updated since you last looked" className="c-dot" />
+        )}
+        <Icon name="chevronDown" size={11} className="text-muted" />
+      </button>
+      {menu.render(240)}
+    </>
+  );
+}
+
 /** The least a tab narrows to before the rail scrolls; `.c-tab.is-long`. */
 const TAB_LEAST = 120;
 /** The longest a fade at an end of the rail grows. */
@@ -434,7 +552,7 @@ function fadeRail(el: HTMLElement) {
   el.style.setProperty("--fade-r", `${Math.min(Math.max(after, 0), FADE)}px`);
 }
 
-/** Scrolls the rail just far enough for the active pin or tab to clear the fades. */
+/** Scrolls the rail just far enough for the active tab to clear the fades. */
 function revealActive(el: HTMLElement) {
   const tab = el.querySelector<HTMLElement>('[aria-current="page"]');
   if (!tab) return;
@@ -446,7 +564,7 @@ function revealActive(el: HTMLElement) {
 }
 
 /**
- * The rail of pins and tabs. A vertical wheel or swipe scrolls it sideways,
+ * The tabs' rail. A vertical wheel or swipe scrolls it sideways,
  * since a mouse's wheel has no other way to, and the active tab is revealed
  * whenever it, the rail or the room for it changes.
  */
@@ -518,55 +636,38 @@ export function TabStrip({
   return (
     <header className="c-strip" data-tauri-drag-region>
       <WorkspaceSwitcher space={space} spaces={spaces} />
-      <div ref={rail} className="c-rail" data-testid="tab-rail">
+      <div className="c-room">
         {pins.length > 0 && (
-          <>
-            <nav aria-label="Pinned" className="c-wide-only flex flex-none items-center gap-0.5">
-              {pins.map((it) =>
-                it.kind === "folder" ? (
-                  <PinnedFolder
-                    key={it.id}
-                    it={it}
-                    items={items}
-                    act={act}
-                    open={overlay?.kind === "launcher" && overlay.node === it.id}
-                  />
-                ) : (
-                  <PinnedNote
-                    key={it.id}
-                    it={it}
-                    space={space.id}
-                    active={t.active === `pin:${it.note}`}
-                  />
-                ),
-              )}
-            </nav>
-            <span aria-hidden="true" className="c-divider c-wide-only" />
-          </>
+          <Pins pins={pins} items={items} act={act} space={space.id} active={t.active} />
         )}
-        <nav aria-label="Open tabs" className="flex min-w-0 flex-auto items-center gap-0.5">
-          {t.tabs.map((tab, i) => (
-            <div key={tab.id} className={tab.id === t.active ? "contents" : "contents c-wide-only"}>
-              <TabButton
-                tab={tab}
-                index={i}
-                active={tab.id === t.active}
-                items={items}
-                space={space.id}
-              />
-            </div>
-          ))}
-        </nav>
+        <div ref={rail} className="c-rail" data-testid="tab-rail">
+          <nav aria-label="Open tabs" className="flex min-w-0 flex-auto items-center gap-0.5">
+            {t.tabs.map((tab, i) => (
+              <div
+                key={tab.id}
+                className={tab.id === t.active ? "contents" : "contents c-wide-only"}
+              >
+                <TabButton
+                  tab={tab}
+                  index={i}
+                  active={tab.id === t.active}
+                  items={items}
+                  space={space.id}
+                />
+              </div>
+            ))}
+          </nav>
+        </div>
+        <button
+          type="button"
+          className="c-ib h-7 w-7 flex-none"
+          aria-label="New tab"
+          title={`New tab  ${label(keys.newTab)}`}
+          onClick={() => open({ kind: "home", space: space.id }, { newTab: true })}
+        >
+          <Icon name="plus" size={14} />
+        </button>
       </div>
-      <button
-        type="button"
-        className="c-ib h-7 w-7 flex-none"
-        aria-label="New tab"
-        title={`New tab  ${label(keys.newTab)}`}
-        onClick={() => open({ kind: "home", space: space.id }, { newTab: true })}
-      >
-        <Icon name="plus" size={14} />
-      </button>
       <div className="ml-auto flex flex-none items-center gap-2 pl-3">
         <People space={space.id} note={note} />
         <button

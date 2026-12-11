@@ -413,8 +413,27 @@ body {
   .c-tab.is-drop {
     box-shadow: inset 0 0 0 1px var(--accent);
   }
-  /* Pins and tabs, scrolling once the tabs can't narrow further. useRail
-     sets how far each end fades. */
+  /* Pins, the tabs' rail and New tab: everything between the workspace
+     switcher and Share. */
+  .c-room {
+    display: flex;
+    flex: 1 1 0;
+    align-self: stretch;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+  }
+  /* Pins folded into the Pins menu: out of sight but laid out at their own
+     width, which decides when they unfold. */
+  .c-pins.is-folded {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: max-content;
+    visibility: hidden;
+  }
+  /* The tabs, scrolling once they can't narrow further. useRail sets how far
+     each end fades. */
   .c-rail {
     --fade-l: 0px;
     --fade-r: 0px;

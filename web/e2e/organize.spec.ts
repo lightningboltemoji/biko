@@ -345,6 +345,43 @@ test("tabs narrow to a floor and then scroll, keeping the active one in view", a
   await a.context.close();
 });
 
+test("pins past half the strip fold into a Pins menu", async ({ browser }) => {
+  const a = await profile(browser);
+  const page = a.page;
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await signUp(page, uniqueName("fold"), PW);
+  const pinned = page.getByRole("navigation", { name: "Pinned" });
+  const menu = page.getByRole("button", { name: /^Pins/ });
+  // Counted folded or not: folded, they're out of sight.
+  const pins = page
+    .getByRole("navigation", { name: "Pinned", includeHidden: true })
+    .getByRole("button", { includeHidden: true });
+  const titles = ["Lisbon offsite", "Groceries", "Reading list", "Design review"];
+  for (const [i, t] of titles.entries()) {
+    await newNote(page);
+    await page.keyboard.type(t);
+    await expect(page.getByTestId("note-title")).toHaveText(t);
+    await page.keyboard.press("ControlOrMeta+KeyP");
+    await expect(pins).toHaveCount(i + 1);
+  }
+  await expect(menu).toBeVisible();
+  await expect(pinned).toBeHidden();
+
+  await menu.click();
+  await page.getByRole("menuitem", { name: /^Groceries/ }).click();
+  await expect(page.getByTestId("note-title")).toHaveText("Groceries");
+  await expect(menu).toHaveAttribute("aria-current", "page");
+
+  await page.setViewportSize({ width: 1900, height: 700 });
+  await expect(pinned).toBeVisible();
+  await expect(menu).toBeHidden();
+  await expect(pinned.getByRole("button", { name: /Groceries/ })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await a.context.close();
+});
+
 test("history: a named version, and restore adds a version on top", async ({ browser }) => {
   const a = await profile(browser);
   const page = a.page;

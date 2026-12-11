@@ -76,8 +76,23 @@ struct TabStrip: View {
             // Room for the traffic lights.
             Color.clear.frame(width: 70, height: 1)
             WorkspaceMenu()
-            TabRail(pins: model.pins, tabs: tabs.tabs(model.space ?? ""), items: model.items)
-                .layoutPriority(1)
+            let t = tabs.tabs(model.space ?? "")
+            PinsThenTabs {
+                let pins = model.pins
+                if !pins.isEmpty {
+                    HStack(spacing: 2) {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 2) {
+                                ForEach(pins) { p in PinButton(item: p, active: t.active == "pin:\(p.note ?? "")") }
+                            }
+                            PinsMenu(pins: pins, active: t.active)
+                        }
+                        Rectangle().fill(Color.control).frame(width: 1, height: 16).padding(.horizontal, 6)
+                    }
+                }
+                TabRail(tabs: t, items: model.items)
+            }
+            .layoutPriority(1)
             IconButton(symbol: "plus", label: "New tab (⌘T)", size: 28) { model.open(.home, newTab: true) }
             Spacer(minLength: 12)
             // Whole: the tabs give way instead.
@@ -106,10 +121,38 @@ struct TabStrip: View {
     }
 }
 
-/// Pins and tabs, scrolling once the tabs can't narrow any further, and faded
-/// at whichever end has more. The active one is kept in view.
+/// Pins, then the tabs' rail: the pins are offered half the room the two
+/// share, and the rail the rest.
+struct PinsThenTabs: Layout {
+    var spacing: CGFloat = 2
+
+    private func widths(_ proposal: ProposedViewSize, _ subviews: Subviews) -> [CGFloat] {
+        guard let rail = subviews.last else { return [] }
+        let room = proposal.width ?? .infinity
+        var out = subviews.dropLast().map { $0.sizeThatFits(ProposedViewSize(width: room / 2, height: proposal.height)).width }
+        let used = out.reduce(0) { $0 + $1 + spacing }
+        out.append(rail.sizeThatFits(ProposedViewSize(width: max(0, room - used), height: proposal.height)).width)
+        return out
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let w = widths(proposal, subviews)
+        let height = proposal.height ?? subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0
+        return CGSize(width: w.reduce(0, +) + spacing * CGFloat(max(0, w.count - 1)), height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        for (v, w) in zip(subviews, widths(proposal, subviews)) {
+            v.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(width: w, height: bounds.height))
+            x += w + spacing
+        }
+    }
+}
+
+/// The tabs, scrolling once they can't narrow any further, and faded at
+/// whichever end has more. The active one is kept in view.
 struct TabRail: View {
-    let pins: [TreeItem]
     let tabs: SpaceTabs
     let items: [TreeItem]
     @State private var rail = RailScroll()
@@ -121,14 +164,6 @@ struct TabRail: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             TabRow(width: rail.width) {
-                ForEach(pins) { p in
-                    let id = "pin:\(p.note ?? "")"
-                    PinButton(item: p, active: tabs.active == id)
-                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.row)) } action: { placed(id, $0) }
-                }
-                if !pins.isEmpty {
-                    Rectangle().fill(Color.control).frame(width: 1, height: 16).padding(.horizontal, 6)
-                }
                 ForEach(tabs.tabs) { tab in
                     TabButton(tab: tab, active: tab.id == tabs.active, items: items)
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.row)) } action: { placed(tab.id, $0) }
@@ -221,9 +256,9 @@ private struct RailFade: View {
     }
 }
 
-/// Pins and tabs in a row `width` wide. Each keeps its own width while they
-/// all fit; past that the widest of those that yield narrow first, to no less
-/// than `least`, and then the row runs wider than `width`.
+/// Tabs in a row `width` wide. Each keeps its own width while they all fit;
+/// past that the widest of those that yield narrow first, to no less than
+/// `least`, and then the row runs wider than `width`.
 struct TabRow: Layout {
     var width: CGFloat
     var spacing: CGFloat = 2
@@ -423,9 +458,101 @@ extension WorkspaceMenu {
         .padding(.leading, 5)
         .padding(.trailing, 8)
         .frame(height: 30)
-        let r = ImageRenderer(content: face.environment(\.colorScheme, Console.dark ? .dark : .light))
-        r.scale = NSScreen.main?.backingScaleFactor ?? 2
-        return r.nsImage
+        return picture(face)
+    }
+}
+
+/// A view drawn as an image, for a menu's label: one keeps only one image and
+/// one text.
+@MainActor func picture(_ view: some View) -> NSImage? {
+    let r = ImageRenderer(content: view.environment(\.colorScheme, Console.dark ? .dark : .light))
+    r.scale = NSScreen.main?.backingScaleFactor ?? 2
+    return r.nsImage
+}
+
+/// How many notes under `folder` someone else changed since you looked.
+func unreadNotes(under folder: String, in items: [TreeItem]) -> Int {
+    let parents = Dictionary(items.map { ($0.id, $0.parent) }, uniquingKeysWith: { a, _ in a })
+    return items.filter { item in
+        guard item.unread else { return false }
+        var p = item.parent
+        while let id = p {
+            if id == folder { return true }
+            p = parents[id] ?? nil
+        }
+        return false
+    }.count
+}
+
+/// The pins folded into one menu, when they'd take more than their half of
+/// the strip.
+struct PinsMenu: View {
+    @EnvironmentObject var model: AppModel
+    let pins: [TreeItem]
+    /// The tabs' active ID: "pin:<note>" while a pinned note is showing.
+    let active: String?
+    @State private var hover = false
+    @State private var open = false
+    /// Where it is in the window, for a pinned folder's launcher to open under it.
+    @State private var frame = CGRect.zero
+
+    var body: some View {
+        let showing = pins.contains { $0.note != nil && active == "pin:\($0.note ?? "")" }
+        let unread = pins.contains { $0.isFolder ? unreadNotes(under: $0.id, in: model.items) > 0 : $0.unread }
+        Menu {
+            ForEach(pins) { p in
+                MenuChoice(title(p), on: p.note != nil && active == "pin:\(p.note ?? "")") { choose(p) }
+            }
+        } label: {
+            if let image = picture(face(showing: showing, lit: showing || hover || open, unread: unread)) {
+                Image(nsImage: image)
+            } else {
+                Text("Pins")
+            }
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .background(showing ? Color.press : hover || open ? Color.raise : .clear, in: RoundedRectangle(cornerRadius: 6))
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+        .onHover { hover = $0 }
+        .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { _ in
+            if hover { open = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSMenu.didEndTrackingNotification)) { _ in
+            open = false
+        }
+        .focusable(false)
+        .help(unread ? "Pins · some updated by others" : "Pins")
+        .accessibilityLabel(unread ? "Pins, some updated since you last looked" : "Pins")
+    }
+
+    private func face(showing: Bool, lit: Bool, unread: Bool) -> some View {
+        HStack(spacing: 7) {
+            Image(systemName: "pin").font(.system(size: 11)).foregroundStyle(Color.muted)
+            Text("Pins")
+            if unread { Circle().fill(Color.ink).frame(width: 5, height: 5) }
+            Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).foregroundStyle(Color.muted)
+        }
+        .font(.sans(12.5, weight: showing ? 500 : 400))
+        .foregroundStyle(lit ? Color.ink : Color.ink2)
+        .padding(.horizontal, 10)
+        .frame(height: 28)
+    }
+
+    /// A folder's ends in "…", as it opens its launcher, and a pin with changes
+    /// since you looked has the dot it would have in the strip.
+    private func title(_ p: TreeItem) -> String {
+        let changed = p.isFolder ? unreadNotes(under: p.id, in: model.items) > 0 : p.unread
+        return p.title + (p.isFolder ? "…" : "") + (changed ? "  •" : "")
+    }
+
+    private func choose(_ p: TreeItem) {
+        if p.isFolder {
+            model.overlay = .launcher(p.id, CGPoint(x: frame.minX, y: frame.maxY + 6))
+        } else if let n = p.note {
+            model.openPinned(note: n)
+        }
     }
 }
 
@@ -439,7 +566,7 @@ struct PinButton: View {
     @State private var frame = CGRect.zero
 
     var body: some View {
-        let unread = item.isFolder ? model.items.filter { $0.unread && isUnder($0) }.count : 0
+        let unread = item.isFolder ? unreadNotes(under: item.id, in: model.items) : 0
         Button {
             if item.isFolder {
                 if NSEvent.modifierFlags.contains(.command) { model.open(.folder(item.id), newTab: true); return }
@@ -459,15 +586,6 @@ struct PinButton: View {
             model.move(ids.flatMap { $0.split(separator: ",").map(String.init) }, to: item.id)
             return true
         } isTargeted: { dropping = $0 }
-    }
-
-    private func isUnder(_ n: TreeItem) -> Bool {
-        var p = n.parent
-        while let id = p {
-            if id == item.id { return true }
-            p = model.items.first { $0.id == id }?.parent
-        }
-        return false
     }
 
     private func label(unread: Int) -> some View {
