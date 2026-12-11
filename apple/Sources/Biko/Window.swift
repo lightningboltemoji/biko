@@ -72,36 +72,31 @@ struct TabStrip: View {
     static let height: CGFloat = 42
 
     var body: some View {
-        let space = model.space ?? ""
-        let t = tabs.tabs(space)
-        let items = model.items
         HStack(spacing: 2) {
             // Room for the traffic lights.
             Color.clear.frame(width: 70, height: 1)
             WorkspaceMenu()
-            let pins = model.pins
-            if !pins.isEmpty {
-                ForEach(pins) { p in PinButton(item: p, active: t.active == "pin:\(p.note ?? "")") }
-                Rectangle().fill(Color.control).frame(width: 1, height: 16).padding(.horizontal, 6)
-            }
-            ForEach(t.tabs) { tab in
-                TabButton(tab: tab, active: tab.id == t.active, items: items)
-            }
+            TabRail(pins: model.pins, tabs: tabs.tabs(model.space ?? ""), items: model.items)
+                .layoutPriority(1)
             IconButton(symbol: "plus", label: "New tab (⌘T)", size: 28) { model.open(.home, newTab: true) }
             Spacer(minLength: 12)
-            People()
-            Button("Share") { model.overlay = model.overlay == .share ? nil : .share }
-                .buttonStyle(ConsoleButtonStyle())
-            Button { model.overlay = .goTo } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass").font(.system(size: 11, weight: .medium))
-                    Text("Go to…")
-                    Kbd(keys: "⌘K", chip: true)
+            // Whole: the tabs give way instead.
+            HStack(spacing: 2) {
+                People()
+                Button("Share") { model.overlay = model.overlay == .share ? nil : .share }
+                    .buttonStyle(ConsoleButtonStyle())
+                Button { model.overlay = .goTo } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "magnifyingglass").font(.system(size: 11, weight: .medium))
+                        Text("Go to…")
+                        Kbd(keys: "⌘K", chip: true)
+                    }
+                    .foregroundStyle(Color.muted)
                 }
-                .foregroundStyle(Color.muted)
+                .buttonStyle(ConsoleButtonStyle())
+                AccountButton()
             }
-            .buttonStyle(ConsoleButtonStyle())
-            AccountButton()
+            .fixedSize()
         }
         .padding(.leading, 6)
         .padding(.trailing, 10)
@@ -109,6 +104,238 @@ struct TabStrip: View {
         .background(WindowDragArea())
         .hairline(.bottom)
     }
+}
+
+/// Pins and tabs, scrolling once the tabs can't narrow any further, and faded
+/// at whichever end has more. The active one is kept in view.
+struct TabRail: View {
+    let pins: [TreeItem]
+    let tabs: SpaceTabs
+    let items: [TreeItem]
+    @State private var rail = RailScroll()
+    @State private var position = ScrollPosition()
+    /// The row's width before any tab narrows, which the scroll view hugs.
+    @State private var natural: CGFloat = 0
+    private static let row = "tab-row"
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            TabRow(width: rail.width) {
+                ForEach(pins) { p in
+                    let id = "pin:\(p.note ?? "")"
+                    PinButton(item: p, active: tabs.active == id)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.row)) } action: { placed(id, $0) }
+                }
+                if !pins.isEmpty {
+                    Rectangle().fill(Color.control).frame(width: 1, height: 16).padding(.horizontal, 6)
+                }
+                ForEach(tabs.tabs) { tab in
+                    TabButton(tab: tab, active: tab.id == tabs.active, items: items)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.row)) } action: { placed(tab.id, $0) }
+                        .layoutValue(key: TabRow.Yields.self, value: tab.id != tabs.active)
+                }
+                Color.clear
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { natural = $0 }
+                    .accessibilityHidden(true)
+                    .layoutValue(key: TabRow.Ruler.self, value: true)
+            }
+            .coordinateSpace(.named(Self.row))
+        }
+        .scrollPosition($position)
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .onScrollGeometryChange(for: RailScroll.Geometry.self) { g in
+            .init(offset: g.contentOffset.x, width: g.containerSize.width, content: g.contentSize.width)
+        } action: { _, g in
+            if rail.update(g) { reveal(tabs.active) }
+        }
+        .onChange(of: tabs.active) { _, id in reveal(id) }
+        .mask { RailFade(rail: rail) }
+        .background(SidewaysWheel())
+        .frame(maxWidth: natural)
+    }
+
+    private func placed(_ id: String, _ frame: CGRect) {
+        rail.frames[id] = frame
+        if id == tabs.active { reveal(id) }
+    }
+
+    private func reveal(_ id: String?) {
+        guard let id, let frame = rail.frames[id], let x = rail.offset(revealing: frame) else { return }
+        position.scrollTo(x: x)
+    }
+}
+
+/// Where the rail is scrolled. Only the fades read the offset, so a scroll
+/// redraws them and not the tabs.
+@Observable
+final class RailScroll {
+    struct Geometry: Equatable {
+        var offset: CGFloat
+        var width: CGFloat
+        var content: CGFloat
+    }
+
+    private(set) var offset: CGFloat = 0
+    private(set) var width: CGFloat = 0
+    private(set) var content: CGFloat = 0
+    @ObservationIgnored var frames: [String: CGRect] = [:]
+    static let fade: CGFloat = 40
+
+    /// Whether the row or its room changed size.
+    func update(_ g: Geometry) -> Bool {
+        let resized = g.width != width || g.content != content
+        if g.offset != offset { offset = g.offset }
+        if g.width != width { width = g.width }
+        if g.content != content { content = g.content }
+        return resized
+    }
+
+    /// How far to scroll for `frame` to clear the fades, or nil if it does.
+    func offset(revealing frame: CGRect) -> CGFloat? {
+        guard width > 0, content > width else { return nil }
+        let x: CGFloat
+        if frame.minX - Self.fade < offset {
+            x = frame.minX - Self.fade
+        } else if frame.maxX + Self.fade > offset + width {
+            x = frame.maxX + Self.fade - width
+        } else {
+            return nil
+        }
+        return min(max(0, x), content - width)
+    }
+}
+
+/// A fade's length follows how much more there is that way, so it grows in
+/// as the row leaves an end rather than appearing all at once.
+private struct RailFade: View {
+    let rail: RailScroll
+
+    var body: some View {
+        HStack(spacing: 0) {
+            LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                .frame(width: min(max(0, rail.offset), RailScroll.fade))
+            Color.black
+            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                .frame(width: min(max(0, rail.content - rail.width - rail.offset), RailScroll.fade))
+        }
+    }
+}
+
+/// Pins and tabs in a row `width` wide. Each keeps its own width while they
+/// all fit; past that the widest of those that yield narrow first, to no less
+/// than `least`, and then the row runs wider than `width`.
+struct TabRow: Layout {
+    var width: CGFloat
+    var spacing: CGFloat = 2
+    static let least: CGFloat = 120
+
+    /// A tab that narrows when room is short: every one but the active tab.
+    struct Yields: LayoutValueKey { static let defaultValue = false }
+    /// Given the row's width before anything narrows. A scroll view proposes
+    /// its content no width, so this is how the rail learns how wide to be.
+    struct Ruler: LayoutValueKey { static let defaultValue = false }
+
+    struct Cache {
+        var natural: [CGFloat] = []
+        var yields: [Bool] = []
+        var height: CGFloat = 0
+        var ruler: Int?
+    }
+
+    func makeCache(subviews: Subviews) -> Cache {
+        var c = Cache()
+        for (i, v) in subviews.enumerated() {
+            if v[Ruler.self] { c.ruler = i }
+            let s = v.sizeThatFits(.unspecified)
+            c.natural.append(v[Ruler.self] ? 0 : s.width)
+            c.yields.append(v[Yields.self])
+            c.height = max(c.height, v[Ruler.self] ? 0 : s.height)
+        }
+        return c
+    }
+
+    private func gaps(_ c: Cache) -> CGFloat {
+        spacing * CGFloat(max(0, c.natural.count - (c.ruler == nil ? 1 : 2)))
+    }
+
+    private func widths(_ c: Cache) -> [CGFloat] {
+        var room = width - gaps(c) - zip(c.natural, c.yields).filter { !$0.1 }.map(\.0).reduce(0, +)
+        let yielding = zip(c.natural, c.yields).filter(\.1).map(\.0).sorted()
+        var cap = CGFloat.infinity
+        for (i, w) in yielding.enumerated() {
+            let share = room / CGFloat(yielding.count - i)
+            if w > share { cap = share.rounded(.down); break }
+            room -= w
+        }
+        cap = max(cap, Self.least)
+        return zip(c.natural, c.yields).map { $1 ? min($0, cap) : $0 }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
+        CGSize(width: widths(cache).reduce(0, +) + gaps(cache), height: proposal.height ?? cache.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        var x = bounds.minX
+        for (i, w) in widths(cache).enumerated() where i != cache.ruler {
+            subviews[i].place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(width: w, height: bounds.height))
+            x += w + spacing
+        }
+        if let r = cache.ruler {
+            subviews[r].place(at: bounds.origin, proposal: ProposedViewSize(width: cache.natural.reduce(0, +) + gaps(cache), height: 0))
+        }
+    }
+}
+
+/// A vertical wheel or swipe over the view scrolls the scroll view in front of
+/// it sideways: a mouse's wheel has no other way to.
+struct SidewaysWheel: NSViewRepresentable {
+    final class WheelView: NSView {
+        private var monitor: Any?
+        /// Whether the trackpad gesture under way began over the view: its
+        /// later events, momentum included, go wherever it began.
+        private var gesture = false
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+            guard window != nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] e in
+                guard let self, e.window === self.window else { return e }
+                let over = self.bounds.contains(self.convert(e.locationInWindow, from: nil))
+                if !e.phase.isDisjoint(with: [.mayBegin, .began]) { self.gesture = over }
+                let ours = e.phase.isEmpty && e.momentumPhase.isEmpty ? over : self.gesture
+                guard ours, abs(e.scrollingDeltaY) > abs(e.scrollingDeltaX) else { return e }
+                return Self.sideways(e) ?? e
+            }
+        }
+
+        /// The same event, phases and momentum included, with its vertical
+        /// deltas moved to the horizontal axis. Setting the line delta
+        /// recomputes the other two from it, so it goes first and the exact
+        /// ones after.
+        private static func sideways(_ e: NSEvent) -> NSEvent? {
+            guard let c = e.cgEvent?.copy() else { return nil }
+            let line = c.getIntegerValueField(.scrollWheelEventDeltaAxis1)
+            let fixed = c.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1)
+            let point = c.getIntegerValueField(.scrollWheelEventPointDeltaAxis1)
+            c.setIntegerValueField(.scrollWheelEventDeltaAxis1, value: 0)
+            c.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: 0)
+            c.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: 0)
+            c.setIntegerValueField(.scrollWheelEventDeltaAxis2, value: line)
+            c.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2, value: fixed)
+            c.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: point)
+            return NSEvent(cgEvent: c)
+        }
+
+        deinit {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+        }
+    }
+
+    func makeNSView(context: Context) -> NSView { WheelView() }
+    func updateNSView(_ nsView: NSView, context: Context) {}
 }
 
 struct WorkspaceMenu: View {

@@ -289,6 +289,62 @@ test("tabs, pins and a pinned folder's launcher", async ({ browser }) => {
   await a.context.close();
 });
 
+test("tabs narrow to a floor and then scroll, keeping the active one in view", async ({
+  browser,
+}) => {
+  const a = await profile(browser);
+  const page = a.page;
+  await page.setViewportSize({ width: 900, height: 700 });
+  await signUp(page, uniqueName("rail"), PW);
+  const titles = [
+    "Notes from the planning offsite",
+    "Reading list for the winter",
+    "Questions for the landlord",
+    "Website relaunch plan",
+    "Meeting notes with design",
+    "Lisbon",
+  ];
+  for (const t of titles) {
+    await newNote(page);
+    await page.keyboard.type(t);
+  }
+  const rail = page.getByTestId("tab-rail");
+  const tabs = page.getByRole("navigation", { name: "Open tabs" });
+  await expect(tabs.getByRole("button", { name: "Close Lisbon" })).toHaveCount(1);
+  const scrolled = () => rail.evaluate((el) => el.scrollLeft);
+  const inView = (title: string) =>
+    rail.evaluate((el, title) => {
+      const tab = [...el.querySelectorAll(".c-tab")].find((t) => t.textContent?.includes(title));
+      const r = tab?.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      return !!r && r.left >= box.left && r.right <= box.right;
+    }, title);
+
+  // A long title gives way, but no further than the floor.
+  const long = tabs.locator(".c-tab", { hasText: "Notes from the planning offsite" });
+  expect((await long.boundingBox())?.width).toBeGreaterThanOrEqual(119);
+  await expect.poll(() => rail.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  await expect.poll(() => inView("Lisbon")).toBe(true);
+
+  // A vertical wheel scrolls it sideways, either way.
+  const box = await rail.boundingBox();
+  if (!box) throw new Error("no tab rail");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, -5000);
+  await expect.poll(scrolled).toBe(0);
+  expect(await inView("Lisbon")).toBe(false);
+  await page.mouse.wheel(0, 5000);
+  await expect.poll(() => inView("Lisbon")).toBe(true);
+  expect(await inView("Notes from the planning offsite")).toBe(false);
+
+  // Going to a note whose tab is out of view brings the tab in.
+  await page.mouse.move(500, 400);
+  await goTo(page, "Notes from the planning offsite");
+  await expect(page.getByTestId("note-title")).toHaveText("Notes from the planning offsite");
+  await expect.poll(() => inView("Notes from the planning offsite")).toBe(true);
+  await a.context.close();
+});
+
 test("history: a named version, and restore adds a version on top", async ({ browser }) => {
   const a = await profile(browser);
   const page = a.page;

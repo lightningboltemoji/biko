@@ -1,5 +1,5 @@
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { SpaceSummary, TreeItem } from "../core/types";
 import {
   authAtom,
@@ -241,6 +241,19 @@ function TabButton({
   const p = tab.place;
   const name = placeLabel(p, items);
   const node = placeNode(p, items);
+  const ref = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLButtonElement>(null);
+  // Whether its own width is over TAB_LEAST: CSS can't take the smaller of a
+  // length and max-content as a minimum. A hidden tab (in a narrow window)
+  // keeps what it last measured.
+  const [long, setLong] = useState(false);
+  useLayoutEffect(() => {
+    const tab = ref.current;
+    const text = title.current;
+    if (!tab || !text || !tab.getClientRects().length) return;
+    const natural = tab.getBoundingClientRect().width - text.clientWidth + text.scrollWidth;
+    setLong(natural > TAB_LEAST);
+  });
   const icon =
     p.kind === "folder"
       ? "folder"
@@ -253,7 +266,8 @@ function TabButton({
             : null;
   return (
     <div
-      className={`c-tab ${active ? "flex-none" : "min-w-[60px]"} pr-[5px]`}
+      ref={ref}
+      className={`c-tab ${active ? "flex-none" : `is-yielding ${long ? "is-long" : ""}`} pr-[5px]`}
       aria-current={active ? "page" : undefined}
       draggable
       onDragStart={(e) => {
@@ -278,6 +292,7 @@ function TabButton({
       {p.kind === "note" && p.history && <Icon name="history" size={12} className="text-muted" />}
       {icon && <Icon name={icon} size={13} className="text-muted" />}
       <button
+        ref={title}
         type="button"
         className="min-w-0 truncate text-left"
         aria-current={active ? "page" : undefined}
@@ -407,6 +422,78 @@ function Account() {
   );
 }
 
+/** The least a tab narrows to before the rail scrolls; `.c-tab.is-long`. */
+const TAB_LEAST = 120;
+/** The longest a fade at an end of the rail grows. */
+const FADE = 40;
+
+/** Each end of the rail fades as far as there's more that way, up to `FADE`. */
+function fadeRail(el: HTMLElement) {
+  const after = el.scrollWidth - el.clientWidth - el.scrollLeft;
+  el.style.setProperty("--fade-l", `${Math.min(Math.max(el.scrollLeft, 0), FADE)}px`);
+  el.style.setProperty("--fade-r", `${Math.min(Math.max(after, 0), FADE)}px`);
+}
+
+/** Scrolls the rail just far enough for the active pin or tab to clear the fades. */
+function revealActive(el: HTMLElement) {
+  const tab = el.querySelector<HTMLElement>('[aria-current="page"]');
+  if (!tab) return;
+  const left = tab.getBoundingClientRect().left - el.getBoundingClientRect().left + el.scrollLeft;
+  const right = left + tab.offsetWidth;
+  if (left - FADE < el.scrollLeft) el.scrollLeft = left - FADE;
+  else if (right + FADE > el.scrollLeft + el.clientWidth)
+    el.scrollLeft = right + FADE - el.clientWidth;
+}
+
+/**
+ * The rail of pins and tabs. A vertical wheel or swipe scrolls it sideways,
+ * since a mouse's wheel has no other way to, and the active tab is revealed
+ * whenever it, the rail or the room for it changes.
+ */
+function useRail(active: string | null) {
+  const ref = useRef<HTMLDivElement>(null);
+  const seen = useRef({ scroll: 0, client: 0, active: null as string | null });
+
+  // After every render: tabs come, go and change title without the rail
+  // itself changing size, so no observer would see it.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const was = seen.current;
+    if (was.scroll !== el.scrollWidth || was.client !== el.clientWidth || was.active !== active) {
+      seen.current = { scroll: el.scrollWidth, client: el.clientWidth, active };
+      revealActive(el);
+    }
+    fadeRail(el);
+  });
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || el.scrollWidth <= el.clientWidth) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaMode === WheelEvent.DOM_DELTA_LINE ? e.deltaY * 16 : e.deltaY;
+    };
+    const fade = () => fadeRail(el);
+    const resized = new ResizeObserver(() => {
+      seen.current.client = el.clientWidth;
+      revealActive(el);
+      fadeRail(el);
+    });
+    resized.observe(el);
+    el.addEventListener("scroll", fade, { passive: true });
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => {
+      resized.disconnect();
+      el.removeEventListener("scroll", fade);
+      el.removeEventListener("wheel", wheel);
+    };
+  }, []);
+
+  return ref;
+}
+
 export function TabStrip({
   space,
   spaces,
@@ -427,56 +514,59 @@ export function TabStrip({
   const setOverlay = useSetAtom(overlayAtom);
   const t = all.bySpace[space.id] ?? { tabs: [], active: null };
   const note = place.kind === "note" ? place.note : null;
+  const rail = useRail(t.active);
   return (
     <header className="c-strip" data-tauri-drag-region>
       <WorkspaceSwitcher space={space} spaces={spaces} />
-      {pins.length > 0 && (
-        <>
-          <nav aria-label="Pinned" className="c-wide-only flex flex-none items-center gap-0.5">
-            {pins.map((it) =>
-              it.kind === "folder" ? (
-                <PinnedFolder
-                  key={it.id}
-                  it={it}
-                  items={items}
-                  act={act}
-                  open={overlay?.kind === "launcher" && overlay.node === it.id}
-                />
-              ) : (
-                <PinnedNote
-                  key={it.id}
-                  it={it}
-                  space={space.id}
-                  active={t.active === `pin:${it.note}`}
-                />
-              ),
-            )}
-          </nav>
-          <span aria-hidden="true" className="c-divider c-wide-only" />
-        </>
-      )}
-      <nav aria-label="Open tabs" className="flex min-w-0 items-center gap-0.5 overflow-hidden">
-        {t.tabs.map((tab, i) => (
-          <div key={tab.id} className={tab.id === t.active ? "contents" : "contents c-wide-only"}>
-            <TabButton
-              tab={tab}
-              index={i}
-              active={tab.id === t.active}
-              items={items}
-              space={space.id}
-            />
-          </div>
-        ))}
-        <button
-          type="button"
-          className="c-ib h-7 w-7 flex-none"
-          aria-label="New tab"
-          title={`New tab  ${label(keys.newTab)}`}
-          onClick={() => open({ kind: "home", space: space.id }, { newTab: true })}
-        >
-          <Icon name="plus" size={14} />
-        </button>
-      </nav>
+      <div ref={rail} className="c-rail" data-testid="tab-rail">
+        {pins.length > 0 && (
+          <>
+            <nav aria-label="Pinned" className="c-wide-only flex flex-none items-center gap-0.5">
+              {pins.map((it) =>
+                it.kind === "folder" ? (
+                  <PinnedFolder
+                    key={it.id}
+                    it={it}
+                    items={items}
+                    act={act}
+                    open={overlay?.kind === "launcher" && overlay.node === it.id}
+                  />
+                ) : (
+                  <PinnedNote
+                    key={it.id}
+                    it={it}
+                    space={space.id}
+                    active={t.active === `pin:${it.note}`}
+                  />
+                ),
+              )}
+            </nav>
+            <span aria-hidden="true" className="c-divider c-wide-only" />
+          </>
+        )}
+        <nav aria-label="Open tabs" className="flex min-w-0 flex-auto items-center gap-0.5">
+          {t.tabs.map((tab, i) => (
+            <div key={tab.id} className={tab.id === t.active ? "contents" : "contents c-wide-only"}>
+              <TabButton
+                tab={tab}
+                index={i}
+                active={tab.id === t.active}
+                items={items}
+                space={space.id}
+              />
+            </div>
+          ))}
+        </nav>
+      </div>
+      <button
+        type="button"
+        className="c-ib h-7 w-7 flex-none"
+        aria-label="New tab"
+        title={`New tab  ${label(keys.newTab)}`}
+        onClick={() => open({ kind: "home", space: space.id }, { newTab: true })}
+      >
+        <Icon name="plus" size={14} />
+      </button>
       <div className="ml-auto flex flex-none items-center gap-2 pl-3">
         <People space={space.id} note={note} />
         <button

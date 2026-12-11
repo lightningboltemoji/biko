@@ -10,7 +10,7 @@ The interface is called Console: dense and keyboard-first. Both apps build the s
 
 A tab strip on top, the note in the middle with its outline beside it, a status bar at the foot. There's no sidebar: the tree is reached through pins, Go to, the path in the status bar and folder tabs.
 
-- **Tab strip:** the workspace switcher, pins, this device's tabs, the people in the note, Share, Go to and the account.
+- **Tab strip:** the workspace switcher, pins, this device's tabs, the people in the note, Share, Go to and the account. When room runs short, tabs other than the active one narrow, longest title first, to no less than 120 px; past that, pins and tabs scroll sideways (a vertical wheel or swipe too), each end fades while there's more that way, and the active tab is kept in view.
 - **Pins** sync per workspace and never close. A pinned note opens like a tab, with a dot when someone else changed it since you looked; a pinned folder opens a launcher.
 - **Tabs** are this device's working set, per workspace. Each has its own back and forward (on the web, the browser's). A tab holds a note, a folder, a note's history, Trash, Settings or Home. A place already open is shown in its tab rather than twice, except Home, which opens wherever it's asked for. Closing the last tab leaves Home.
 - **Status bar:** the outline toggle, the path where the note lives (any part of it opens Browse there), the last change (opens history), words, sync, the view switch and Focus.

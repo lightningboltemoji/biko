@@ -383,6 +383,16 @@ body {
     white-space: nowrap;
     min-width: 0;
   }
+  /* Tabs other than the active one: the widest narrow first, a long title
+     to 120px (TAB_LEAST) and a short one not at all. */
+  .c-tab.is-yielding {
+    flex: 1 1 0;
+    min-width: max-content;
+    max-width: max-content;
+  }
+  .c-tab.is-yielding.is-long {
+    min-width: 120px;
+  }
   .c-tab:hover {
     background: var(--raise);
     color: var(--ink);
@@ -402,6 +412,34 @@ body {
   }
   .c-tab.is-drop {
     box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  /* Pins and tabs, scrolling once the tabs can't narrow further. useRail
+     sets how far each end fades. */
+  .c-rail {
+    --fade-l: 0px;
+    --fade-r: 0px;
+    display: flex;
+    flex: 0 1 auto;
+    align-self: stretch;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    /* Room for a focus ring at either end. */
+    margin: 0 -3px;
+    padding: 0 3px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--fade-l),
+      #000 calc(100% - var(--fade-r)),
+      transparent
+    );
+  }
+  .c-rail::-webkit-scrollbar {
+    display: none;
   }
   .c-divider {
     width: 1px;
