@@ -574,7 +574,10 @@ public final class MarkdownTextView: NSTextView {
 
     private func move(_ motion: CaretMotion, _ step: () -> Void) {
         self.motion = motion
-        defer { self.motion = nil }
+        defer {
+            self.motion = nil
+            controller?.moved()
+        }
         step()
     }
 

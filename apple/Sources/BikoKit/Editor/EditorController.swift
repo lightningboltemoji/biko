@@ -195,9 +195,21 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
     /// Restyles before anything is drawn: AppKit can draw before the run
     /// loop's next turn, and would show the text, its caret and its markers
     /// in the styles they had. Not while an edit made in code or an input
-    /// method's marked text is going in.
+    /// method's marked text is going in, nor in the middle of a caret move,
+    /// which measures the lines a reveal would move (`moved()`).
     private func restyleNow() {
-        if applying || undoing || textView.hasMarkedText() { scheduleRestyle() } else { restyle() }
+        if applying || undoing || textView.hasMarkedText() {
+            scheduleRestyle()
+        } else if textView.motion != nil {
+            restyleQueued = true
+        } else {
+            restyle()
+        }
+    }
+
+    /// A caret move has placed its caret.
+    func moved() {
+        if restyleQueued { restyle() }
     }
 
     func widthMayHaveChanged() {
