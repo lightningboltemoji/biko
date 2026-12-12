@@ -83,13 +83,15 @@ public enum Palette {
 }
 
 /// A paragraph on a fixed line, its glyphs in the middle of the line as on
-/// the web. TextKit 2 sets a raised line's baseline at its maximum height
-/// less the font's descent and the baseline offset, and drops the descent
-/// from its height: so the maximum is the line plus the descent, and the
-/// offset (`baseline(_:line:)`) lifts the glyphs to the middle.
+/// the web. TextKit 2 puts a fixed line's baseline the font's descent,
+/// rounded to a whole point, above its bottom; a baseline offset lifts the
+/// glyphs and takes as much off the bottom, but never past that baseline.
+/// So the maximum is the line plus the rounded descent, and the offset
+/// (`baseline(_:line:)`, never less than it) leaves the line exactly `line`
+/// tall. With the descent unrounded, lines come out a fraction off.
 func paragraph(line: CGFloat, font: NSFont? = nil, before: CGFloat = 0, after: CGFloat = 0, indent: CGFloat = 0) -> NSMutableParagraphStyle {
     let p = NSMutableParagraphStyle()
-    let h = line + (font.map { -$0.descender } ?? 0)
+    let h = line + (font.map { (-$0.descender).rounded() } ?? 0)
     p.minimumLineHeight = h
     p.maximumLineHeight = h
     p.paragraphSpacingBefore = before
@@ -103,7 +105,7 @@ func paragraph(line: CGFloat, font: NSFont? = nil, before: CGFloat = 0, after: C
 
 /// How far a font's glyphs rise to sit in the middle of a fixed line.
 func baseline(_ font: NSFont, line: CGFloat) -> CGFloat {
-    max(0, line - (font.ascender - font.descender)) / 2 - font.descender
+    max(max(0, line - (font.ascender - font.descender)) / 2 - font.descender, (-font.descender).rounded())
 }
 
 /// Where the baseline falls in a fixed line, from its top.

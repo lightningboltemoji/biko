@@ -434,6 +434,51 @@ final class MarkdownTests: XCTestCase {
         XCTAssertTrue(code?.first == true && code?.last == true)
     }
 
+    /// Each line is laid out exactly as tall as it's set, its text in the
+    /// middle, where the adornments drawn beside it expect it.
+    @MainActor
+    func testLinesAreAsTallAsTheyAreSet() throws {
+        let fonts = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Resources/Fonts")
+        Console.registerFonts(in: fonts)
+        let tv = MarkdownTextView.make()
+        let fragments = Fragments()
+        tv.textLayoutManager?.delegate = fragments
+        tv.frame = NSRect(x: 0, y: 0, width: 900, height: 600)
+        let storage = try XCTUnwrap(tv.textStorage)
+        let tlm = try XCTUnwrap(tv.textLayoutManager)
+        tv.string = "# Title\n\nBody text.\n\n## Two\n\n```\ncode\n```\n\n- item\n\nLast."
+        func lines(_ mode: ViewMode) -> [(text: String, height: CGFloat, baseline: CGFloat)] {
+            Styler.style(text: storage.string as NSString, spans: Styler.spans(storage.string), selection: [], mode: mode).apply(to: storage)
+            tlm.invalidateLayout(for: tlm.documentRange)
+            var out: [(String, CGFloat, CGFloat)] = []
+            tlm.enumerateTextLayoutFragments(from: tlm.documentRange.location, options: [.ensuresLayout]) { frag in
+                for line in frag.textLineFragments {
+                    let r = line.characterRange
+                    let raised = line.attributedString.attribute(.baselineOffset, at: r.location, effectiveRange: nil) as? CGFloat ?? 0
+                    out.append(((line.attributedString.string as NSString).substring(with: r), line.typographicBounds.height, line.glyphOrigin.y - raised))
+                }
+                return true
+            }
+            return out
+        }
+        let rendered = lines(.rendered)
+        let height = { (text: String) in rendered.first { $0.text == text }?.height }
+        XCTAssertEqual(height("# Title\n"), Console.headingLines[1])
+        XCTAssertEqual(height("## Two\n"), Console.headingLines[2])
+        XCTAssertEqual(height("code\n"), 24)
+        for text in ["Body text.\n", "- item\n", "Last."] {
+            let line = try XCTUnwrap(rendered.first { $0.text == text }, text)
+            XCTAssertEqual(line.height, Console.line, text)
+            XCTAssertEqual(line.baseline, centredBaseline(Console.sans(Console.body), line: Console.line), accuracy: 0.01, text)
+        }
+        XCTAssertEqual(rendered.filter { $0.text == "\n" }.map(\.height), [Console.blankLine, Console.blankLine, Console.blankLine, Console.blankLine, Console.blankLine])
+        for line in lines(.raw) {
+            XCTAssertEqual(line.height, Console.rawLine, line.text)
+        }
+    }
+
     /// A blank line between blocks is half height, but a caret on it is as
     /// tall as on a line of text; and the empty line that ends a note sits
     /// where what's typed there will, after a full layout too.
