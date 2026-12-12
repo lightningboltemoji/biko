@@ -58,6 +58,17 @@ function rowAt(view: EditorView, pos: number, side: 1 | -1): Row | null {
   return { top: middle - half, bottom: middle + half, widget: false };
 }
 
+/** How far a selection that starts or ends on the row at `pos` reaches past
+ *  it: a blank line between blocks is set at half height, but a selection
+ *  on one reaches as far as a line of text would. */
+function reach(view: EditorView, pos: number, row: Row): number {
+  const { node } = view.domAtPos(pos);
+  const el = (node instanceof Element ? node : node.parentElement)?.closest(".cm-line");
+  if (!el?.matches(".cm-md-blank:not(.cm-md-codeblock, .cm-md-quote)")) return 0;
+  const line = Number.parseFloat(getComputedStyle(view.contentDOM).lineHeight);
+  return Math.max(0, (line - (row.bottom - row.top)) / 2);
+}
+
 /** What's selected across a row, from `from` (or the column's left edge) to
  *  `to` (or its right): several spans where the text runs both ways. */
 function across(
@@ -154,17 +165,19 @@ function markers(view: EditorView): readonly LayerMarker[] {
     const first = rowAt(view, from, 1);
     const end = rowAt(view, to, -1);
     if (!first || !end) continue;
+    const above = reach(view, from, first);
+    const below = reach(view, to, end);
     const start = doc.lineAt(from).from === from ? null : from;
     if (end.top < first.bottom - 1) {
       const whole = newline && start === null;
       const spans = whole ? [column] : across(view, first, from, newline ? null : to, column);
-      for (const s of spans) add(first.top, first.bottom, s);
+      for (const s of spans) add(first.top - above, first.bottom + below, s);
     } else {
       const top = start === null ? [column] : across(view, first, start, null, column);
-      for (const s of top) add(first.top, first.bottom, s);
+      for (const s of top) add(first.top - above, first.bottom, s);
       add(first.bottom, end.top, column);
       const bottom = newline ? [column] : across(view, end, null, to, column);
-      for (const s of bottom) add(Math.max(end.top, first.bottom), end.bottom, s);
+      for (const s of bottom) add(Math.max(end.top, first.bottom), end.bottom + below, s);
     }
     for (const [row, span] of hanging(view, from, to, column[0])) add(row.top, row.bottom, span);
   }

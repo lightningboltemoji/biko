@@ -337,22 +337,25 @@ final class PeersOverlay: NSView {
 /// numbers. Only revealed markers that hang left of the column (a heading's
 /// #s, a task's "- [ ]") are highlighted out there.
 ///
-/// Also stands the caret full height on a blank line (`caret(_:at:)`).
+/// A blank line between blocks is set at half height, but marks on it stand
+/// as tall as on a line of text: the caret (`caret(_:at:)`), and a selection
+/// that starts or ends there, which reaches as far as the caret would.
 final class ColumnLayoutManager: NSTextLayoutManager {
     override func enumerateTextSegments(in textRange: NSTextRange, type: NSTextLayoutManager.SegmentType, options: NSTextLayoutManager.SegmentOptions = [], using block: (NSTextRange?, CGRect, CGFloat, NSTextContainer) -> Bool) {
         guard type == .selection else {
             super.enumerateTextSegments(in: textRange, type: type, options: options, using: block)
             return
         }
-        if textRange.isEmpty, let tcm = textContentManager {
-            let offset = tcm.offset(from: tcm.documentRange.location, to: textRange.location)
+        if textRange.isEmpty {
+            let at = offset(textRange.location)
             super.enumerateTextSegments(in: textRange, type: type, options: options) { range, rect, baseline, container in
-                block(range, caret(rect, at: offset), baseline, container)
+                block(range, caret(rect, at: at), baseline, container)
             }
             return
         }
         // The text view asks for no ranges, so this goes by where segments are.
         var row = CGRect.null
+        let start = offset(textRange.location), end = offset(textRange.endLocation)
         super.enumerateTextSegments(in: textRange, type: type, options: options) { range, rect, baseline, container in
             // A zero-width segment is a position, not a highlight, and stays as it is.
             guard rect.width > 0 else { return block(range, rect, baseline, container) }
@@ -372,7 +375,12 @@ final class ColumnLayoutManager: NSTextLayoutManager {
             row = row.minY == rect.minY ? row.union(rect) : rect
             // To whole points: where two lines' highlights shared a pixel, a
             // hairline would show.
-            let y0 = rect.minY.rounded(), y1 = rect.maxY.rounded()
+            var y0 = rect.minY.rounded(), y1 = rect.maxY.rounded()
+            if let blank = blankLine(atY: rect.midY, height: rect.height) {
+                let reach = (Console.line - rect.height) / 2
+                if start >= blank.lowerBound { y0 = (rect.minY - reach).rounded() }
+                if end <= blank.upperBound { y1 = (rect.maxY + reach).rounded() }
+            }
             if let line, line.start < left {
                 let x0 = max(from, line.start), x1 = min(rect.maxX, left), top = max(y0, line.top.rounded())
                 if x1 > x0, y1 > top, !block(range, CGRect(x: x0, y: top, width: x1 - x0, height: y1 - top), baseline, container) { return false }
@@ -383,34 +391,51 @@ final class ColumnLayoutManager: NSTextLayoutManager {
         }
     }
 
+    private var storage: NSTextStorage? { (textContentManager as? NSTextContentStorage)?.textStorage }
+
+    private func offset(_ location: NSTextLocation) -> Int {
+        guard let tcm = textContentManager else { return 0 }
+        return tcm.offset(from: tcm.documentRange.location, to: location)
+    }
+
+    /// Whether `offset` is on a blank line between blocks, as it's laid out
+    /// now (`height` tall): an edit's text keeps the attribute until its restyle.
+    private func isBlank(_ offset: Int, height: CGFloat) -> Bool {
+        guard height < Console.line, let storage, offset >= 0, offset < storage.length else { return false }
+        return storage.attribute(.bikoBlank, at: offset, effectiveRange: nil) != nil
+    }
+
+    /// The blank line between blocks at `y`, if there is one there.
+    private func blankLine(atY y: CGFloat, height: CGFloat) -> Range<Int>? {
+        guard let frag = textLayoutFragment(for: CGPoint(x: 0, y: y)) else { return nil }
+        let from = offset(frag.rangeInElement.location)
+        return isBlank(from, height: height) ? from..<offset(frag.rangeInElement.endLocation) : nil
+    }
+
     private func startsParagraph(_ location: NSTextLocation) -> Bool {
         guard let tcm = textContentManager, let text = (tcm as? NSTextContentStorage)?.textStorage?.string as NSString? else { return false }
         let at = tcm.offset(from: tcm.documentRange.location, to: location)
         return at == 0 || (at <= text.length && text.character(at: at - 1) == 10)
     }
 
-    /// A blank line between blocks is set at half height, but a caret there
-    /// stands as tall as on a line of text, so it keeps its size as typing
-    /// starts: across the line's middle, clear of the text either side, and
-    /// down from its top on the empty line that ends the note, where what's
-    /// typed will go.
     /// Where grids end the note (TableEditor keeps it).
     var gridEnds: Set<Int> = []
 
+    /// The caret at `offset`, from TextKit's `rect`. On a blank line it stands
+    /// as tall as on a line of text, so it keeps its size as typing starts:
+    /// across the line's middle, clear of the text either side, and down from
+    /// its top on the empty line that ends the note, where what's typed will go.
     func caret(_ rect: CGRect, at offset: Int) -> CGRect {
         // On the end of a note that ends with a table, the caret stands below
         // the grid, on the line what's typed will start.
         if gridEnds.contains(offset) {
             return CGRect(x: Console.hang + (textContainer?.lineFragmentPadding ?? 5), y: rect.minY + 6, width: max(rect.width, 2), height: Console.line)
         }
-        guard rect.height < Console.line, let storage = (textContentManager as? NSTextContentStorage)?.textStorage,
-              offset <= storage.length else { return rect }
-        let grow = Console.line - Console.blankLine
-        if offset < storage.length, storage.attribute(.bikoBlank, at: offset, effectiveRange: nil) != nil {
-            return rect.insetBy(dx: 0, dy: -grow / 2)
+        if isBlank(offset, height: rect.height) {
+            return CGRect(x: rect.minX, y: rect.midY - Console.line / 2, width: rect.width, height: Console.line)
         }
-        if offset == storage.length, offset > 0, storage.attribute(.bikoBlank, at: offset - 1, effectiveRange: nil) != nil {
-            return CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + grow)
+        if offset > 0, offset == storage?.length, isBlank(offset - 1, height: rect.height) {
+            return CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: Console.line)
         }
         return rect
     }

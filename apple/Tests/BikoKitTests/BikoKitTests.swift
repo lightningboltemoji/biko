@@ -480,8 +480,9 @@ final class MarkdownTests: XCTestCase {
     }
 
     /// A blank line between blocks is half height, but a caret on it is as
-    /// tall as on a line of text; and the empty line that ends a note sits
-    /// where what's typed there will, after a full layout too.
+    /// tall as on a line of text, and so is a selection of only it; and the
+    /// empty line that ends a note sits where what's typed there will, after
+    /// a full layout too.
     @MainActor
     func testCaretKeepsItsHeightOnBlankLines() throws {
         let tv = MarkdownTextView.make()
@@ -504,12 +505,33 @@ final class MarkdownTests: XCTestCase {
             return out
         }
 
+        func selection(_ from: Int, _ to: Int) throws -> [CGRect] {
+            let a = try XCTUnwrap(tcm.location(tcm.documentRange.location, offsetBy: from))
+            let b = try XCTUnwrap(tcm.location(tcm.documentRange.location, offsetBy: to))
+            var out: [CGRect] = []
+            tlm.enumerateTextSegments(in: try XCTUnwrap(NSTextRange(location: a, end: b)), type: .selection, options: [.rangeNotRequired]) { _, rect, _, _ in
+                if rect.width > 0 { out.append(rect) }
+                return true
+            }
+            return out
+        }
+
         tv.string = "Para one.\n\nPara two."
         tv.setSelectedRange(NSRange(location: 10, length: 0))
         restyle()
         let text = try caret(at: 3), blank = try caret(at: 10)
         XCTAssertEqual(blank.height, text.height, accuracy: 0.5)
         XCTAssertLessThan(blank.minY, text.maxY, "across the blank line's middle")
+
+        // A double-click on the blank line selects it.
+        let alone = try selection(10, 11)
+        XCTAssertEqual(alone.count, 1)
+        XCTAssertEqual(alone.first?.minY ?? 0, blank.minY, accuracy: 0.5, "as the caret there")
+        XCTAssertEqual(alone.first?.height ?? 0, blank.height, accuracy: 1)
+        // From it into the next paragraph, it reaches up only.
+        let on = try selection(10, 14)
+        XCTAssertEqual(on.first?.minY ?? 0, blank.minY, accuracy: 0.5)
+        XCTAssertEqual(on.first?.maxY ?? 0, on.last?.minY ?? 0, "meets the next line")
 
         for start in ["Para one.\n\n", "- one\n\n"] {
             tv.string = start
