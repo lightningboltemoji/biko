@@ -48,3 +48,44 @@ test("code in a quote shows no quote marks, and keeps its indent", async ({ brow
   await page.keyboard.press("ControlOrMeta+KeyA");
   await expect.poll(lines).toEqual([">```js", ">a", ">```", ">    b", ">      c"]);
 });
+
+test("a code block is its lines and its padding, fenced or not", async ({ browser }) => {
+  const { page } = await profile(browser);
+  await signUp(page, uniqueName("code"), PW);
+  await newNote(page);
+  const text = "# T\n\n```js\nlet a = 1;\nlet b = 2;\n```\n\nBetween.\n\n    one\n    two\n\nEnd.";
+  await page.getByTestId("editor").evaluate((el, text) => {
+    const view = (el as unknown as { bikoView: import("@codemirror/view").EditorView }).bikoView;
+    view.focus();
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: text },
+      selection: { anchor: text.length },
+    });
+  }, text);
+  // Each block's height, from its first line's top to its last line's bottom.
+  const boxes = () =>
+    page.locator(".cm-md-codeblock").evaluateAll((els) => {
+      const out: number[] = [];
+      let top = 0;
+      for (const e of els) {
+        const r = e.getBoundingClientRect();
+        if (e.classList.contains("cm-md-codeblock-first")) top = r.top;
+        if (e.classList.contains("cm-md-codeblock-last")) out.push(Math.round(r.bottom - top));
+      }
+      return out;
+    });
+  await expect.poll(boxes).toEqual([16 + 2 * 21 + 16, 16 + 2 * 21 + 16]);
+
+  // Up and Down still stop on the folded fences, which then show.
+  const line = () =>
+    page.getByTestId("editor").evaluate((el) => {
+      const view = (el as unknown as { bikoView: import("@codemirror/view").EditorView }).bikoView;
+      return view.state.doc.lineAt(view.state.selection.main.head).text;
+    });
+  await page.locator(".cm-line", { hasText: "let b" }).click();
+  await page.keyboard.press("ArrowDown");
+  expect(await line()).toBe("```");
+  await page.locator(".cm-line", { hasText: "let a" }).click();
+  await page.keyboard.press("ArrowUp");
+  expect(await line()).toBe("```js");
+});

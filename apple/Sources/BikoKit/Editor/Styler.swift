@@ -521,25 +521,32 @@ public enum Styler {
                     let marked = max(line.location, quoteEnds[line.location] ?? 0)
                     let indent = text.substring(with: r(marked, pos)).allSatisfy { $0 == " " || $0 == "\t" }
                     add(indent ? marked : pos, min(end, s.to), [
-                        .font: codeFont, .foregroundColor: Palette.text, .baselineOffset: baseline(codeFont, line: 24),
+                        .font: codeFont, .foregroundColor: Palette.text, .baselineOffset: baseline(codeFont, line: Console.codeLine),
                     ])
-                    if revealed || !fenceLines.contains(line.location) { lines.append(line.location) }
+                    lines.append(line.location)
                     pos = end
                 }
                 for (i, start) in lines.enumerated() {
                     let b = block(at: start)
                     b.code = (i == 0, i == lines.count - 1)
                     b.indent = max(b.indent, Console.codeInset)
-                    if i == 0, let lang = s.lang, !lang.isEmpty { b.lang = lang }
                 }
-                // A hidden fence takes no line of its own.
+                // The language goes on the first line of code, or on its fence while that shows.
+                if let lang = s.lang, !lang.isEmpty, let at = revealed ? lines.first : lines.first(where: { !fenceLines.contains($0) }) {
+                    block(at: at).lang = lang
+                }
+                markers(s)
+                // A hidden fence is only the box's padding, as a line that
+                // tall, which Up and Down stop on (they step over spacing).
+                // Its marks keep their width, unseen: on a line of nothing
+                // but 0.01pt glyphs, TextKit puts the caret on the next line.
                 if !revealed {
                     folded.formUnion(fenceLines)
                     for start in fenceLines {
-                        out.runs.append((text.lineRange(for: NSRange(location: start, length: 0)), [.paragraphStyle: paragraph(line: 0.5), .baselineOffset: 0]))
+                        out.runs.append((text.lineRange(for: NSRange(location: start, length: 0)), [.paragraphStyle: paragraph(line: Console.codePadding), .baselineOffset: 0]))
                     }
+                    for m in fences { add(m[0], m[1], [.font: codeFont]) }
                 }
-                markers(s)
             case "rule":
                 if !touches(selection, s.from, s.to) {
                     clear(s.from, s.to)
@@ -570,7 +577,7 @@ public enum Styler {
                     }
                 } else {
                     if source { out.revealed.insert(first) }
-                    add(s.from, s.to, [.font: codeFont, .paragraphStyle: codePara(0), .baselineOffset: baseline(codeFont, line: 24)])
+                    add(s.from, s.to, [.font: codeFont, .paragraphStyle: codePara(0), .baselineOffset: baseline(codeFont, line: Console.codeLine)])
                 }
             default:
                 break
@@ -616,8 +623,10 @@ public enum Styler {
                 continue
             }
             if let code = b.code {
-                p = paragraph(line: 24, font: codeFont, before: code.first ? 6 : 0, after: code.last ? 8 : 0, indent: b.indent)
+                p = paragraph(line: Console.codeLine, font: codeFont, before: code.first ? Console.codePadding : 0, after: code.last ? Console.codePadding : 0, indent: b.indent)
                 p.tailIndent -= Console.codeInset
+                // The language sits at the end of the first line, which wraps short of it.
+                if let lang = b.lang { p.tailIndent -= codeLabel(lang).size().width + Console.codeInset }
             } else {
                 p = paragraph(line: Console.line, font: bodyFont, indent: b.indent)
             }

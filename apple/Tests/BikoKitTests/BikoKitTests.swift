@@ -118,15 +118,15 @@ final class MarkdownTests: XCTestCase {
                 }
             }
         }
-        // An unclosed fence: the box covers the code, and the fence too while it shows.
+        // An unclosed fence: the box runs from the fence, folded or shown, through the code.
         let open = "```\nlet x = 1" as NSString
         let blocks = { (sel: [NSRange]) in
             Styler.style(text: open, spans: Styler.spans(open as String), selection: sel, mode: .rendered)
                 .runs.compactMap { $0.1[.bikoBlock] as? BlockInfo }
         }
         let hidden = blocks([])
-        XCTAssertEqual(hidden.count, 1)
-        XCTAssertTrue(hidden[0].code! == (true, true))
+        XCTAssertEqual(hidden.count, 2)
+        XCTAssertTrue(hidden.first?.code ?? (false, false) == (true, false) && hidden.last?.code ?? (false, false) == (false, true))
         let shown = blocks([NSRange(location: 1, length: 0)])
         XCTAssertEqual(shown.count, 2)
         XCTAssertTrue(shown.allSatisfy { $0.code != nil })
@@ -416,7 +416,7 @@ final class MarkdownTests: XCTestCase {
         }
     }
 
-    /// A quote's fences are hidden, and take no room, as any others are.
+    /// A quote's fences are hidden, and are only the box's padding, as any others are.
     func testFencesInAQuoteFold() throws {
         let doc = "> a\n>\n> ```js\n> x\n> ```\n\nb" as NSString
         let storage = NSTextStorage(string: doc as String)
@@ -425,13 +425,12 @@ final class MarkdownTests: XCTestCase {
         let open = doc.range(of: "```js").location, close = doc.range(of: "```", options: .backwards).location
         for at in [open, close] {
             XCTAssertNotNil(storage.attribute(.bikoHidden, at: at, effectiveRange: nil))
-            XCTAssertLessThan(height(at), 1)
+            XCTAssertEqual(height(at), Console.codePadding)
             XCTAssertEqual((storage.attribute(.bikoBlock, at: at, effectiveRange: nil) as? BlockInfo)?.quote, true, "its bar goes on")
         }
-        let x = doc.range(of: "x").location
-        XCTAssertGreaterThan(height(x), 20)
-        let code = (storage.attribute(.bikoBlock, at: x, effectiveRange: nil) as? BlockInfo)?.code
-        XCTAssertTrue(code?.first == true && code?.last == true)
+        XCTAssertGreaterThan(height(doc.range(of: "x").location), 20)
+        let code = { (at: Int) in (storage.attribute(.bikoBlock, at: at, effectiveRange: nil) as? BlockInfo)?.code }
+        XCTAssertTrue(code(open)?.first == true && code(close)?.last == true, "the box runs fence to fence")
     }
 
     /// Each line is laid out exactly as tall as it's set, its text in the
@@ -467,7 +466,7 @@ final class MarkdownTests: XCTestCase {
         let height = { (text: String) in rendered.first { $0.text == text }?.height }
         XCTAssertEqual(height("# Title\n"), Console.headingLines[1])
         XCTAssertEqual(height("## Two\n"), Console.headingLines[2])
-        XCTAssertEqual(height("code\n"), 24)
+        XCTAssertEqual(height("code\n"), Console.codeLine)
         for text in ["Body text.\n", "- item\n", "Last."] {
             let line = try XCTUnwrap(rendered.first { $0.text == text }, text)
             XCTAssertEqual(line.height, Console.line, text)
@@ -477,6 +476,32 @@ final class MarkdownTests: XCTestCase {
         for line in lines(.raw) {
             XCTAssertEqual(line.height, Console.rawLine, line.text)
         }
+    }
+
+    /// A code block is its lines and a padding above and below, fenced or
+    /// indented: fences fold away, and the language sits on the first line,
+    /// which wraps short of it.
+    @MainActor
+    func testCodeBlocksAreOneShape() throws {
+        let tv = MarkdownTextView.make()
+        let fragments = Fragments()
+        tv.textLayoutManager?.delegate = fragments
+        tv.frame = NSRect(x: 0, y: 0, width: 900, height: 600)
+        let storage = try XCTUnwrap(tv.textStorage)
+        let tlm = try XCTUnwrap(tv.textLayoutManager)
+        tv.string = "a\n\n```js\none\ntwo\n```\n\nb\n\n    one\n    two\n\nc"
+        Styler.style(text: storage.string as NSString, spans: Styler.spans(storage.string), selection: [], mode: .rendered).apply(to: storage)
+        tlm.invalidateLayout(for: tlm.documentRange)
+        var boxes: [CGRect] = []
+        tlm.enumerateTextLayoutFragments(from: tlm.documentRange.location, options: [.ensuresLayout]) { frag in
+            guard let code = (frag as? BlockFragment)?.info.code else { return true }
+            if code.first { boxes.append(frag.layoutFragmentFrame) } else { boxes[boxes.count - 1] = boxes[boxes.count - 1].union(frag.layoutFragmentFrame) }
+            return true
+        }
+        XCTAssertEqual(boxes.map(\.height), [2 * Console.codePadding + 2 * Console.codeLine, 2 * Console.codePadding + 2 * Console.codeLine])
+        let first = try XCTUnwrap(storage.attribute(.paragraphStyle, at: (storage.string as NSString).range(of: "one").location, effectiveRange: nil) as? NSParagraphStyle)
+        let second = try XCTUnwrap(storage.attribute(.paragraphStyle, at: (storage.string as NSString).range(of: "two").location, effectiveRange: nil) as? NSParagraphStyle)
+        XCTAssertEqual(second.tailIndent - first.tailIndent, codeLabel("js").size().width + Console.codeInset, accuracy: 0.01)
     }
 
     /// A blank line between blocks is half height, but a caret on it is as

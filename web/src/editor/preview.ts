@@ -333,16 +333,31 @@ function build(view: EditorView, ctx: WidgetContext): Built {
             const last = state.doc.lineAt(node.to);
             const info = children(node, "CodeInfo")[0];
             const lang = info ? state.sliceDoc(info.from, info.to) : "";
+            const closed = children(node, "CodeMark").length > 1;
+            // The language sits on the first line of code, if there is one.
+            const code = first.number + 1;
+            const labelled = lang && code < last.number + (closed ? 0 : 1);
             if (!touched(first.from, first.to)) {
               addWidget(
                 first.from,
                 first.to,
-                Decoration.replace({ widget: new FenceWidget(lang) }),
+                Decoration.replace({ widget: new FenceWidget(labelled ? lang : "") }),
               );
+              line(first.from, "cm-md-fence-folded");
+              if (labelled) {
+                const at = state.doc.line(code).from;
+                items.push({
+                  from: at,
+                  to: at,
+                  deco: Decoration.line({
+                    class: "cm-md-code-labelled",
+                    attributes: { style: `--md-lang: ${lang.length}` },
+                  }),
+                });
+              }
             }
             const quotes = children(node, "QuoteMark");
             quotes.forEach(quoteMark);
-            const closed = children(node, "CodeMark").length > 1;
             if (closed && !touched(last.from, last.to)) {
               const quote = quotes.findLast((m) => m.from >= last.from);
               addHidden(quote ? quoteMarkEnd(state, quote) : last.from, last.to);

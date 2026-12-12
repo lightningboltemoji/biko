@@ -22,6 +22,11 @@ func fillInlineCode(from x0: CGFloat, to x1: CGFloat, baseline: CGFloat, font: N
     fillCode(rect, .init(topLeading: l, bottomLeading: l, bottomTrailing: r, topTrailing: r), in: ctx)
 }
 
+/// A code block's language, as it's drawn at the end of its first line.
+func codeLabel(_ lang: String) -> NSAttributedString {
+    NSAttributedString(string: lang.uppercased(), attributes: [.font: Console.mono(10.5), .kern: 0.6, .foregroundColor: Console.muted])
+}
+
 final class BlockFragment: NSTextLayoutFragment {
     let info: BlockInfo
     let image: () -> NSImage?
@@ -166,10 +171,8 @@ final class BlockFragment: NSTextLayoutFragment {
             NSGraphicsContext.restoreGraphicsState()
         }
         if let lang = info.lang {
+            let label = codeLabel(lang)
             let font = Console.mono(10.5)
-            let label = NSAttributedString(string: lang.uppercased(), attributes: [
-                .font: font, .kern: 0.6, .foregroundColor: Console.muted,
-            ])
             let size = label.size()
             label.draw(at: CGPoint(x: point.x + c.x + c.width - c.padding - Console.codeInset - size.width, y: base - font.ascender - 0.5))
         }
