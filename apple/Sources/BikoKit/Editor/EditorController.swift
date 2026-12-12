@@ -28,6 +28,8 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
     private var pending: [TextChange] = []
     private var applyingRemote = false
     private var undoing = false
+    /// An edit made in code is going in, and restyles once it's all in.
+    private var applying = false
     private var stops = CaretStops()
     private var listener: UUID?
     private var themeObserver: NSObjectProtocol?
@@ -176,6 +178,9 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
 
     // ------------------------------------------------------------ styling
 
+    /// On the run loop's next turn: for focus, as the window makes the text
+    /// view its first responder only once it has said yes, and for what
+    /// `restyleNow` puts off.
     private func scheduleRestyle() {
         guard !restyleQueued else { return }
         restyleQueued = true
@@ -186,6 +191,14 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
     }
 
     public func focusChanged() { scheduleRestyle() }
+
+    /// Restyles before anything is drawn: AppKit can draw before the run
+    /// loop's next turn, and would show the text, its caret and its markers
+    /// in the styles they had. Not while an edit made in code or an input
+    /// method's marked text is going in.
+    private func restyleNow() {
+        if applying || undoing || textView.hasMarkedText() { scheduleRestyle() } else { restyle() }
+    }
 
     func widthMayHaveChanged() {
         if tables.any, textView.tableWidth != tables.width { scheduleRestyle() }
@@ -423,7 +436,7 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         }
         peer?.applyMirrored(changes)
         onLocalEdit?()
-        scheduleRestyle()
+        restyleNow()
     }
 
     public func textViewDidChangeSelection(_ notification: Notification) {
@@ -437,7 +450,8 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         if ownsNote || textView.window?.firstResponder === textView {
             try? host.call { try $0.setPresence(spaceId: space, note: note, anchor: UInt32(sel.location), head: UInt32(sel.location + sel.length)) }
         }
-        scheduleRestyle()
+        // Mid-edit, the edit's own restyle follows.
+        if pending.isEmpty { restyleNow() } else { scheduleRestyle() }
     }
 
     /// Where a caret moved from `old` to `pos` goes instead.
@@ -474,6 +488,8 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         let several = changes.count > 1 && !undoing
         if several { undoStack.beginEdit() }
         defer { if several { undoStack.endEdit() } }
+        applying = true
+        defer { applying = false }
         for c in changes.sorted(by: { $0.from > $1.from }) {
             let r = NSRange(location: c.from, length: c.to - c.from)
             guard NSMaxRange(r) <= storage.length, textView.shouldChangeText(in: r, replacementString: c.insert) else { continue }
