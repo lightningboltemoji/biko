@@ -84,9 +84,8 @@ test("the line that ends a note stays put as typing starts", async ({ browser })
   // Enter twice ends a paragraph, a list or a quote, leaving a blank line.
   for (const src of ["# T\n\nPara|", "# T\n\n- one|", "# T\n\n> one|"]) {
     await set(page, src);
-    // As a new note opens it rises into place behind a curtain, and its
-    // location goes once it has text: either moves the line too.
-    await expect(page.locator(".biko-settle, .c-loc")).toHaveCount(0);
+    // A new note's location goes once it has text, which moves the line too.
+    await expect(page.locator(".c-loc")).toHaveCount(0);
     await page.keyboard.press("Enter");
     await page.keyboard.press("Enter");
     const before = await line();

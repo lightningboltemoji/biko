@@ -55,12 +55,17 @@ export function scroller(): HTMLElement | null {
   return document.getElementById("note-scroll");
 }
 
+const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 export function scrollToPos(view: EditorView, pos: number, smooth = true) {
   const sc = scroller();
   if (!sc) return;
   const block = view.lineBlockAt(Math.min(pos, view.state.doc.length));
   const top = view.documentTop - sc.getBoundingClientRect().top + sc.scrollTop + block.top;
-  sc.scrollTo({ top: Math.max(0, top - 56), behavior: smooth ? "smooth" : "auto" });
+  sc.scrollTo({
+    top: Math.max(0, top - 56),
+    behavior: smooth && !reduceMotion() ? "smooth" : "auto",
+  });
 }
 
 export function Editor({ space, note, info }: Props) {
@@ -314,7 +319,7 @@ const places = new Map<string, { anchor: number; head: number; scroll: number }>
 function settle(host: HTMLElement, editor: HTMLElement, sc: HTMLElement) {
   host.querySelector(":scope > .biko-settle")?.remove();
   for (const a of editor.getAnimations()) a.cancel();
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (reduceMotion()) return;
   const port = sc.getBoundingClientRect();
   const doc = host.getBoundingClientRect();
   const h = sc.clientHeight;
@@ -366,7 +371,10 @@ function followCursor(view: EditorView, p: PresenceInfo) {
   const block = view.lineBlockAt(pos);
   const y = view.documentTop - sc.getBoundingClientRect().top + block.top;
   if (y < 60 || y > sc.clientHeight - 80) {
-    sc.scrollTo({ top: sc.scrollTop + y - sc.clientHeight / 3, behavior: "smooth" });
+    sc.scrollTo({
+      top: sc.scrollTop + y - sc.clientHeight / 3,
+      behavior: reduceMotion() ? "auto" : "smooth",
+    });
   }
 }
 

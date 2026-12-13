@@ -23,7 +23,9 @@ export default defineConfig({
   // Tests don't share state (each signs up its own account, from its own
   // client address), so two files at a time.
   workers: 2,
-  use: { baseURL: web },
+  // With motion off, which the app honours everywhere, nothing moves while a
+  // test measures it or points at it. A test of the motion itself opts back in.
+  use: { baseURL: web, reducedMotion: "reduce" },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "webkit", use: { ...devices["Desktop Safari"] } },

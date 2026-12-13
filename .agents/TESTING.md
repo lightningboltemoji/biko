@@ -14,6 +14,8 @@ A feature is done when it works on the web and on macOS and behaves the same on 
 
 Engine behaviour gets a Rust test (`biko-core/src/engine/tests.rs`, or `biko-server/tests/e2e.rs` when the server is involved). A change to a format in `spec/` moves its vectors or fixtures with it. A web flow gets a spec in `web/e2e/`. The Mac interface has no automation, so it's checked by hand in the VM.
 
+A test waits for the state it needs, never for time, so a slow machine can't fail it: the engine takes time as an input its tests advance, and the e2e suite runs with motion off. Nor does it lean on Swift's `Dictionary` or `Set` order, which changes with every launch. A test that fails on CI but passes locally is one of these, not a slow runner.
+
 ## Web, by hand
 
 `make serve`: Vite with hot reload at http://localhost:5173, against a debug server with open signup (data in `tmp/server`).

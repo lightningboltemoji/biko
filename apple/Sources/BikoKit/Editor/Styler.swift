@@ -608,7 +608,8 @@ public enum Styler {
             pos = NSMaxRange(line)
         }
 
-        for (start, b) in blocks {
+        // In document order: a Dictionary's order changes from one launch to the next.
+        for (start, b) in blocks.sorted(by: { $0.key < $1.key }) {
             let line = text.lineRange(for: NSRange(location: start, length: 0))
             let p: NSMutableParagraphStyle
             if folded.contains(start) {
