@@ -336,28 +336,38 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         onCurrentHeading?(current ?? outline.first?.location)
     }
 
+    /// Brings the note in: a soft edge sweeps down the view as the text rises
+    /// into place. The scroll view's owner hides it until this is called, so
+    /// no frame shows the note before the mask does. The web's curtain
+    /// (Editor.tsx) has the same numbers.
     public func settle() {
-        guard !Console.reduceMotion, let scroll = textView.enclosingScrollView else { return }
-        scroll.wantsLayer = true
-        guard let layer = scroll.layer else { return }
-        let h = max(scroll.bounds.height, 1)
+        guard let scroll = textView.enclosingScrollView else { return }
+        guard !Console.reduceMotion, let layer = scroll.layer else {
+            scroll.alphaValue = 1
+            return
+        }
+        // Half the view, eased by smoothstep: a linear edge shows a line at
+        // each end.
+        let band = 0.5
+        let steps = [0, 0.2, 0.4, 0.6, 0.8, 1.0]
+        let at = { (p: Double) in steps.map { NSNumber(value: p + band * $0) } }
         let mask = CAGradientLayer()
         mask.frame = scroll.bounds
-        mask.colors = [NSColor.black.cgColor, NSColor.black.cgColor, NSColor.clear.cgColor, NSColor.clear.cgColor]
-        // Flipped or not, the wipe runs down the page.
+        mask.colors = steps.map { s in NSColor.black.withAlphaComponent(1 - s * s * (3 - 2 * s)).cgColor }
+        // Flipped or not, the sweep runs down the page.
         let top: CGFloat = scroll.isFlipped ? 0 : 1
         mask.startPoint = CGPoint(x: 0.5, y: top)
         mask.endPoint = CGPoint(x: 0.5, y: 1 - top)
-        let band = 220 / h
-        mask.locations = [0, 1, 1 + band, 2].map { NSNumber(value: Double($0)) }
-        layer.mask = mask
+        mask.locations = at(1)
         let wipe = CABasicAnimation(keyPath: "locations")
-        wipe.fromValue = [-band, 0, 0, 1].map { NSNumber(value: Double($0)) }
-        wipe.toValue = [0, 1, 1 + band, 2].map { NSNumber(value: Double($0)) }
+        wipe.fromValue = at(-band)
+        wipe.toValue = at(1)
         wipe.duration = 0.6
-        wipe.timingFunction = CAMediaTimingFunction(controlPoints: 0.3, 0.2, 0.3, 1)
+        wipe.timingFunction = CAMediaTimingFunction(controlPoints: 0.25, 0.65, 0.4, 1)
         CATransaction.begin()
         CATransaction.setCompletionBlock { [weak layer] in layer?.mask = nil }
+        layer.mask = mask
+        scroll.alphaValue = 1
         mask.add(wipe, forKey: "settle")
         let rise = CABasicAnimation(keyPath: "transform.translation.y")
         rise.fromValue = scroll.isFlipped ? 6 : -6

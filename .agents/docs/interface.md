@@ -41,7 +41,7 @@ A tab strip on top, the note in the middle with its outline beside it, a status 
 - Inter for the interface and the note; IBM Plex Mono for labels, metadata, the status bar, the raw view and code. Both are vendored with their licences.
 - The accent marks the caret, focus, the active view, checked tasks, heading markers in the raw view, pins and primary buttons.
 - People take one of seven colours by account ID (`person_color` in biko-core), so everyone sees the same one; you are always the accent.
-- Only a note's opening and moving carets animate, and nothing does under Reduce Motion.
+- Only a note's opening and moving carets animate, and nothing does under Reduce Motion. A note opens as a soft edge sweeping down the screen while its text rises into place, timed the same on both.
 - The mark is ※ (kome-jirushi, the mark Japanese text puts before a note; 備考 means remarks), drawn by `apple/scripts/make-icon.py`.
 
 ## Shortcuts

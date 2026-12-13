@@ -342,6 +342,10 @@ struct EditorView: NSViewRepresentable {
         controller.onTop = { pos in bridge.top(pos) }
         bridge.read(controller.textView.string)
         let scroll = Self.scrollView(for: controller.textView)
+        // Hidden until settle(), a runloop turn away: frames drawn before then
+        // would show the whole note, before it sweeps in from nothing.
+        scroll.wantsLayer = true
+        if !Console.reduceMotion { scroll.alphaValue = 0 }
         Self.centre(controller.textView, in: scroll, top: top, column: column)
         DispatchQueue.main.async {
             let tv = controller.textView

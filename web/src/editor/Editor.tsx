@@ -181,7 +181,6 @@ export function Editor({ space, note, info }: Props) {
     editorView.current = view;
     readNote(text);
     noteBlank(note, text.length, () => text);
-    replay(host.current, "is-inking", 700);
     const peers = new Map<string, PresenceInfo>();
     for (const p of store.get(presenceAtom)[`${space}/${note}`] ?? []) peers.set(p.account, p);
     if (peers.size) view.dispatch({ effects: setPeers.of([...peers.values()]) });
@@ -238,6 +237,7 @@ export function Editor({ space, note, info }: Props) {
       // Again once the lines have been measured, for a long note.
       requestAnimationFrame(restore);
       sc.addEventListener("scroll", onScroll, { passive: true });
+      if (host.current) settle(host.current, view.dom, sc);
     }
     return () => {
       sc?.removeEventListener("scroll", onScroll);
@@ -304,12 +304,49 @@ export function keepBlame(view: EditorView, space: string, note: string): () => 
 
 const places = new Map<string, { anchor: number; head: number; scroll: number }>();
 
-function replay(el: HTMLElement | null, cls: string, ms: number) {
-  if (!el) return;
-  el.classList.remove(cls);
-  void el.offsetWidth;
-  el.classList.add(cls);
-  window.setTimeout(() => el.classList.remove(cls), ms);
+/**
+ * A note comes in as a soft edge sweeping down the screen while the text rises
+ * into place, with the Mac's numbers (EditorController.settle). The sweep is a
+ * curtain of the page colour moved by a transform, not a mask, so it runs on
+ * the compositor however busy opening the note keeps the main thread. It's
+ * fixed to the screen, so a scroll restored a frame later can't uncover text.
+ */
+function settle(host: HTMLElement, editor: HTMLElement, sc: HTMLElement) {
+  host.querySelector(":scope > .biko-settle")?.remove();
+  for (const a of editor.getAnimations()) a.cancel();
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const port = sc.getBoundingClientRect();
+  const doc = host.getBoundingClientRect();
+  const h = sc.clientHeight;
+  if (h <= 0) return;
+  const band = h / 2;
+  const left = Math.max(port.left, doc.left - 40);
+  const right = Math.min(port.left + sc.clientLeft + sc.clientWidth, doc.right + 40);
+  const curtain = document.createElement("div");
+  curtain.className = "biko-settle";
+  Object.assign(curtain.style, {
+    left: `${left}px`,
+    top: `${port.top + sc.clientTop}px`,
+    width: `${right - left}px`,
+    height: `${h}px`,
+  });
+  curtain.style.setProperty("--band", `${band}px`);
+  const sweep = curtain.appendChild(document.createElement("div"));
+  host.append(curtain);
+  sweep
+    .animate([{ transform: `translateY(${-band}px)` }, { transform: `translateY(${h}px)` }], {
+      duration: 600,
+      easing: "cubic-bezier(0.25, 0.65, 0.4, 1)",
+      fill: "both",
+    })
+    .finished.then(
+      () => curtain.remove(),
+      () => {},
+    );
+  editor.animate([{ transform: "translateY(6px)" }, { transform: "none" }], {
+    duration: 500,
+    easing: "cubic-bezier(0.2, 0.7, 0.2, 1)",
+  });
 }
 
 function trackSection(view: EditorView, sc: HTMLElement) {

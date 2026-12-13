@@ -1255,18 +1255,24 @@ body {
   padding-bottom: 0;
 }
 
-@keyframes ink {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
+/* The curtain a note opens behind (Editor.tsx). Its edge is eased (smoothstep
+   in five steps), as the Mac's mask is: a linear one shows a line at each end. */
+.biko-settle {
+  position: fixed;
+  z-index: 6;
+  overflow: hidden;
+  pointer-events: none;
 }
-.biko-editor.is-inking .cm-content > * {
-  animation: ink 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  animation-delay: 160ms;
-}
-.biko-editor.is-inking .cm-content > :nth-child(-n + 8) {
-  animation-delay: calc(var(--i, 0) * 20ms);
+.biko-settle > div {
+  height: calc(100% + var(--band));
+  background: linear-gradient(
+    transparent,
+    color-mix(in srgb, var(--page) 10.4%, transparent) calc(var(--band) * 0.2),
+    color-mix(in srgb, var(--page) 35.2%, transparent) calc(var(--band) * 0.4),
+    color-mix(in srgb, var(--page) 64.8%, transparent) calc(var(--band) * 0.6),
+    color-mix(in srgb, var(--page) 89.6%, transparent) calc(var(--band) * 0.8),
+    var(--page) var(--band)
+  );
 }
 
 .cm-md-rendered .cm-md-h {
