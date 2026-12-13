@@ -605,7 +605,7 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
             Task { @MainActor in
                 guard let data = await host.attachment(space, id) else { return }
                 let name = host.attachmentInfo(space, id)?.name ?? "attachment"
-                let dir = FileManager.default.temporaryDirectory.appendingPathComponent("Biko", isDirectory: true)
+                let dir = FileManager.default.temporaryDirectory.appendingPathComponent("biko", isDirectory: true)
                 try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
                 let file = dir.appendingPathComponent(name)
                 try? data.write(to: file)

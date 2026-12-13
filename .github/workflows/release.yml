@@ -108,7 +108,7 @@ jobs:
           BUILD: ${{ needs.version.outputs.build }}
       # Artifacts drop the executable bit, so zip it first.
       - name: Archive
-        run: ditto -c -k --keepParent apple/build/Biko.app biko-unsigned.zip
+        run: ditto -c -k --keepParent apple/build/bikō.app biko-unsigned.zip
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mac-unsigned
@@ -308,8 +308,8 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             apple/Makefile
-            apple/Resources/Biko.entitlements
-            apple/Resources/BikoShare.entitlements
+            apple/Resources/biko.entitlements
+            apple/Resources/biko-share.entitlements
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: mac-unsigned
@@ -319,7 +319,7 @@ jobs:
           set -euo pipefail
           mkdir -p apple/build
           ditto -x -k "$RUNNER_TEMP/mac/biko-unsigned.zip" apple/build
-          test -d apple/build/Biko.app
+          test -d apple/build/bikō.app
 
       - name: Import the signing certificate
         if: env.MACOS_CERTIFICATE != ''
@@ -344,8 +344,8 @@ jobs:
       - name: Verify
         run: |
           set -euo pipefail
-          codesign --verify --deep --strict --verbose=2 apple/build/Biko.app
-          dr="$(codesign -d -r- apple/build/Biko.app 2>&1)"
+          codesign --verify --deep --strict --verbose=2 apple/build/bikō.app
+          dr="$(codesign -d -r- apple/build/bikō.app 2>&1)"
           echo "$dr"
           if [ -n "$MACOS_SIGNING_IDENTITY" ]; then
             echo "$dr" | grep -qi "certificate leaf = H\"$MACOS_SIGNING_IDENTITY\"" || {
@@ -358,7 +358,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          ditto -c -k --keepParent apple/build/Biko.app "dist/$ZIP"
+          ditto -c -k --keepParent apple/build/bikō.app "dist/$ZIP"
           shasum -a 256 "dist/$ZIP" | tee -a "$GITHUB_STEP_SUMMARY"
 
       # Moves the tag and edits the release in place, so watchers aren't notified.

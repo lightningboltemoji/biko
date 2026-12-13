@@ -9,7 +9,7 @@
 	<key>CFBundleIdentifier</key>
 	<string>__BUNDLE_ID__</string>
 	<key>CFBundleExecutable</key>
-	<string>Biko</string>
+	<string>biko</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIconName</key>
@@ -36,7 +36,7 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>Biko</string>
+			<string>__BUNDLE_ID__</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>biko</string>

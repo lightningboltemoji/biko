@@ -1,7 +1,7 @@
-# Builds Biko.app: the Rust core as an xcframework, the Swift app with SwiftPM,
+# Builds bikō.app: the Rust core as an xcframework, the Swift app with SwiftPM,
 # then the bundle (with its share extension), signed.
 #
-#   make app                                    # debug: build/Biko.app
+#   make app                                    # debug: build/bikō.app
 #   make app CONFIG=release                     # release
 #   make install                                # release, into /Applications (CONFIG= for another)
 #   make test                                   # Swift tests
@@ -40,6 +40,8 @@ VERSION       ?= $(shell sed -n '/^\[workspace\.package\]/,/^\[/ s/^version = "\
 BUILD         ?= 1
 SWIFT_CONFIG  := $(if $(filter release,$(CONFIG)),release,debug)
 FIRST_ARCH    := $(firstword $(ARCHS))
+APP           := build/bikō.app
+APPEX         := $(APP)/Contents/PlugIns/biko-share.appex
 
 .PHONY: all core bindings xcframework app test sign notarize clean run icon install uninstall
 
@@ -83,52 +85,52 @@ PLIST_SUBST   := -e 's/__BUNDLE_ID__/$(BUNDLE_ID)/g' -e 's/__VERSION__/$(VERSION
 SWIFT_FLAGS   := -Xswiftc -file-prefix-map -Xswiftc $(ROOT)=/biko -Xswiftc -debug-prefix-map -Xswiftc $(ROOT)=/biko
 
 app: xcframework
-	swift build -c $(SWIFT_CONFIG) $(SWIFT_FLAGS) --product Biko
-	swift build -c $(SWIFT_CONFIG) $(SWIFT_FLAGS) --product BikoShare
-	@rm -rf build/Biko.app
-	@mkdir -p build/Biko.app/Contents/MacOS build/Biko.app/Contents/Resources
-	@mkdir -p build/Biko.app/Contents/PlugIns/BikoShare.appex/Contents/MacOS build/Biko.app/Contents/PlugIns/BikoShare.appex/Contents/Resources
-	@cp .build/$(SWIFT_CONFIG)/Biko build/Biko.app/Contents/MacOS/Biko
-	@sed $(PLIST_SUBST) Resources/Info.plist > build/Biko.app/Contents/Info.plist
-	@cp Resources/Acknowledgements.md ../LICENSE build/Biko.app/Contents/Resources/
-	@mkdir -p build/Biko.app/Contents/Resources/Fonts
-	@cp Resources/Fonts/*.ttf Resources/Fonts/OFL-*.txt build/Biko.app/Contents/Resources/Fonts/
+	swift build -c $(SWIFT_CONFIG) $(SWIFT_FLAGS) --product biko
+	swift build -c $(SWIFT_CONFIG) $(SWIFT_FLAGS) --product biko-share
+	@rm -rf $(APP)
+	@mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
+	@mkdir -p $(APPEX)/Contents/MacOS $(APPEX)/Contents/Resources
+	@cp .build/$(SWIFT_CONFIG)/biko $(APP)/Contents/MacOS/biko
+	@sed $(PLIST_SUBST) Resources/Info.plist > $(APP)/Contents/Info.plist
+	@cp Resources/Acknowledgements.md ../LICENSE $(APP)/Contents/Resources/
+	@mkdir -p $(APP)/Contents/Resources/Fonts
+	@cp Resources/Fonts/*.ttf Resources/Fonts/OFL-*.txt $(APP)/Contents/Resources/Fonts/
 	@# The icon, from AppIcon.icon: Assets.car carries its Liquid Glass layers
 	@# (CFBundleIconName) and AppIcon.icns a flattened copy (CFBundleIconFile).
 	@# Assets.car also carries the amber accent colour (NSAccentColorName). Paths are
 	@# absolute: actool's shared ibtoold daemon resolves relative ones against its own
 	@# working directory.
-	@xcrun actool $(abspath Resources/Assets.xcassets) $(abspath Resources/AppIcon.icon) --compile $(abspath build/Biko.app/Contents/Resources) \
+	@xcrun actool $(abspath Resources/Assets.xcassets) $(abspath Resources/AppIcon.icon) --compile $(abspath $(APP)/Contents/Resources) \
 	  --platform macosx --target-device mac --minimum-deployment-target $(MACOS_MIN) --app-icon AppIcon --accent-color AccentColor \
 	  --output-partial-info-plist $(abspath build/assets-partial.plist) >/dev/null
-	@cp .build/$(SWIFT_CONFIG)/BikoShare build/Biko.app/Contents/PlugIns/BikoShare.appex/Contents/MacOS/BikoShare
-	@cp build/Biko.app/Contents/Resources/AppIcon.icns build/Biko.app/Contents/Resources/Assets.car build/Biko.app/Contents/PlugIns/BikoShare.appex/Contents/Resources/
-	@sed $(PLIST_SUBST) Resources/ShareInfo.plist > build/Biko.app/Contents/PlugIns/BikoShare.appex/Contents/Info.plist
+	@cp .build/$(SWIFT_CONFIG)/biko-share $(APPEX)/Contents/MacOS/biko-share
+	@cp $(APP)/Contents/Resources/AppIcon.icns $(APP)/Contents/Resources/Assets.car $(APPEX)/Contents/Resources/
+	@sed $(PLIST_SUBST) Resources/ShareInfo.plist > $(APPEX)/Contents/Info.plist
 ifeq ($(SWIFT_CONFIG),release)
 	@# Release builds drop debug symbols, whose object-file paths name this checkout.
-	@strip -S -x build/Biko.app/Contents/MacOS/Biko build/Biko.app/Contents/PlugIns/BikoShare.appex/Contents/MacOS/BikoShare
+	@strip -S -x $(APP)/Contents/MacOS/biko $(APPEX)/Contents/MacOS/biko-share
 endif
 	@$(MAKE) --no-print-directory sign
-	@echo "built build/Biko.app"
+	@echo "built $(APP)"
 
 # Inside out: the extension first, then the app, which seals Contents.
 sign:
-	codesign --force $(SIGN_FLAGS) --entitlements Resources/BikoShare.entitlements --sign "$(CODESIGN_IDENTITY)" build/Biko.app/Contents/PlugIns/BikoShare.appex
-	codesign --force $(SIGN_FLAGS) --entitlements Resources/Biko.entitlements --sign "$(CODESIGN_IDENTITY)" build/Biko.app
+	codesign --force $(SIGN_FLAGS) --entitlements Resources/biko-share.entitlements --sign "$(CODESIGN_IDENTITY)" $(APPEX)
+	codesign --force $(SIGN_FLAGS) --entitlements Resources/biko.entitlements --sign "$(CODESIGN_IDENTITY)" $(APP)
 
 # Developer ID builds: zip, submit, staple. Make the profile once with
 # `xcrun notarytool store-credentials`.
 notarize:
 	@test -n "$(NOTARY_PROFILE)" || (echo "set NOTARY_PROFILE" && exit 1)
-	ditto -c -k --keepParent build/Biko.app build/Biko.zip
-	xcrun notarytool submit build/Biko.zip --keychain-profile "$(NOTARY_PROFILE)" --wait
-	xcrun stapler staple build/Biko.app
+	ditto -c -k --keepParent $(APP) build/biko.zip
+	xcrun notarytool submit build/biko.zip --keychain-profile "$(NOTARY_PROFILE)" --wait
+	xcrun stapler staple $(APP)
 
 test: xcframework
 	swift test
 
 run: app
-	open build/Biko.app
+	open $(APP)
 
 # Into /Applications, a release build unless CONFIG says otherwise. bikō keeps
 # syncing with no window open, so a running copy is quit first (as ⌘Q would,
@@ -136,12 +138,12 @@ run: app
 # macOS asks whether the terminal may control bikō), then the new one opens.
 # The copy in build/ is unregistered, so its share extension doesn't shadow
 # the installed one's.
-INSTALLED     := /Applications/Biko.app
+INSTALLED     := /Applications/bikō.app
 LSREGISTER    := /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 INSTALL_CONFIG = $(if $(filter command line,$(origin CONFIG)),$(CONFIG),release)
-QUIT_BIKO      = if pgrep -qx Biko; then \
+QUIT_BIKO      = if pgrep -qx biko; then \
 	  osascript -e 'tell application id "$(BUNDLE_ID)" to quit' >/dev/null || exit 1; \
-	  for i in $$(seq 75); do pgrep -qx Biko || exit 0; sleep 0.2; done; \
+	  for i in $$(seq 75); do pgrep -qx biko || exit 0; sleep 0.2; done; \
 	  echo "bikō didn't quit; quit it and run this again"; exit 1; \
 	fi
 
@@ -149,8 +151,8 @@ install:
 	$(MAKE) app CONFIG=$(INSTALL_CONFIG)
 	@$(QUIT_BIKO)
 	rm -rf $(INSTALLED)
-	ditto build/Biko.app $(INSTALLED)
-	@$(LSREGISTER) -u $(CURDIR)/build/Biko.app 2>/dev/null || true
+	ditto $(APP) $(INSTALLED)
+	@$(LSREGISTER) -u $(CURDIR)/$(APP) 2>/dev/null || true
 	open $(INSTALLED)
 	@echo "installed $(INSTALLED)"
 

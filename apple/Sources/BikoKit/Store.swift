@@ -19,7 +19,7 @@ public final class Store: @unchecked Sendable {
 
     public static func defaultURL() -> URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return base.appendingPathComponent("Biko", isDirectory: true).appendingPathComponent("cache.sqlite")
+        return base.appendingPathComponent("biko", isDirectory: true).appendingPathComponent("cache.sqlite")
     }
 
     public enum Write: Sendable {

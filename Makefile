@@ -48,7 +48,7 @@ image: web
 	container image save --arch $(ARCH) -o $(IMAGE_CTX).tar biko:latest
 	python3 scripts/oci-to-docker.py $(IMAGE_CTX).tar biko.tar biko:latest $(ARCH)
 
-# apple/build/Biko.app (see apple/Makefile for release and signing options).
+# apple/build/bikō.app (see apple/Makefile for release and signing options).
 app:
 	$(MAKE) -C apple app
 

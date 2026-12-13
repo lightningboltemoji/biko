@@ -4,7 +4,7 @@ The interface is called Console: dense and keyboard-first. Both apps build the s
 
 - **No component names a colour.** Every colour is a token mixed from the theme's six (`spec/themes.md`).
 - **No toasts or banners.** Undo, offline, view-only, quota, a server behind, refused edits: each is a status line in the status bar.
-- **The name** is bikō, lower case with the macron, wherever people read it; `biko` or `Biko` in identifiers.
+- **The name** is bikō, lower case with the macron, wherever people read it, the app in Finder and the Dock included. Where only ASCII will do (paths, executables, identifiers) it's `biko`, capitalised only where a language's convention asks (`BikoKit`).
 
 ## The window
 

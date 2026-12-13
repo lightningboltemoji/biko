@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "Biko",
+    name: "biko",
     platforms: [.macOS(.v26)],
     products: [
-        .executable(name: "Biko", targets: ["Biko"]),
-        .executable(name: "BikoShare", targets: ["BikoShare"]),
+        .executable(name: "biko", targets: ["Biko"]),
+        .executable(name: "biko-share", targets: ["BikoShare"]),
     ],
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift", from: "7.0.0"),

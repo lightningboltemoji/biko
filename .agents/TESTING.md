@@ -25,8 +25,9 @@ To click through as an agent, drive Playwright from the host (it's installed in 
 Drive the Mac app in the Tart VM with the `macos-vm-testing` skill (`vmt`), never on the host, where synthetic input lands in the user's session.
 
 - `tart list` and use the running VM. If none is running, ask; don't start one. Run `vmt setup <vm>` after each guest boot.
-- `make app` (`CONFIG=release` when timing matters), quit the old copy, then `vmt push <vm> apple/build/Biko.app` and `vmt sh <vm> 'open -n /tmp/vmt/Biko.app'`.
+- `make app` (`CONFIG=release` when timing matters), quit the old copy, then `vmt push <vm> apple/build/bikō.app` and `vmt sh <vm> 'open -n /tmp/vmt/bikō.app'`.
 - Address the app as `bikō`: `drive press bikō "Sign in"`, `vmt run <vm> drive quit bikō`.
+- `biko://` links, which the share extension opens, reach only an app in the guest's `/Applications`, so copy it there to test them: `vmt sh <vm> 'ditto /tmp/vmt/bikō.app /Applications/bikō.app'`.
 - Each new build makes the guest's keychain ask for its password, which is `admin`.
 
 Where the notes live:

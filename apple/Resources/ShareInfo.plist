@@ -9,7 +9,7 @@
 	<key>CFBundleIdentifier</key>
 	<string>__BUNDLE_ID__.ShareExtension</string>
 	<key>CFBundleExecutable</key>
-	<string>BikoShare</string>
+	<string>biko-share</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIconName</key>

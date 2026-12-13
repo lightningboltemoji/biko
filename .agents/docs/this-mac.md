@@ -4,7 +4,7 @@ The Mac app can keep notes with no server to run: it hosts `biko-server` in its 
 
 Why this shape: a server on a localhost port would be reachable by every local process and user, and a backend inside the engine would reimplement sequence numbers, keyrings and OPAQUE a second time.
 
-- **The folder is an ordinary server data folder**, at `~/Library/Application Support/Biko/server`. Any `biko-server` can serve it, and logins, sessions and the device's cache all stay valid. Copying the folder is the only way to move the notes that keeps logins working, since OPAQUE records verify only against their own `server-setup.key`.
+- **The folder is an ordinary server data folder**, at `~/Library/Application Support/biko/server`. Any `biko-server` can serve it, and logins, sessions and the device's cache all stay valid. Copying the folder is the only way to move the notes that keeps logins working, since OPAQUE records verify only against their own `server-setup.key`.
 - **One process per folder**, by a lock on `server.lock`, so a second copy of the app fails cleanly.
 - **It runs with a personal server's settings:** open signup, no quota, relaxed limits, and sessions that never expire, so a Mac left closed for a month still unlocks with Touch ID.
 - **It keeps the password.** The notes stay encrypted on disk, and Touch ID unlocks after the first sign-in.
