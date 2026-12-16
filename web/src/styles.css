@@ -1509,13 +1509,14 @@ body {
   padding-left: 14px !important;
   padding-right: 14px !important;
 }
+/* The padding is a code line, as a fence line is, shown or not. */
 .cm-md-rendered .cm-md-codeblock-first {
-  padding-top: 16px !important;
+  padding-top: 21px !important;
   border-start-start-radius: 6px;
   border-start-end-radius: 6px;
 }
 .cm-md-rendered .cm-md-codeblock-last {
-  padding-bottom: 16px !important;
+  padding-bottom: 21px !important;
   border-end-start-radius: 6px;
   border-end-end-radius: 6px;
 }
@@ -1524,13 +1525,13 @@ body {
   border-start-start-radius: 0;
   border-end-start-radius: 0;
 }
-/* A folded fence is only the box's padding, as a line of its own: Up and
-   Down step over a line much shorter than this. */
-.cm-md-rendered .cm-md-codeblock.cm-md-fence-folded {
-  position: relative;
+/* A fence is its box's padding, so showing it moves nothing. */
+.cm-md-rendered .cm-md-codeblock.cm-md-fence {
   padding-top: 0 !important;
   padding-bottom: 0 !important;
-  line-height: 16px;
+}
+.cm-md-rendered .cm-md-codeblock.cm-md-fence-folded {
+  position: relative;
   font-size: 0;
 }
 /* The language sits at the end of the first line of code, which wraps short
@@ -1581,7 +1582,7 @@ body {
 /* In its folded fence, over the first line of code. */
 .cm-md-fence-label {
   position: absolute;
-  top: 16px;
+  top: 21px;
   right: 14px;
   font-family: var(--font-mono);
   font-size: 10.5px;

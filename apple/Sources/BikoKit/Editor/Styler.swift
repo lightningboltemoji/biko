@@ -374,6 +374,8 @@ public enum Styler {
         var quoteEnds: [Int: Int] = [:]
         /// The lines of hidden fences, which in a quote still draw its bar.
         var folded: Set<Int> = []
+        /// Every fence's line, which is its block's padding.
+        var fenceLines: Set<Int> = []
         /// A list item's marker sits in a column `Console.listMark` wide and
         /// the source's indentation is hidden, so a revealed marker hangs left
         /// of the text and the text never moves.
@@ -498,7 +500,8 @@ public enum Styler {
             case "codeblock":
                 let fences = s.marks.filter { $0.count == 2 }
                 let revealed = fences.contains { touches(selection, $0[0], $0[1]) }
-                let fenceLines = Set(fences.map { lineStart($0[0]) })
+                let ownFences = Set(fences.map { lineStart($0[0]) })
+                fenceLines.formUnion(ownFences)
                 var lines: [Int] = []
                 // Walk by position: at the very end of a string with no final
                 // newline, lineRange returns the last line again, not an empty one.
@@ -524,17 +527,17 @@ public enum Styler {
                     b.indent = max(b.indent, Console.codeInset)
                 }
                 // The language goes on the first line of code, or on its fence while that shows.
-                if let lang = s.lang, !lang.isEmpty, let at = revealed ? lines.first : lines.first(where: { !fenceLines.contains($0) }) {
+                if let lang = s.lang, !lang.isEmpty, let at = revealed ? lines.first : lines.first(where: { !ownFences.contains($0) }) {
                     block(at: at).lang = lang
                 }
                 markers(s)
-                // A hidden fence is only the box's padding, as a line that
-                // tall, which Up and Down stop on (they step over spacing).
-                // Its marks keep their width, unseen: on a line of nothing
-                // but 0.01pt glyphs, TextKit puts the caret on the next line.
+                // A fence is the box's padding, shown or hidden, so showing
+                // it moves nothing. Hidden, its marks keep their width,
+                // unseen: on a line of nothing but 0.01pt glyphs, TextKit
+                // puts the caret on the next line.
                 if !revealed {
-                    folded.formUnion(fenceLines)
-                    for start in fenceLines {
+                    folded.formUnion(ownFences)
+                    for start in ownFences {
                         out.runs.append((text.lineRange(for: NSRange(location: start, length: 0)), [.paragraphStyle: paragraph(line: Console.codePadding), .baselineOffset: 0]))
                     }
                     for m in fences { add(m[0], m[1], [.font: codeFont]) }
@@ -601,7 +604,8 @@ public enum Styler {
                 continue
             }
             if let code = b.code {
-                p = paragraph(line: Console.codeLine, font: codeFont, before: code.first ? Console.codePadding : 0, after: code.last ? Console.codePadding : 0, indent: b.indent)
+                let fence = fenceLines.contains(start)
+                p = paragraph(line: Console.codeLine, font: codeFont, before: code.first && !fence ? Console.codePadding : 0, after: code.last && !fence ? Console.codePadding : 0, indent: b.indent)
                 p.tailIndent -= Console.codeInset
                 // The language sits at the end of the first line, which wraps short of it.
                 if let lang = b.lang { p.tailIndent -= codeLabel(lang).size().width + Console.codeInset }
@@ -617,7 +621,6 @@ public enum Styler {
                 // Room for the image below the (hidden) source line.
                 p.paragraphSpacing = 220
             }
-            if b.rule { p.paragraphSpacing = 6 }
             out.runs.append((line, [.bikoBlock: b, .paragraphStyle: p]))
         }
         return out

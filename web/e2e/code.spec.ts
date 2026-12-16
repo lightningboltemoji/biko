@@ -74,7 +74,8 @@ test("a code block is its lines and its padding, fenced or not", async ({ browse
       }
       return out;
     });
-  await expect.poll(boxes).toEqual([16 + 2 * 21 + 16, 16 + 2 * 21 + 16]);
+  // The padding is a code line, as the fences are.
+  await expect.poll(boxes).toEqual([4 * 21, 4 * 21]);
 
   // Up and Down still stop on the folded fences, which then show.
   const line = () =>

@@ -326,7 +326,11 @@ function build(view: EditorView, ctx: WidgetContext): Built {
             // The language sits on the first line of code, if there is one.
             const code = first.number + 1;
             const labelled = lang && code < last.number + (closed ? 0 : 1);
-            if (!touched(first.from, first.to)) {
+            // The fences show together, as any construct's markers do.
+            const shown = touched(first.from, first.to) || (closed && touched(last.from, last.to));
+            line(first.from, "cm-md-fence");
+            if (closed) line(last.from, "cm-md-fence");
+            if (!shown) {
               addWidget(
                 first.from,
                 first.to,
@@ -347,7 +351,7 @@ function build(view: EditorView, ctx: WidgetContext): Built {
             }
             const quotes = children(node, "QuoteMark");
             quotes.forEach(quoteMark);
-            if (closed && !touched(last.from, last.to)) {
+            if (closed && !shown) {
               const quote = quotes.findLast((m) => m.from >= last.from);
               addHidden(quote ? quoteMarkEnd(state, quote) : last.from, last.to);
               line(last.from, "cm-md-fence-folded");

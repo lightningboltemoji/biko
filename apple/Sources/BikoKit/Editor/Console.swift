@@ -122,8 +122,9 @@ public enum Console {
     public static let codeLine: CGFloat = 21
     /// How far a code block's text sits inside its box.
     static let codeInset: CGFloat = 14
-    /// How far a code block's box reaches above its first line and below its last.
-    static let codePadding: CGFloat = 16
+    /// How far a code block's box reaches above its first line of code and
+    /// below its last: a code line, as its fence lines are, shown or not.
+    static let codePadding: CGFloat = codeLine
     /// How far inline code's background reaches past it, either side.
     static let codePad: CGFloat = 4
     public static let column: CGFloat = 680

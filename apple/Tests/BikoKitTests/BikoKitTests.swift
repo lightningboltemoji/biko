@@ -569,6 +569,83 @@ final class MarkdownTests: XCTestCase {
         }
     }
 
+    /// Down and Up through every kind of block move only the caret: each step
+    /// goes a line further, the caret fits the line it's on, and whatever
+    /// shows as it passes (markers, fences, a rule) moves nothing else.
+    /// Tables are left out: Up and Down go into their cells (TableEditor).
+    @MainActor
+    func testWalkingANoteMovesOnlyTheCaret() throws {
+        let fonts = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Resources/Fonts")
+        Console.registerFonts(in: fonts)
+        let tv = MarkdownTextView.make()
+        tv.focusWhenShown = false
+        let fragments = Fragments()
+        tv.textLayoutManager?.delegate = fragments
+        // In a scroll view, as in the app: without one, Down goes to the end.
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 900, height: 1200))
+        scroll.documentView = tv
+        tv.frame = scroll.bounds
+        let window = NSWindow(contentRect: scroll.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = scroll
+        window.makeFirstResponder(tv)
+        let storage = try XCTUnwrap(tv.textStorage)
+        let tlm = try XCTUnwrap(tv.textLayoutManager)
+        let tcm = try XCTUnwrap(tlm.textContentManager)
+        tv.string = [
+            "# Title", "", "Para with **bold** and `code` and a [link](https://example.com).", "", "## Two", "",
+            "- one", "- two", "  - nested", "- [ ] task", "", "> a quote", "> goes on", "",
+            "```js", "let x = 1", "```", "", "    indented", "", "---", "", "after", "", "",
+        ].joined(separator: "\n") + "last"
+        // As the editor does once a move has placed its caret.
+        func restyle() {
+            Styler.style(text: storage.string as NSString, spans: Styler.spans(storage.string), selection: tv.selectedRanges.map(\.rangeValue), mode: .rendered).apply(to: storage)
+            tlm.ensureLayout(for: tlm.documentRange)
+            tlm.textViewportLayoutController.layoutViewport()
+        }
+        func caret(at offset: Int) throws -> CGRect {
+            let at = try XCTUnwrap(tcm.location(tcm.documentRange.location, offsetBy: offset))
+            var out = CGRect.null
+            tlm.enumerateTextSegments(in: NSTextRange(location: at), type: .selection, options: []) { _, rect, _, _ in
+                out = rect
+                return false
+            }
+            return out
+        }
+        func line(at y: CGFloat) -> CGRect? {
+            guard let frag = tlm.textLayoutFragment(for: CGPoint(x: Console.hang + 10, y: y)) else { return nil }
+            let origin = frag.layoutFragmentFrame.origin
+            return frag.textLineFragments.map { $0.typographicBounds.offsetBy(dx: origin.x, dy: origin.y) }.first { $0.minY <= y && y < $0.maxY }
+        }
+        tv.setSelectedRange(NSRange(location: 0, length: 0))
+        restyle()
+        let end = try caret(at: storage.length).minY
+        let text = storage.string as NSString
+        let lineOf = { (at: Int) in text.substring(to: at).filter { $0 == "\n" }.count }
+        for down in [true, false] {
+            var last = try caret(at: tv.selectedRange().location)
+            var steps = 0
+            while true {
+                let from = lineOf(tv.selectedRange().location)
+                if down { tv.moveDown(nil) } else { tv.moveUp(nil) }
+                restyle()
+                let at = tv.selectedRange().location
+                // On the first or last line, it goes to the line's end.
+                guard lineOf(at) != from else { break }
+                steps += 1
+                let here = try caret(at: at)
+                let where_ = "\(down ? "down" : "up") to \(at)"
+                XCTAssertEqual(try caret(at: storage.length).minY, end, accuracy: 0.5, "nothing moves, \(where_)")
+                XCTAssertTrue(down ? here.minY > last.minY : here.minY < last.minY, "a line further, \(where_)")
+                let box = try XCTUnwrap(line(at: here.midY), where_)
+                XCTAssertTrue(here.minY >= box.minY - 0.5 && here.maxY <= box.maxY + 0.5, "the caret fits its line, \(where_)")
+                last = here
+            }
+            XCTAssertEqual(steps, 24, "every line, \(down ? "down" : "up")")
+        }
+    }
+
     /// A click beside a link, or below one that ends the note, isn't on it.
     @MainActor
     func testOnlyALinksOwnTextOpensIt() throws {
