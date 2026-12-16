@@ -127,6 +127,10 @@ const WALK = [
   "",
   "after",
   "",
+  "![pic](attachment:AAAAAAAAAAAAAAAAAAAAAA)",
+  "",
+  "![alt](https://example.com/x.png)",
+  "",
   "last",
 ].join("\n");
 
@@ -136,6 +140,8 @@ test("Down and Up through every kind of block move only the caret", async ({ bro
   await newNote(page);
   await set(page, `|${WALK}`);
   await expect(page.locator(".c-loc")).toHaveCount(0);
+  // The attachment isn't there: it settles as missing.
+  await expect(page.locator(".cm-md-image.is-missing")).toBeVisible();
   // Where the caret is, the line it's on and the note's last line, from the
   // note's top. In a table's cell the caret is the cell's, and there's no line.
   const at = () =>

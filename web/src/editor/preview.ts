@@ -1,5 +1,11 @@
 import { syntaxTree } from "@codemirror/language";
-import { type EditorState, type Extension, RangeSet } from "@codemirror/state";
+import {
+  type EditorState,
+  type Extension,
+  type Range as Ranged,
+  RangeSet,
+  StateField,
+} from "@codemirror/state";
 import {
   Decoration,
   type DecorationSet,
@@ -16,6 +22,7 @@ import {
   CheckboxWidget,
   FenceWidget,
   FileWidget,
+  ImageBlockWidget,
   ImageWidget,
   RuleWidget,
   type WidgetContext,
@@ -222,15 +229,15 @@ function build(view: EditorView, ctx: WidgetContext): Built {
               add(node.from, node.to, markCls("cm-md-image-source"));
               return false;
             }
-            const urlNode = children(node, "URL")[0];
-            const url = urlNode ? state.sliceDoc(urlNode.from, urlNode.to) : "";
-            const lm = children(node, "LinkMark");
-            const alt = lm[0] && lm[1] ? state.sliceDoc(lm[0].to, lm[1].from) : "";
-            addWidget(
-              node.from,
-              node.to,
-              Decoration.replace({ widget: new ImageWidget(url, alt, node.from, ctx) }),
-            );
+            const { url, alt } = imageOf(state, node);
+            // An attachment shows below the line (imageBlocks), source or not.
+            if (url.startsWith("attachment:")) addHidden(node.from, node.to);
+            else
+              addWidget(
+                node.from,
+                node.to,
+                Decoration.replace({ widget: new ImageWidget(url, alt, ctx) }),
+              );
             return false;
           }
           case "Autolink":
@@ -442,9 +449,48 @@ export function previewHandlers(onToggleTask: (view: EditorView, pos: number) =>
   });
 }
 
+function imageOf(state: EditorState, node: SyntaxNode): { url: string; alt: string } {
+  const urlNode = children(node, "URL")[0];
+  const lm = children(node, "LinkMark");
+  return {
+    url: urlNode ? state.sliceDoc(urlNode.from, urlNode.to) : "",
+    alt: lm[0] && lm[1] ? state.sliceDoc(lm[0].to, lm[1].from) : "",
+  };
+}
+
+/** Each attachment's image (or file card) sits below the line its source is
+ *  on, whether the source shows or not, so showing it moves nothing. A block
+ *  between lines comes from a field, not a plugin. */
+function imageBlocks(ctx: WidgetContext): Extension {
+  const build = (state: EditorState) => {
+    const out: Ranged<Decoration>[] = [];
+    syntaxTree(state).iterate({
+      enter: (ref) => {
+        if (ref.name === "Table") return false;
+        if (ref.name !== "Image") return;
+        const { url, alt } = imageOf(state, ref.node);
+        if (!url.startsWith("attachment:")) return false;
+        const widget = new ImageBlockWidget(new ImageWidget(url, alt, ctx));
+        out.push(
+          Decoration.widget({ widget, block: true, side: 1 }).range(state.doc.lineAt(ref.to).to),
+        );
+        return false;
+      },
+    });
+    return Decoration.set(out, true);
+  };
+  return StateField.define<DecorationSet>({
+    create: build,
+    update: (deco, tr) =>
+      tr.docChanged || syntaxTree(tr.startState) !== syntaxTree(tr.state) ? build(tr.state) : deco,
+    provide: (f) => EditorView.decorations.from(f),
+  });
+}
+
 export function rendered(ctx: WidgetContext): Extension {
   return [
     previewPlugin(ctx),
+    imageBlocks(ctx),
     tables(),
     caretStops(),
     EditorView.editorAttributes.of({ class: "cm-md-rendered" }),

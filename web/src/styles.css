@@ -1690,10 +1690,17 @@ body {
   display: inline-block;
   text-indent: 0;
   max-width: 100%;
-  margin: 6px 0;
   overflow: hidden;
   vertical-align: top;
   border-radius: 6px;
+}
+/* Below its line. Unless it knows its size, it's as wide as what it shows. */
+.cm-md-image-block {
+  padding: 4px 0 6px;
+}
+.cm-md-image-block > .cm-md-image {
+  display: block;
+  width: fit-content;
 }
 .cm-md-image img {
   display: block;
@@ -1712,6 +1719,12 @@ body {
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: 12px;
+}
+/* In its line, and no taller, so showing its source moves nothing. */
+.cm-md-image.is-external {
+  padding: 0 8px;
+  line-height: 18px;
+  vertical-align: middle;
 }
 .cm-md-image-source {
   color: var(--muted);

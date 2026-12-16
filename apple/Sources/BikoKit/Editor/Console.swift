@@ -127,6 +127,8 @@ public enum Console {
     static let codePadding: CGFloat = codeLine
     /// How far inline code's background reaches past it, either side.
     static let codePad: CGFloat = 4
+    /// How far an image that isn't loaded has its box reach past its alt text.
+    static let labelPad: CGFloat = 8
     public static let column: CGFloat = 680
     public static let outline: CGFloat = 270
     /// Room either side of the column inside the text container, where a

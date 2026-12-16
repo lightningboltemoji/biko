@@ -13,6 +13,9 @@ extension NSAttributedString.Key {
     /// True on inline code, its backticks too: `BlockFragment` and `TableGrid`
     /// draw its background.
     static let bikoCode = NSAttributedString.Key("bikoCode")
+    /// True on an image that isn't loaded, its hidden source too: `BlockFragment`
+    /// draws the box its alt text sits in.
+    static let bikoLabel = NSAttributedString.Key("bikoLabel")
     /// A link target bikō will open (http, https, mailto, attachment).
     public static let bikoURL = NSAttributedString.Key("bikoURL")
 }
@@ -467,13 +470,44 @@ public enum Styler {
             case "url":
                 linkStyle(s.from, s.to, url: s.url)
             case "image":
-                if touches(selection, s.from, s.to) {
+                // A line of nothing but glyphs smaller than the body's is laid
+                // out taller (see `paragraph(line:font:)`), and an image's
+                // line may have only it: its first character keeps the body's
+                // size, unseen, kerned back by its width.
+                let bodySized = { (kern: CGFloat) in
+                    add(s.from, s.from + 1, [.font: bodyFont, .kern: kern - width(text.substring(with: r(s.from, s.from + 1)), bodyFont)])
+                }
+                let url = s.url ?? ""
+                let alt = s.marks.count == 2 ? r(s.marks[0][1], s.marks[1][0]) : r(s.from, s.from)
+                let shown = touches(selection, s.from, s.to)
+                if url.hasPrefix("attachment:") {
+                    // Drawn below its line whether its source shows or not, so
+                    // showing it moves nothing.
+                    block(at: s.from).image = (url, text.substring(with: alt))
+                    if shown {
+                        add(s.from, s.to, [.foregroundColor: Palette.muted])
+                    } else {
+                        hide(s.from, s.to)
+                        bodySized(0)
+                    }
+                } else if shown {
                     add(s.from, s.to, [.foregroundColor: Palette.muted])
                 } else {
-                    let alt = s.marks.count == 2 ? text.substring(with: r(s.marks[0][1], s.marks[1][0])) : ""
-                    let b = block(at: s.from)
-                    b.image = (s.url ?? "", alt)
-                    hide(s.from, s.to)
+                    // Only attachments load: any other shows its alt text, or
+                    // its address, in a box that fits its line.
+                    var label = alt
+                    if label.length == 0, s.marks.count == 2 {
+                        label = text.range(of: url, range: r(s.marks[1][0], s.marks[1][1]))
+                    }
+                    if label.location != NSNotFound, label.length > 0 {
+                        hide(s.from, label.location)
+                        hide(NSMaxRange(label), s.to)
+                        add(label.location, NSMaxRange(label), [.font: fonts.monospace(12), .foregroundColor: Palette.muted])
+                        add(s.from, s.to, [.bikoLabel: true])
+                        // The box's padding, as hidden backticks pad inline code.
+                        bodySized(Console.labelPad)
+                        add(s.to - 1, s.to, [.kern: Console.labelPad])
+                    }
                 }
             case "bullet", "ordered", "task":
                 listItem(s)
@@ -618,7 +652,7 @@ public enum Styler {
             p.headIndent = textX
             p.firstLineHeadIndent = textX - b.lead
             if b.image != nil {
-                // Room for the image below the (hidden) source line.
+                // Room for the image below its source line.
                 p.paragraphSpacing = 220
             }
             out.runs.append((line, [.bikoBlock: b, .paragraphStyle: p]))

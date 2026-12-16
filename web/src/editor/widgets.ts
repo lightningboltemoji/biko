@@ -79,13 +79,12 @@ export class ImageWidget extends WidgetType {
   constructor(
     readonly url: string,
     readonly alt: string,
-    readonly from: number,
     readonly ctx: WidgetContext,
   ) {
     super();
   }
   eq(o: ImageWidget) {
-    return o.url === this.url && o.alt === this.alt && o.from === this.from;
+    return o.url === this.url && o.alt === this.alt;
   }
   toDOM(view: EditorView) {
     const wrap = document.createElement("span");
@@ -133,6 +132,28 @@ export class ImageWidget extends WidgetType {
   }
   ignoreEvent() {
     return false;
+  }
+}
+
+/** An attachment's image, or its file card, below the line its source is on. */
+export class ImageBlockWidget extends WidgetType {
+  constructor(readonly image: ImageWidget) {
+    super();
+  }
+  eq(o: ImageBlockWidget) {
+    return this.image.eq(o.image);
+  }
+  toDOM(view: EditorView) {
+    const block = document.createElement("div");
+    block.className = "cm-md-image-block";
+    block.append(this.image.toDOM(view));
+    return block;
+  }
+  get estimatedHeight() {
+    return this.image.estimatedHeight;
+  }
+  ignoreEvent(e: Event) {
+    return e.type === "mousedown" && !!(e.target as Element).closest?.(".cm-md-file");
   }
 }
 

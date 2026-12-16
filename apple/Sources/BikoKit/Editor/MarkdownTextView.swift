@@ -44,8 +44,8 @@ final class BlockFragment: NSTextLayoutFragment {
     static func make(for element: NSTextElement, image: @escaping (String) -> NSImage?) -> NSTextLayoutFragment {
         if let text = (element as? NSTextParagraph)?.attributedString, text.length > 0 {
             var info = text.attribute(.bikoBlock, at: 0, effectiveRange: nil) as? BlockInfo
-            if info == nil {
-                text.enumerateAttribute(.bikoCode, in: NSRange(location: 0, length: text.length)) { on, _, stop in
+            for key in [NSAttributedString.Key.bikoCode, .bikoLabel] where info == nil {
+                text.enumerateAttribute(key, in: NSRange(location: 0, length: text.length)) { on, _, stop in
                     if on as? Bool == true { info = BlockInfo(); stop.pointee = true }
                 }
             }
@@ -148,6 +148,32 @@ final class BlockFragment: NSTextLayoutFragment {
         }
     }
 
+    /// The box an image that isn't loaded has its alt text in, as tall as the
+    /// web's and within its line.
+    private func drawLabels(at point: CGPoint, in ctx: CGContext) {
+        let font = Console.mono(12)
+        for line in textLineFragments {
+            let text = line.attributedString
+            text.enumerateAttribute(.bikoLabel, in: line.characterRange) { on, r, _ in
+                guard on as? Bool == true, r.length > 0 else { return }
+                let x = { (i: Int) in line.typographicBounds.minX + line.locationForCharacter(at: i).x }
+                // Beside a kerned character its location is halfway into the
+                // kerning, so the padding after the last is added by hand.
+                let last = NSMaxRange(r) - 1
+                let raised = text.attribute(.baselineOffset, at: r.location, effectiveRange: nil) as? CGFloat ?? 0
+                let baseline = point.y + line.typographicBounds.minY + line.glyphOrigin.y - raised
+                let rect = CGRect(x: point.x + x(r.location), y: baseline - font.ascender - 3, width: x(last) + Console.labelPad - x(r.location), height: font.ascender - font.descender + 6)
+                ctx.saveGState()
+                ctx.setStrokeColor(Console.control.cgColor)
+                ctx.setLineWidth(1)
+                ctx.setLineDash(phase: 0, lengths: [3, 3])
+                ctx.addPath(CGPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), cornerWidth: 6, cornerHeight: 6, transform: nil))
+                ctx.strokePath()
+                ctx.restoreGState()
+            }
+        }
+    }
+
     override func draw(at point: CGPoint, in ctx: CGContext) {
         let line = firstLine
         let c = column
@@ -163,6 +189,7 @@ final class BlockFragment: NSTextLayoutFragment {
             fillCode(rect, .init(topLeading: info.quote ? 0 : top, bottomLeading: info.quote ? 0 : bottom, bottomTrailing: bottom, topTrailing: top), in: ctx)
         }
         drawInlineCode(at: point, in: ctx)
+        drawLabels(at: point, in: ctx)
         super.draw(at: point, in: ctx)
         if info.quote {
             NSGraphicsContext.saveGraphicsState()
