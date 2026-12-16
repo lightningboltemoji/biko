@@ -132,7 +132,6 @@ public enum Console {
     /// heading's markers hang while they show, so the title never moves:
     /// enough for "###### " at a heading's 15 points.
     public static let hang: CGFloat = 64
-    public static let blankLine: CGFloat = 14
     /// A list marker's column in the rendered view (a bullet, a number or a
     /// checkbox), and how far each level of nesting steps in: the web's
     /// --md-mark.

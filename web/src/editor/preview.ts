@@ -122,17 +122,6 @@ function build(view: EditorView, ctx: WidgetContext): Built {
   };
 
   const tree = syntaxTree(state);
-  // Blank lines between blocks are set at half height, so paragraphs sit like
-  // typeset text rather than a line apart. The note's last line isn't: the
-  // next text is typed there.
-  for (const { from, to } of view.visibleRanges) {
-    for (let n = state.doc.lineAt(from).number; n <= state.doc.lineAt(to).number; n++) {
-      const l = state.doc.line(n);
-      if (!l.text.trim() && n < state.doc.lines)
-        items.push({ from: l.from, to: l.from, deco: lineCls("cm-md-blank") });
-    }
-  }
-
   for (const { from, to } of view.visibleRanges) {
     tree.iterate({
       from,

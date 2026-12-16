@@ -1539,14 +1539,6 @@ body {
   padding-right: calc(28px + var(--md-lang) * 6.93px) !important;
 }
 
-.cm-md-rendered .cm-md-blank {
-  line-height: 14px;
-}
-.cm-md-rendered .cm-md-blank.cm-md-codeblock,
-.cm-md-rendered .cm-md-blank.cm-md-quote {
-  line-height: 21px;
-}
-
 /* The span inherits the line's font and line height, so an absolutely placed
    copy of the line's box lines up on its baseline. */
 .cm-md-rendered .cm-md-hang {

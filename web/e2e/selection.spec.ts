@@ -90,18 +90,21 @@ test("a blank line selected alone is as tall as a line of text", async ({ browse
     const blank = view.state.doc.line(4).from;
     view.dispatch({ selection: { anchor: blank, head: blank + 1 } });
   });
-  const blank = page.locator(".cm-md-blank").nth(1);
+  const blank = page.locator(".cm-line").nth(3);
   const text = page.locator(".cm-line", { hasText: "Para one." });
-  // Across the blank line's middle, as tall as the line of text above it.
+  // Over the blank line, which is as tall as the line of text above it.
   await expect
     .poll(async () => {
       const { boxes } = await highlights(page);
       const [box] = boxes;
       const b = await blank.boundingBox();
       const t = await text.boundingBox();
-      if (boxes.length !== 1 || !box || !b || !t || b.height > t.height - 5) return false;
-      const middle = (box.top + box.bottom) / 2 - (b.y + b.height / 2);
-      return Math.abs(box.bottom - box.top - t.height) < 1 && Math.abs(middle) < 1;
+      if (boxes.length !== 1 || !box || !b || !t) return false;
+      return (
+        Math.abs(b.height - t.height) < 1 &&
+        Math.abs(box.top - b.y) < 1 &&
+        Math.abs(box.bottom - box.top - t.height) < 1
+      );
     })
     .toBe(true);
 });

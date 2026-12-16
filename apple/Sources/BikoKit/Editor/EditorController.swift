@@ -231,7 +231,7 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         applyingRemote = true
         styled.apply(to: storage)
         applyingRemote = false
-        textView.typingAttributes = Styler.typingAttributes(mode: mode, selection: textView.selectedRange(), in: storage)
+        textView.typingAttributes = Styler.typingAttributes(mode: mode)
         publishOutline(text: text)
         onText?(storage.string)
         drawPeers()

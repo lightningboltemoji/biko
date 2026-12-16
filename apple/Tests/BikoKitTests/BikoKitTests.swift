@@ -472,7 +472,7 @@ final class MarkdownTests: XCTestCase {
             XCTAssertEqual(line.height, Console.line, text)
             XCTAssertEqual(line.baseline, centredBaseline(Console.sans(Console.body), line: Console.line), accuracy: 0.01, text)
         }
-        XCTAssertEqual(rendered.filter { $0.text == "\n" }.map(\.height), [Console.blankLine, Console.blankLine, Console.blankLine, Console.blankLine, Console.blankLine])
+        XCTAssertEqual(rendered.filter { $0.text == "\n" }.map(\.height), Array(repeating: Console.line, count: 5))
         for line in lines(.raw) {
             XCTAssertEqual(line.height, Console.rawLine, line.text)
         }
@@ -504,12 +504,11 @@ final class MarkdownTests: XCTestCase {
         XCTAssertEqual(second.tailIndent - first.tailIndent, codeLabel("js").size().width + Console.codeInset, accuracy: 0.01)
     }
 
-    /// A blank line between blocks is half height, but a caret on it is as
-    /// tall as on a line of text, and so is a selection of only it; and the
-    /// empty line that ends a note sits where what's typed there will, after
-    /// a full layout too.
+    /// A blank line is a line like any other: the caret on one is as tall as
+    /// it, Up and Down step a whole line through a run of them, and typing on
+    /// one, or on the empty line that ends a note, moves nothing.
     @MainActor
-    func testCaretKeepsItsHeightOnBlankLines() throws {
+    func testBlankLinesAreLines() throws {
         let tv = MarkdownTextView.make()
         tv.frame = NSRect(x: 0, y: 0, width: 900, height: 600)
         let storage = try XCTUnwrap(tv.textStorage)
@@ -517,7 +516,7 @@ final class MarkdownTests: XCTestCase {
         let tcm = try XCTUnwrap(tlm.textContentManager)
         func restyle() {
             Styler.style(text: storage.string as NSString, spans: Styler.spans(storage.string), selection: tv.selectedRanges.map(\.rangeValue), mode: .rendered).apply(to: storage)
-            tv.typingAttributes = Styler.typingAttributes(mode: .rendered, selection: tv.selectedRange(), in: storage)
+            tv.typingAttributes = Styler.typingAttributes(mode: .rendered)
             tlm.invalidateLayout(for: tlm.documentRange)
         }
         func caret(at offset: Int) throws -> CGRect {
@@ -529,7 +528,6 @@ final class MarkdownTests: XCTestCase {
             }
             return out
         }
-
         func selection(_ from: Int, _ to: Int) throws -> [CGRect] {
             let a = try XCTUnwrap(tcm.location(tcm.documentRange.location, offsetBy: from))
             let b = try XCTUnwrap(tcm.location(tcm.documentRange.location, offsetBy: to))
@@ -541,34 +539,33 @@ final class MarkdownTests: XCTestCase {
             return out
         }
 
-        tv.string = "Para one.\n\nPara two."
-        tv.setSelectedRange(NSRange(location: 10, length: 0))
+        // Enter three times after a line of text.
+        tv.string = "hello\n\n\n"
+        tv.setSelectedRange(NSRange(location: 8, length: 0))
         restyle()
-        let text = try caret(at: 3), blank = try caret(at: 10)
-        XCTAssertEqual(blank.height, text.height, accuracy: 0.5)
-        XCTAssertLessThan(blank.minY, text.maxY, "across the blank line's middle")
+        let carets = try [0, 6, 7, 8].map(caret)
+        for (above, below) in zip(carets, carets.dropFirst()) {
+            XCTAssertEqual(below.height, Console.line, accuracy: 0.5)
+            XCTAssertEqual(below.minY - above.minY, Console.line, accuracy: 0.5, "a whole line down")
+        }
 
-        // A double-click on the blank line selects it.
-        let alone = try selection(10, 11)
+        // A double-click on a blank line selects it, as tall as its caret.
+        let alone = try selection(6, 7)
         XCTAssertEqual(alone.count, 1)
-        XCTAssertEqual(alone.first?.minY ?? 0, blank.minY, accuracy: 0.5, "as the caret there")
-        XCTAssertEqual(alone.first?.height ?? 0, blank.height, accuracy: 1)
-        // From it into the next paragraph, it reaches up only.
-        let on = try selection(10, 14)
-        XCTAssertEqual(on.first?.minY ?? 0, blank.minY, accuracy: 0.5)
-        XCTAssertEqual(on.first?.maxY ?? 0, on.last?.minY ?? 0, "meets the next line")
+        XCTAssertEqual(alone.first?.minY ?? 0, carets[1].minY, accuracy: 0.5)
+        XCTAssertEqual(alone.first?.height ?? 0, Console.line, accuracy: 1)
 
-        for start in ["Para one.\n\n", "- one\n\n"] {
-            tv.string = start
-            let end = (start as NSString).length
-            tv.setSelectedRange(NSRange(location: end, length: 0))
+        for (doc, at) in [("Para one.\n\nPara two.", 10), ("Para one.\n\n", 11), ("- one\n\n", 7)] {
+            tv.string = doc
+            tv.setSelectedRange(NSRange(location: at, length: 0))
             restyle()
-            let before = try caret(at: end)
+            let before = try caret(at: at), last = try caret(at: (doc as NSString).length)
             tv.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
             restyle()
-            let after = try caret(at: end + 1)
-            XCTAssertEqual(after.minY, before.minY, accuracy: 0.5, start)
-            XCTAssertEqual(after.height, before.height, accuracy: 0.5, start)
+            let after = try caret(at: at + 1)
+            XCTAssertEqual(after.minY, before.minY, accuracy: 0.5, doc)
+            XCTAssertEqual(after.height, before.height, accuracy: 0.5, doc)
+            XCTAssertEqual(try caret(at: (doc as NSString).length + 1).minY, last.minY, accuracy: 0.5, "\(doc): the note's end stays put")
         }
     }
 

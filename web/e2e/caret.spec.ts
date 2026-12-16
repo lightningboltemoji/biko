@@ -69,6 +69,33 @@ test("the caret stops at a line's text, not on its markers", async ({ browser })
   await after("# T\n\n- one\n- t|wo", ["ArrowLeft", "ArrowLeft"], "# T\n\n- one\n-| two");
 });
 
+test("a blank line is a line, as tall as one of text", async ({ browser }) => {
+  const { page } = await profile(browser);
+  await signUp(page, uniqueName("blank"), PW);
+  await newNote(page);
+  const line = () =>
+    page.evaluate(() => {
+      const node = window.getSelection()?.focusNode;
+      const el = node?.nodeType === 1 ? (node as Element) : node?.parentElement;
+      const r = el?.closest(".cm-line")?.getBoundingClientRect();
+      return r && { top: r.top, height: r.height };
+    });
+  await set(page, "# T\n\nhello|");
+  await expect(page.locator(".c-loc")).toHaveCount(0);
+  const text = await line();
+  if (!text) throw new Error("no line");
+
+  // Enter steps down a line at a time, and Up back up the same way.
+  let at = text.top;
+  for (const [key, step] of [...Array(3).fill(["Enter", 1]), ...Array(3).fill(["ArrowUp", -1])]) {
+    await page.keyboard.press(key);
+    at += step * text.height;
+    const now = await line();
+    expect(now?.height, key).toBeCloseTo(text.height, 0);
+    expect(now?.top, key).toBeCloseTo(at, 0);
+  }
+});
+
 test("the line that ends a note stays put as typing starts", async ({ browser }) => {
   const { page } = await profile(browser);
   await signUp(page, uniqueName("endline"), PW);

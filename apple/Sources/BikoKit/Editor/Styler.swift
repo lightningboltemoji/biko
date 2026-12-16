@@ -10,8 +10,6 @@ extension NSAttributedString.Key {
     /// A `BlockInfo` on every character of a paragraph that gets an adornment.
     public static let bikoBlock = NSAttributedString.Key("bikoBlock")
     public static let bikoHidden = NSAttributedString.Key("bikoHidden")
-    /// A blank line between blocks, set at half height.
-    public static let bikoBlank = NSAttributedString.Key("bikoBlank")
     /// True on inline code, its backticks too: `BlockFragment` and `TableGrid`
     /// draw its background.
     static let bikoCode = NSAttributedString.Key("bikoCode")
@@ -201,20 +199,14 @@ public enum Styler {
     }
 
     /// What's typed takes until the restyle that follows: the body's style.
-    /// TextKit 2 also lays out the empty line that ends a note by them, as
-    /// tall as they say and as far below the top of the line before it: too
-    /// far below a half-height blank, so what's typed there would jump up.
-    /// With the caret on that line they take the blank's height, then, and
-    /// `ColumnLayoutManager.caret` keeps the caret full height.
-    public static func typingAttributes(mode: ViewMode, selection: NSRange, in storage: NSAttributedString) -> [NSAttributedString.Key: Any] {
+    /// TextKit 2 also lays out the empty line that ends a note by them.
+    public static func typingAttributes(mode: ViewMode) -> [NSAttributedString.Key: Any] {
         let font = mode == .raw ? Console.mono(Console.rawSize) : Console.sans(Console.body)
         let line = mode == .raw ? Console.rawLine : Console.line
-        let end = storage.length > 0 && selection == NSRange(location: storage.length, length: 0)
-            && storage.attribute(.bikoBlank, at: storage.length - 1, effectiveRange: nil) != nil
         return [
             .font: font,
             .foregroundColor: Palette.text,
-            .paragraphStyle: paragraph(line: end ? Console.blankLine : line, font: font),
+            .paragraphStyle: paragraph(line: line, font: font),
             .baselineOffset: baseline(font, line: line),
         ]
     }
@@ -591,21 +583,6 @@ public enum Styler {
                 .font: NSFont.systemFont(ofSize: 0.01), .foregroundColor: NSColor.clear, .bikoHidden: true, .kern: 0,
                 .strikethroughStyle: 0, .underlineStyle: 0, .bikoCode: false,
             ]))
-        }
-
-        // A blank line between blocks is half a line (not inside code). The
-        // note's last line isn't: the next text is typed there.
-        let code = spans.filter { $0.kind == "codeblock" || $0.kind == "table" }
-        var pos = 0
-        while pos < text.length {
-            let line = text.lineRange(for: NSRange(location: pos, length: 0))
-            guard NSMaxRange(line) > pos else { break }
-            let source = text.substring(with: line)
-            if source.last?.isNewline == true, source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-               !code.contains(where: { $0.from <= line.location && line.location < $0.to }) {
-                out.runs.append((line, [.paragraphStyle: paragraph(line: Console.blankLine, font: bodyFont), .bikoBlank: true]))
-            }
-            pos = NSMaxRange(line)
         }
 
         // In document order: a Dictionary's order changes from one launch to the next.
