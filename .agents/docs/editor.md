@@ -21,9 +21,8 @@ When markers appear, the text they belong to stays where it was, and so does eve
 - List markers sit in a fixed column. The text starts after it, wrapped lines align with the text, and each level of nesting steps in one column, whatever the source's indentation.
 - A code block's fences show together, each in the padding it is while folded.
 - A rule shows its `---` on the line it's drawn on.
-- An attachment's image sits below its line, which its source shows on; an image that isn't loaded is a box that fits its line.
+- An attachment's image or file card sits below its line, which its source shows on; an image that isn't loaded is a box that fits its line.
 - Inline markers (`**`, backticks, link brackets) are the exception: they push their line's text aside.
-- So is a link to an attachment on the web: its file card is taller than its line. The Mac shows it as a link.
 
 ## Tables
 

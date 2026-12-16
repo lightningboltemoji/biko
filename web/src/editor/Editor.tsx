@@ -31,6 +31,7 @@ import {
 import { attachmentId, downloadAttachment } from "./attachments";
 import { applyRemote, engineSync, peersField, resync, setPeers } from "./binding";
 import { blameGutter, setBlame } from "./blame";
+import { attachmentsChanged } from "./preview";
 import {
   authorsCompartment,
   baseExtensions,
@@ -202,6 +203,8 @@ export function Editor({ space, note, info }: Props) {
         else peers.delete(ev.Presence.account);
         view.dispatch({ effects: setPeers.of([...peers.values()]) });
         followCursor(view, ev.Presence);
+      } else if ("UploadState" in ev && ev.UploadState.space === space) {
+        view.dispatch({ effects: attachmentsChanged.of(null) });
       }
     });
     const fresh = freshNotes.get(note);

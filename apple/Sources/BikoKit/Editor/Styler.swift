@@ -31,6 +31,8 @@ public final class BlockInfo: NSObject {
     public var lang: String?
     public var rule = false
     public var image: (url: String, alt: String)?
+    /// An attachment that isn't an image, shown as a card below the line.
+    public var file: (url: String, label: String)?
     public var indent: CGFloat = 0
     /// Where the paragraph's visible text starts, from the paragraph start (UTF-16).
     public var textStart = 0
@@ -50,6 +52,7 @@ public final class BlockInfo: NSObject {
         return bullet == o.bullet && task == o.task && taskPos == o.taskPos && quote == o.quote
             && quoteFirst == o.quoteFirst && code?.first == o.code?.first && code?.last == o.code?.last
             && lang == o.lang && rule == o.rule && image?.url == o.image?.url && image?.alt == o.image?.alt
+            && file?.url == o.file?.url && file?.label == o.file?.label
             && indent == o.indent && textStart == o.textStart && quoteAt == o.quoteAt
             && listDepth == o.listDepth && lead == o.lead && table == o.table
     }
@@ -214,7 +217,9 @@ public enum Styler {
         ]
     }
 
-    public static func style(text: NSString, spans: [Span], selection: [NSRange], mode: ViewMode, fonts: Fonts = Fonts(), tableWidth: CGFloat? = nil, tables: TableContext = TableContext()) -> Styled {
+    /// `attachments` says what an attachment is, by its ID, so one that isn't
+    /// an image shows as a file card.
+    public static func style(text: NSString, spans: [Span], selection: [NSRange], mode: ViewMode, fonts: Fonts = Fonts(), tableWidth: CGFloat? = nil, tables: TableContext = TableContext(), attachments: (String) -> AttachmentInfo? = { _ in nil }) -> Styled {
         var out = Styled()
         let full = NSRange(location: 0, length: text.length)
         let bodyFont = fonts.text()
@@ -372,6 +377,13 @@ public enum Styler {
         func width(_ s: String, _ font: NSFont) -> CGFloat {
             (s as NSString).size(withAttributes: [.font: font]).width
         }
+        /// A line of nothing but glyphs smaller than the body's is laid out
+        /// taller (see `paragraph(line:font:)`), and an attachment's line may
+        /// have only its hidden source: its first character keeps the body's
+        /// size, unseen, kerned back by its width.
+        func bodySized(_ at: Int, kern: CGFloat = 0) {
+            add(at, at + 1, [.font: bodyFont, .kern: kern - width(text.substring(with: r(at, at + 1)), bodyFont)])
+        }
         /// Where a line's quote marks end, so a list item inside a quote
         /// hides only its own indentation.
         var quoteEnds: [Int: Int] = [:]
@@ -461,6 +473,16 @@ public enum Styler {
                 code(s)
                 markers(s)
             case "link", "autolink":
+                // An attachment's card is below its line, whether its source
+                // shows or not, so showing it moves nothing.
+                if s.kind == "link", let url = s.url, url.hasPrefix("attachment:"), let m = s.marks.first, m.count == 2 {
+                    block(at: s.from).file = (url, text.substring(with: r(m[1], s.marks.last?.first ?? s.to)))
+                    if !touches(selection, s.from, s.to) {
+                        hide(s.from, s.to)
+                        bodySized(s.from)
+                        continue
+                    }
+                }
                 if let m = s.marks.first, m.count == 2 {
                     let textFrom = s.kind == "link" ? m[1] : s.from
                     let textTo = s.kind == "link" ? (s.marks.last?.first ?? s.to) : s.to
@@ -470,25 +492,23 @@ public enum Styler {
             case "url":
                 linkStyle(s.from, s.to, url: s.url)
             case "image":
-                // A line of nothing but glyphs smaller than the body's is laid
-                // out taller (see `paragraph(line:font:)`), and an image's
-                // line may have only it: its first character keeps the body's
-                // size, unseen, kerned back by its width.
-                let bodySized = { (kern: CGFloat) in
-                    add(s.from, s.from + 1, [.font: bodyFont, .kern: kern - width(text.substring(with: r(s.from, s.from + 1)), bodyFont)])
-                }
                 let url = s.url ?? ""
                 let alt = s.marks.count == 2 ? r(s.marks[0][1], s.marks[1][0]) : r(s.from, s.from)
                 let shown = touches(selection, s.from, s.to)
                 if url.hasPrefix("attachment:") {
                     // Drawn below its line whether its source shows or not, so
                     // showing it moves nothing.
-                    block(at: s.from).image = (url, text.substring(with: alt))
+                    let b = block(at: s.from)
+                    if let info = attachments(String(url.dropFirst("attachment:".count))), !info.mime.hasPrefix("image/") {
+                        b.file = (url, text.substring(with: alt))
+                    } else {
+                        b.image = (url, text.substring(with: alt))
+                    }
                     if shown {
                         add(s.from, s.to, [.foregroundColor: Palette.muted])
                     } else {
                         hide(s.from, s.to)
-                        bodySized(0)
+                        bodySized(s.from)
                     }
                 } else if shown {
                     add(s.from, s.to, [.foregroundColor: Palette.muted])
@@ -505,7 +525,7 @@ public enum Styler {
                         add(label.location, NSMaxRange(label), [.font: fonts.monospace(12), .foregroundColor: Palette.muted])
                         add(s.from, s.to, [.bikoLabel: true])
                         // The box's padding, as hidden backticks pad inline code.
-                        bodySized(Console.labelPad)
+                        bodySized(s.from, kern: Console.labelPad)
                         add(s.to - 1, s.to, [.kern: Console.labelPad])
                     }
                 }
@@ -651,10 +671,9 @@ public enum Styler {
             let textX = Console.hang + b.indent + (b.listDepth.map { CGFloat($0 + 1) * Console.listMark } ?? 0)
             p.headIndent = textX
             p.firstLineHeadIndent = textX - b.lead
-            if b.image != nil {
-                // Room for the image below its source line.
-                p.paragraphSpacing = 220
-            }
+            // Room below the source line for its image, or its file card.
+            if b.image != nil { p.paragraphSpacing += 220 }
+            if b.file != nil { p.paragraphSpacing += FileCard.below }
             out.runs.append((line, [.bikoBlock: b, .paragraphStyle: p]))
         }
         return out

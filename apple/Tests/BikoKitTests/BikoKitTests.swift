@@ -571,8 +571,8 @@ final class MarkdownTests: XCTestCase {
 
     /// Down and Up through every kind of block move only the caret: each step
     /// goes a line further, the caret fits the line it's on, and whatever
-    /// shows as it passes (markers, fences, a rule, an image's source) moves
-    /// nothing else.
+    /// shows as it passes (markers, fences, a rule, an attachment's source)
+    /// moves nothing else.
     /// Tables are left out: Up and Down go into their cells (TableEditor).
     @MainActor
     func testWalkingANoteMovesOnlyTheCaret() throws {
@@ -598,7 +598,8 @@ final class MarkdownTests: XCTestCase {
             "# Title", "", "Para with **bold** and `code` and a [link](https://example.com).", "", "## Two", "",
             "- one", "- two", "  - nested", "- [ ] task", "", "> a quote", "> goes on", "",
             "```js", "let x = 1", "```", "", "    indented", "", "---", "", "after", "",
-            "![pic](attachment:AAAAAAAAAAAAAAAAAAAAAA)", "", "![alt](https://example.com/x.png)", "", "",
+            "![pic](attachment:AAAAAAAAAAAAAAAAAAAAAA)", "", "![alt](https://example.com/x.png)", "",
+            "[file.pdf](attachment:BBBBBBBBBBBBBBBBBBBBBB)", "", "",
         ].joined(separator: "\n") + "last"
         // As the editor does once a move has placed its caret.
         func restyle() {
@@ -644,7 +645,7 @@ final class MarkdownTests: XCTestCase {
                 XCTAssertTrue(here.minY >= box.minY - 0.5 && here.maxY <= box.maxY + 0.5, "the caret fits its line, \(where_)")
                 last = here
             }
-            XCTAssertEqual(steps, 28, "every line, \(down ? "down" : "up")")
+            XCTAssertEqual(steps, 30, "every line, \(down ? "down" : "up")")
         }
     }
 

@@ -27,21 +27,95 @@ func codeLabel(_ lang: String) -> NSAttributedString {
     NSAttributedString(string: lang.uppercased(), attributes: [.font: Console.mono(10.5), .kern: 0.6, .foregroundColor: Console.muted])
 }
 
+/// A file attachment's card, as the web's `.cm-md-file`: its extension on an
+/// icon, its name, and its size or how its upload is going.
+enum FileCard {
+    static let height: CGFloat = 48
+    /// From the bottom of its line to its top.
+    static let gap: CGFloat = 6
+    /// The room it takes below its line, a gap either side, as the web's block.
+    static let below: CGFloat = gap + height + 8
+
+    static func meta(_ info: AttachmentInfo?) -> String {
+        guard let info else { return "Not synced yet" }
+        return info.uploading ? "Uploading…" : size(info.size)
+    }
+
+    /// As the web's `humanSize`.
+    static func size(_ n: UInt64) -> String {
+        if n < 1024 { return "\(n) B" }
+        let units = ["KB", "MB", "GB", "TB"]
+        var v = Double(n) / 1024
+        var i = 0
+        while v >= 1024, i < units.count - 1 {
+            v /= 1024
+            i += 1
+        }
+        return v < 10 ? String(format: "%.1f %@", v, units[i]) : "\(Int(v.rounded())) \(units[i])"
+    }
+
+    /// As the web's: up to four characters after the name's last dot.
+    static func ext(_ name: String) -> String {
+        let e = String(name.components(separatedBy: ".").last?.prefix(4) ?? "").uppercased()
+        return e.isEmpty ? "FILE" : e
+    }
+
+    private static var nameFont: NSFont { Console.sans(13) }
+    private static var metaFont: NSFont { Console.mono(11) }
+
+    static func width(name: String, meta: String, max limit: CGFloat) -> CGFloat {
+        let text = max((name as NSString).size(withAttributes: [.font: nameFont]).width, (meta as NSString).size(withAttributes: [.font: metaFont]).width)
+        return min(7 + 30 + 12 + ceil(text) + 15, limit)
+    }
+
+    static func draw(name: String, meta: String, in card: CGRect) {
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        let border = NSBezierPath(roundedRect: card.insetBy(dx: 0.5, dy: 0.5), xRadius: 8, yRadius: 8)
+        Console.pop.setFill()
+        border.fill()
+        Console.control.setStroke()
+        border.lineWidth = 1
+        border.stroke()
+        let icon = CGRect(x: card.minX + 7, y: card.minY + 7, width: 30, height: 34)
+        Console.press.setFill()
+        NSBezierPath(roundedRect: icon, xRadius: 4, yRadius: 4).fill()
+        let label = NSAttributedString(string: ext(name), attributes: [.font: Console.mono(9, weight: 600), .foregroundColor: Console.ink2])
+        let size = label.size()
+        label.draw(at: CGPoint(x: icon.midX - size.width / 2, y: icon.midY - size.height / 2))
+        let cut = NSMutableParagraphStyle()
+        cut.lineBreakMode = .byTruncatingTail
+        let x = icon.maxX + 12, width = max(0, card.maxX - 15 - x)
+        let lines = [(name, nameFont, Console.ink), (meta, metaFont, Console.muted)]
+        // Each line 1.3 times its font, as the web's.
+        var y = card.midY - lines.reduce(0) { $0 + $1.1.pointSize * 1.3 } / 2
+        for (text, font, color) in lines {
+            let h = font.pointSize * 1.3
+            NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: cut])
+                .draw(with: CGRect(x: x, y: y + (h - (font.ascender - font.descender)) / 2, width: width, height: h), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            y += h
+        }
+    }
+}
+
 final class BlockFragment: NSTextLayoutFragment {
     let info: BlockInfo
     let image: () -> NSImage?
+    let attachment: () -> AttachmentInfo?
 
-    init(textElement: NSTextElement, range: NSTextRange?, info: BlockInfo, image: @escaping () -> NSImage?) {
+    init(textElement: NSTextElement, range: NSTextRange?, info: BlockInfo, image: @escaping () -> NSImage?, attachment: @escaping () -> AttachmentInfo?) {
         self.info = info
         self.image = image
+        self.attachment = attachment
         super.init(textElement: textElement, range: range)
     }
 
     required init?(coder: NSCoder) { fatalError("unused") }
 
     /// The fragment for a paragraph: one of these if it has something to draw
-    /// besides its text. `image` finds an image by its URL.
-    static func make(for element: NSTextElement, image: @escaping (String) -> NSImage?) -> NSTextLayoutFragment {
+    /// besides its text. `image` finds an image by its URL, and `attachment`
+    /// what a file card says.
+    static func make(for element: NSTextElement, image: @escaping (String) -> NSImage?, attachment: @escaping (String) -> AttachmentInfo? = { _ in nil }) -> NSTextLayoutFragment {
         if let text = (element as? NSTextParagraph)?.attributedString, text.length > 0 {
             var info = text.attribute(.bikoBlock, at: 0, effectiveRange: nil) as? BlockInfo
             for key in [NSAttributedString.Key.bikoCode, .bikoLabel] where info == nil {
@@ -50,8 +124,8 @@ final class BlockFragment: NSTextLayoutFragment {
                 }
             }
             if let info {
-                let url = info.image?.url
-                return BlockFragment(textElement: element, range: element.elementRange, info: info) { url.flatMap(image) }
+                let url = info.image?.url, file = info.file?.url
+                return BlockFragment(textElement: element, range: element.elementRange, info: info, image: { url.flatMap(image) }, attachment: { file.flatMap(attachment) })
             }
         }
         return NSTextLayoutFragment(textElement: element, range: element.elementRange)
@@ -98,6 +172,17 @@ final class BlockFragment: NSTextLayoutFragment {
     /// code block's language).
     static let marginReach: CGFloat = 140
 
+    /// A file attachment's card, from the fragment origin: below the line,
+    /// and below its image if it has one.
+    var fileCard: (url: String, rect: CGRect)? {
+        guard let file = info.file else { return nil }
+        let c = column
+        let name = attachment()?.name ?? file.label
+        let y = firstLine.maxY + (info.image != nil ? 220 : 0) + FileCard.gap
+        let width = FileCard.width(name: name, meta: FileCard.meta(attachment()), max: c.width - 2 * c.padding)
+        return (file.url, CGRect(x: c.x + c.padding, y: y, width: width, height: FileCard.height))
+    }
+
     override var renderingSurfaceBounds: CGRect {
         var r = super.renderingSurfaceBounds
         let c = column
@@ -107,6 +192,9 @@ final class BlockFragment: NSTextLayoutFragment {
         }
         if info.image != nil {
             r = r.union(CGRect(x: c.x, y: 0, width: c.width, height: firstLine.maxY + Self.imageHeight + 6))
+        }
+        if let card = fileCard?.rect {
+            r = r.union(CGRect(x: c.x, y: 0, width: c.width, height: card.maxY + 1))
         }
         return r
     }
@@ -240,6 +328,10 @@ final class BlockFragment: NSTextLayoutFragment {
         }
         if let table = info.table {
             table.draw(at: CGPoint(x: point.x + c.x + c.padding, y: point.y + line.minY), width: c.width - 2 * c.padding)
+        }
+        if let card = fileCard?.rect {
+            let a = attachment()
+            FileCard.draw(name: a?.name ?? info.file?.label ?? "", meta: FileCard.meta(a), in: card.offsetBy(dx: point.x, dy: point.y))
         }
         if let img = info.image {
             let area = CGRect(x: point.x + c.x + c.padding, y: point.y + line.maxY + 4, width: c.width - 2 * c.padding, height: Self.imageHeight)
@@ -781,6 +873,10 @@ public final class MarkdownTextView: NSTextView {
         let point = convert(event.locationInWindow, from: nil)
         if controller?.tableEditor.mouseDown(at: point) == true { return }
         let containerPoint = CGPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y)
+        if let card = fileCard(at: containerPoint) {
+            controller?.openLink(card)
+            return
+        }
         if let tlm = textLayoutManager, let tcm = tlm.textContentManager,
            let frag = tlm.textLayoutFragment(for: containerPoint) as? BlockFragment,
            frag.info.task != nil {
@@ -814,11 +910,20 @@ public final class MarkdownTextView: NSTextView {
         let point = convert(event.locationInWindow, from: nil)
         if let peek, peek.covers(point) {
             NSCursor.pointingHand.set()
+        } else if fileCard(at: CGPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y)) != nil {
+            NSCursor.pointingHand.set()
         } else if controller?.tableEditor.chrome.part(at: point) != nil {
             NSCursor.arrow.set()
         } else {
             super.mouseMoved(with: event)
         }
+    }
+
+    /// The file card at a point in the text container, by its attachment's URL.
+    func fileCard(at p: CGPoint) -> String? {
+        guard let frag = textLayoutManager?.textLayoutFragment(for: p) as? BlockFragment, let card = frag.fileCard else { return nil }
+        let origin = frag.layoutFragmentFrame.origin
+        return card.rect.offsetBy(dx: origin.x, dy: origin.y).contains(p) ? card.url : nil
     }
 
     /// The shown link drawn under a point in the view. Not from

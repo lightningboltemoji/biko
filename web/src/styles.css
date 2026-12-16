@@ -1694,11 +1694,12 @@ body {
   vertical-align: top;
   border-radius: 6px;
 }
-/* Below its line. Unless it knows its size, it's as wide as what it shows. */
-.cm-md-image-block {
+/* An attachment below its line. Unless it knows its size, it's as wide as
+   what it shows. */
+.cm-md-attachment {
   padding: 4px 0 6px;
 }
-.cm-md-image-block > .cm-md-image {
+.cm-md-attachment > .cm-md-image {
   display: block;
   width: fit-content;
 }
@@ -1777,6 +1778,10 @@ body {
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--muted);
+}
+.cm-md-attachment > .cm-md-file {
+  display: flex;
+  width: fit-content;
 }
 
 .cm-md-rendered .cm-md-table-source {

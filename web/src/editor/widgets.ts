@@ -136,21 +136,23 @@ export class ImageWidget extends WidgetType {
 }
 
 /** An attachment's image, or its file card, below the line its source is on. */
-export class ImageBlockWidget extends WidgetType {
-  constructor(readonly image: ImageWidget) {
+export class AttachmentWidget extends WidgetType {
+  constructor(readonly shown: ImageWidget | FileWidget) {
     super();
   }
-  eq(o: ImageBlockWidget) {
-    return this.image.eq(o.image);
+  eq(o: AttachmentWidget) {
+    const [a, b] = [this.shown, o.shown];
+    if (a instanceof ImageWidget) return b instanceof ImageWidget && a.eq(b);
+    return b instanceof FileWidget && a.eq(b);
   }
   toDOM(view: EditorView) {
     const block = document.createElement("div");
-    block.className = "cm-md-image-block";
-    block.append(this.image.toDOM(view));
+    block.className = "cm-md-attachment";
+    block.append(this.shown.toDOM(view));
     return block;
   }
   get estimatedHeight() {
-    return this.image.estimatedHeight;
+    return this.shown instanceof ImageWidget ? this.shown.estimatedHeight : 62;
   }
   ignoreEvent(e: Event) {
     return e.type === "mousedown" && !!(e.target as Element).closest?.(".cm-md-file");
@@ -164,31 +166,34 @@ export class FileWidget extends WidgetType {
     readonly ctx: WidgetContext,
   ) {
     super();
+    const id = attachmentId(url);
+    const info = id ? attachmentInfo(ctx.biko, ctx.space, id) : null;
+    this.name = info?.name ?? label;
+    this.meta = info ? (info.uploading ? "Uploading…" : humanSize(info.size)) : "Not synced yet";
   }
+  /** What the card says, as it was when it was made: a card made since an
+   *  upload finished isn't equal to one made before. */
+  readonly name: string;
+  readonly meta: string;
   eq(o: FileWidget) {
-    return o.url === this.url && o.label === this.label;
+    return o.url === this.url && o.name === this.name && o.meta === this.meta;
   }
   toDOM() {
     const card = document.createElement("span");
     card.className = "cm-md-file";
     const id = attachmentId(this.url);
-    const info = id ? attachmentInfo(this.ctx.biko, this.ctx.space, id) : null;
     const icon = document.createElement("span");
     icon.className = "cm-md-file-icon";
-    const ext = (info?.name ?? this.label).split(".").pop()?.slice(0, 4).toUpperCase() ?? "";
+    const ext = this.name.split(".").pop()?.slice(0, 4).toUpperCase() ?? "";
     icon.textContent = ext.length && ext.length <= 4 ? ext : "FILE";
     const text = document.createElement("span");
     text.className = "cm-md-file-text";
     const name = document.createElement("span");
     name.className = "cm-md-file-name";
-    name.textContent = info?.name ?? this.label;
+    name.textContent = this.name;
     const meta = document.createElement("span");
     meta.className = "cm-md-file-meta";
-    meta.textContent = info
-      ? info.uploading
-        ? "Uploading…"
-        : humanSize(info.size)
-      : "Not synced yet";
+    meta.textContent = this.meta;
     text.append(name, meta);
     card.append(icon, text);
     if (id) {

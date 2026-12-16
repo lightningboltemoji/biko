@@ -131,6 +131,8 @@ const WALK = [
   "",
   "![alt](https://example.com/x.png)",
   "",
+  "[file.pdf](attachment:BBBBBBBBBBBBBBBBBBBBBB)",
+  "",
   "last",
 ].join("\n");
 
@@ -142,6 +144,8 @@ test("Down and Up through every kind of block move only the caret", async ({ bro
   await expect(page.locator(".c-loc")).toHaveCount(0);
   // The attachment isn't there: it settles as missing.
   await expect(page.locator(".cm-md-image.is-missing")).toBeVisible();
+  // Every font the page declares: one still loading would move lines as it lands.
+  await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
   // Where the caret is, the line it's on and the note's last line, from the
   // note's top. In a table's cell the caret is the cell's, and there's no line.
   const at = () =>
@@ -172,7 +176,7 @@ test("Down and Up through every kind of block move only the caret", async ({ bro
       // Measured once CodeMirror has: a table can be mid-redraw as its cell closes.
       await expect
         .poll(async () => Math.abs((await at()).end - start.end), {
-          message: `nothing moves, ${key}`,
+          message: `nothing moves, ${key} from line ${before.line}`,
         })
         .toBeLessThan(1);
       const now = await at();

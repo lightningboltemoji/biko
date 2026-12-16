@@ -145,6 +145,8 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
                 self.drawPeers()
             case .uploadState, .treeChanged:
                 self.images = self.images.filter { _ in true }
+                // A file card says how its upload is going.
+                self.textView.needsDisplay = true
             default:
                 break
             }
@@ -226,7 +228,9 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
         let selection = live ? textView.selectedRanges.map(\.rangeValue) : []
         let spans = Styler.spans(storage.string)
         tables = (spans.contains { $0.kind == "table" }, textView.tableWidth)
-        let styled = Styler.style(text: text, spans: spans, selection: selection, mode: mode, tableWidth: tables.width, tables: tableEditor.context())
+        let styled = Styler.style(text: text, spans: spans, selection: selection, mode: mode, tableWidth: tables.width, tables: tableEditor.context()) { [host, space] in
+            host.attachmentInfo(space, $0)
+        }
         stops = CaretStops(hidden: styled.hidden, textStarts: styled.textStarts)
         applyingRemote = true
         styled.apply(to: storage)
@@ -379,7 +383,12 @@ public final class EditorController: NSObject, NSTextViewDelegate, @preconcurren
     }
 
     public func textLayoutManager(_ m: NSTextLayoutManager, textLayoutFragmentFor location: NSTextLocation, in element: NSTextElement) -> NSTextLayoutFragment {
-        BlockFragment.make(for: element) { [weak self] in self?.image(for: $0) }
+        BlockFragment.make(for: element, image: { [weak self] in self?.image(for: $0) }, attachment: { [weak self] in self?.attachment(for: $0) })
+    }
+
+    private func attachment(for url: String) -> AttachmentInfo? {
+        guard url.hasPrefix("attachment:") else { return nil }
+        return host.attachmentInfo(space, String(url.dropFirst("attachment:".count)))
     }
 
     private func image(for url: String) -> NSImage? {

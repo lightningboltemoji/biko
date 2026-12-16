@@ -4,6 +4,7 @@ import {
   type Extension,
   type Range as Ranged,
   RangeSet,
+  StateEffect,
   StateField,
 } from "@codemirror/state";
 import {
@@ -18,11 +19,11 @@ import { caretStops, quoteMarkEnd } from "./caret";
 import { listDepth } from "./spans";
 import { inGrid, tables } from "./table";
 import {
+  AttachmentWidget,
   BulletWidget,
   CheckboxWidget,
   FenceWidget,
   FileWidget,
-  ImageBlockWidget,
   ImageWidget,
   RuleWidget,
   type WidgetContext,
@@ -207,13 +208,9 @@ function build(view: EditorView, ctx: WidgetContext): Built {
               [closeText.from, node.to],
             ];
             const safe = safeUrl(url);
+            // Its card is below the line (attachments), source or not.
             if (url.startsWith("attachment:") && !touched(node.from, node.to)) {
-              const label = state.sliceDoc(...textRange);
-              addWidget(
-                node.from,
-                node.to,
-                Decoration.replace({ widget: new FileWidget(url, label, ctx) }),
-              );
+              addHidden(node.from, node.to);
               return false;
             }
             add(
@@ -229,8 +226,8 @@ function build(view: EditorView, ctx: WidgetContext): Built {
               add(node.from, node.to, markCls("cm-md-image-source"));
               return false;
             }
-            const { url, alt } = imageOf(state, node);
-            // An attachment shows below the line (imageBlocks), source or not.
+            const { url, alt } = linkOf(state, node);
+            // An attachment shows below the line (attachments), source or not.
             if (url.startsWith("attachment:")) addHidden(node.from, node.to);
             else
               addWidget(
@@ -449,7 +446,8 @@ export function previewHandlers(onToggleTask: (view: EditorView, pos: number) =>
   });
 }
 
-function imageOf(state: EditorState, node: SyntaxNode): { url: string; alt: string } {
+/** A link's or an image's address, and its text. */
+function linkOf(state: EditorState, node: SyntaxNode): { url: string; alt: string } {
   const urlNode = children(node, "URL")[0];
   const lm = children(node, "LinkMark");
   return {
@@ -458,19 +456,24 @@ function imageOf(state: EditorState, node: SyntaxNode): { url: string; alt: stri
   };
 }
 
-/** Each attachment's image (or file card) sits below the line its source is
+/** An attachment changed (an upload finished): its card says so. */
+export const attachmentsChanged = StateEffect.define<null>();
+
+/** Each attachment's image or file card sits below the line its source is
  *  on, whether the source shows or not, so showing it moves nothing. A block
  *  between lines comes from a field, not a plugin. */
-function imageBlocks(ctx: WidgetContext): Extension {
+function attachments(ctx: WidgetContext): Extension {
   const build = (state: EditorState) => {
     const out: Ranged<Decoration>[] = [];
     syntaxTree(state).iterate({
       enter: (ref) => {
         if (ref.name === "Table") return false;
-        if (ref.name !== "Image") return;
-        const { url, alt } = imageOf(state, ref.node);
+        if (ref.name !== "Image" && ref.name !== "Link") return;
+        const { url, alt } = linkOf(state, ref.node);
         if (!url.startsWith("attachment:")) return false;
-        const widget = new ImageBlockWidget(new ImageWidget(url, alt, ctx));
+        const shown =
+          ref.name === "Image" ? new ImageWidget(url, alt, ctx) : new FileWidget(url, alt, ctx);
+        const widget = new AttachmentWidget(shown);
         out.push(
           Decoration.widget({ widget, block: true, side: 1 }).range(state.doc.lineAt(ref.to).to),
         );
@@ -482,7 +485,11 @@ function imageBlocks(ctx: WidgetContext): Extension {
   return StateField.define<DecorationSet>({
     create: build,
     update: (deco, tr) =>
-      tr.docChanged || syntaxTree(tr.startState) !== syntaxTree(tr.state) ? build(tr.state) : deco,
+      tr.docChanged ||
+      syntaxTree(tr.startState) !== syntaxTree(tr.state) ||
+      tr.effects.some((e) => e.is(attachmentsChanged))
+        ? build(tr.state)
+        : deco,
     provide: (f) => EditorView.decorations.from(f),
   });
 }
@@ -490,7 +497,7 @@ function imageBlocks(ctx: WidgetContext): Extension {
 export function rendered(ctx: WidgetContext): Extension {
   return [
     previewPlugin(ctx),
-    imageBlocks(ctx),
+    attachments(ctx),
     tables(),
     caretStops(),
     EditorView.editorAttributes.of({ class: "cm-md-rendered" }),
