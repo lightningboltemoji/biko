@@ -24,18 +24,15 @@ To click through as an agent, drive Playwright from the host (it's installed in 
 
 ## macOS, in the VM
 
-Drive the Mac app in the Tart VM with the `macos-vm-testing` skill (`vmt`), never on the host, where synthetic input lands in the user's session.
+Drive the Mac app in the Tart VM with the `tart-vm` skill, never on the host, where synthetic input lands in the user's session.
 
-- `tart list` and use the running VM. If none is running, ask; don't start one. Run `vmt setup <vm>` after each guest boot.
-- `make app` (`CONFIG=release` when timing matters), quit the old copy, then `vmt push <vm> apple/build/bikō.app` and `vmt sh <vm> 'open -n /tmp/vmt/bikō.app'`.
-- Address the app as `bikō`: `drive press bikō "Sign in"`, `vmt run <vm> drive quit bikō`.
-- `biko://` links, which the share extension opens, reach only an app in the guest's `/Applications`, so copy it there to test them: `vmt sh <vm> 'ditto /tmp/vmt/bikō.app /Applications/bikō.app'`.
-- Each new build makes the guest's keychain ask for its password, which is `admin`.
+- `make app` (`CONFIG=release` when timing matters), `rsync` `apple/build/bikō.app` to the guest's `/Applications/`, and `drive launch /Applications/bikō.app`. That quits the old copy and answers the keychain and unlock prompts each new build brings, so never type the password yourself.
+- `biko://` links, which the share extension opens, reach only an app in `/Applications`.
 
 Where the notes live:
 
 - **This Mac** at sign-in needs no server: quickest for Mac-only flows.
-- **A server on the host**, for sync and for the Mac app against the web app: `make serve BIND=192.168.64.1:8080`. The host's browser uses localhost:5173 as usual, and the Mac app in the guest signs in to `http://192.168.64.1:8080`. That address is the host as the guest sees it, and exists only while a VM is running.
-- **Safari in the guest** needs a secure context (the app uses `crypto.subtle`), so it must load from the guest's own localhost: `make server`, push `rust/target/release/biko-server`, `vmt start <vm> biko '/tmp/vmt/biko-server serve --data /tmp/vmt/data --bind 127.0.0.1:8080 --open-signup'`, then `vmt sh <vm> 'open -a Safari http://localhost:8080'`.
+- **A server on the host**, for sync and for the Mac app against the web app: `make serve`. The host's browser uses localhost:5173 as usual. Open the guest's ssh with `-R 8080:localhost:8080` and leave it running, and the Mac app in the guest signs in to `http://localhost:8080`.
+- **Safari in the guest** needs a secure context (the app uses `crypto.subtle`), so it must load from the guest's own localhost: `make server`, run `rust/target/release/biko-server serve --data tmp/vm-server --bind 127.0.0.1:8080 --open-signup` on the host, and open the guest's ssh with `-R 8080:localhost:8080`. Then `open -a Safari http://localhost:8080` in the guest.
 
 Editor layout bugs often reproduce faster offscreen: a throwaway XCTest in `apple/Tests/BikoKitTests/` that lays out the text view and writes a PNG. Delete it before committing.
