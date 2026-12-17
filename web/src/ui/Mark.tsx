@@ -1,5 +1,6 @@
-// apple/scripts/make-icon.py draws the app icon and favicon.svg from the same
-// geometry on the same 1024 grid, so a change here belongs there too.
+// apple/scripts/make-icon.py draws favicon.svg from the same geometry on the
+// same 1024 grid, and the app icon from it with a heavier ※, so a change here
+// belongs there too.
 
 import { useId } from "react";
 
