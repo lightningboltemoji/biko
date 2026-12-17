@@ -163,6 +163,9 @@ final class MarkdownTests: XCTestCase {
         let d = (nested as NSString).range(of: "d").location
         let quoted = textX(nested, caret: nil, at: d)
         XCTAssertEqual(textX(nested, caret: d - 4, at: d), quoted, accuracy: 0.5)
+        // A heading's #s hang in a quote too.
+        let heading = "> ## e"
+        XCTAssertEqual(textX(heading, caret: 5, at: 5), textX(heading, caret: nil, at: 5), accuracy: 0.5, heading)
     }
 
     func testBareURLsAreLinks() {
@@ -571,8 +574,8 @@ final class MarkdownTests: XCTestCase {
 
     /// Down and Up through every kind of block move only the caret: each step
     /// goes a line further, the caret fits the line it's on, and whatever
-    /// shows as it passes (markers, fences, a rule, an attachment's source)
-    /// moves nothing else.
+    /// shows as it passes (markers, fences, a rule, an attachment's source,
+    /// the markers that are all an empty line has) moves nothing else.
     /// Tables are left out: Up and Down go into their cells (TableEditor).
     @MainActor
     func testWalkingANoteMovesOnlyTheCaret() throws {
@@ -596,7 +599,7 @@ final class MarkdownTests: XCTestCase {
         let tcm = try XCTUnwrap(tlm.textContentManager)
         tv.string = [
             "# Title", "", "Para with **bold** and `code` and a [link](https://example.com).", "", "## Two", "",
-            "- one", "- two", "  - nested", "- [ ] task", "", "> a quote", "> goes on", "",
+            "- one", "- two", "  - nested", "- [ ] task", "- ", "", "> a quote", ">", "> goes on", "", "##", "",
             "```js", "let x = 1", "```", "", "    indented", "", "---", "", "after", "",
             "![pic](attachment:AAAAAAAAAAAAAAAAAAAAAA)", "", "![alt](https://example.com/x.png)", "",
             "[file.pdf](attachment:BBBBBBBBBBBBBBBBBBBBBB)", "", "",
@@ -645,8 +648,16 @@ final class MarkdownTests: XCTestCase {
                 XCTAssertTrue(here.minY >= box.minY - 0.5 && here.maxY <= box.maxY + 0.5, "the caret fits its line, \(where_)")
                 last = here
             }
-            XCTAssertEqual(steps, 30, "every line, \(down ? "down" : "up")")
+            XCTAssertEqual(steps, 34, "every line, \(down ? "down" : "up")")
         }
+
+        // A click past an empty item lands after its marker, where typing fills it.
+        let empty = text.range(of: "\n- \n").location + 1
+        let click = tlm.textSelectionNavigation.textSelections(
+            interactingAt: CGPoint(x: Console.hang + 300, y: try caret(at: empty).midY), inContainerAt: tlm.documentRange.location,
+            anchors: [], modifiers: [], selecting: false, bounds: .zero)
+        let landed = try XCTUnwrap(click.first?.textRanges.first?.location)
+        XCTAssertEqual(tcm.offset(from: tcm.documentRange.location, to: landed), empty + 2)
     }
 
     /// A click beside a link, or below one that ends the note, isn't on it.

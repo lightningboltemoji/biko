@@ -250,23 +250,34 @@ public enum Styler {
         func grey(_ a: Int, _ b: Int) {
             add(a, b, [.foregroundColor: Palette.marker, .font: fonts.monospace(13)])
         }
+        /// A heading's lines, by their start: how they're set, for a heading
+        /// in a quote or a list, whose block restyles its paragraph.
+        var headingLines: [Int: (font: NSFont, line: CGFloat, before: CGFloat, after: CGFloat, lead: CGFloat)] = [:]
         /// While they show, a heading's markers hang in the gutter, so the
         /// title never moves.
         func headingStyle(_ s: Span, showMarks: Bool) {
             let level = min(max(s.level ?? 1, 1), 6)
             let size = Console.headingSizes[level]
             let (font, kern, line) = Styler.headingType(level, .rendered, fonts: fonts)
-            let p = paragraph(line: line, font: font, before: Console.headingBefore[level], after: level == 1 ? 6 : 2)
-            let lead = s.marks.first { $0.count == 2 && $0[0] == s.from }
-            if showMarks, let m = lead {
-                let mark = NSAttributedString(string: text.substring(with: r(m[0], m[1])), attributes: [
+            let before = Console.headingBefore[level], after: CGFloat = level == 1 ? 6 : 2
+            let p = paragraph(line: line, font: font, before: before, after: after)
+            var leadWidth: CGFloat = 0
+            if showMarks, let m = s.marks.first(where: { $0.count == 2 && $0[0] == s.from }) {
+                leadWidth = NSAttributedString(string: text.substring(with: r(m[0], m[1])), attributes: [
                     .font: fonts.text(size, weight: 500),
                     .kern: kern,
-                ])
-                p.firstLineHeadIndent = max(0, Console.hang - mark.size().width)
+                ]).size().width
+                p.firstLineHeadIndent = max(0, Console.hang - leadWidth)
             }
             // The whole line, its newline too, so it has one font and one offset.
             let end = max(s.to, NSMaxRange(text.lineRange(for: NSRange(location: min(s.from, max(0, text.length - 1)), length: 0))))
+            var pos = s.from
+            while pos < min(end, text.length) {
+                let l = text.lineRange(for: NSRange(location: pos, length: 0))
+                guard NSMaxRange(l) > pos else { break }
+                headingLines[l.location] = (font, line, before, after, pos == s.from ? leadWidth : 0)
+                pos = NSMaxRange(l)
+            }
             add(s.from, min(end, text.length), [
                 .font: font,
                 .kern: kern,
@@ -366,10 +377,13 @@ public enum Styler {
             if let size { attrs[.font] = fonts.text(size) }
             out.runs.append((r(a, b), attrs))
         }
+        /// What `hide` has shrunk and nothing has sized again.
+        var shrunk = IndexSet()
         func hide(_ a: Int, _ b: Int) {
             guard b > a else { return }
             out.hidden.append(r(a, b))
             out.runs.append((r(a, b), [.font: NSFont.systemFont(ofSize: 0.01), .foregroundColor: NSColor.clear, .bikoHidden: true, .kern: 0]))
+            shrunk.insert(integersIn: a..<b)
         }
         func textStart(_ line: Int, _ pos: Int) {
             out.textStarts[line] = max(out.textStarts[line] ?? line, pos)
@@ -378,11 +392,11 @@ public enum Styler {
             (s as NSString).size(withAttributes: [.font: font]).width
         }
         /// A line of nothing but glyphs smaller than the body's is laid out
-        /// taller (see `paragraph(line:font:)`), and an attachment's line may
-        /// have only its hidden source: its first character keeps the body's
-        /// size, unseen, kerned back by its width.
+        /// taller (see `paragraph(line:font:)`): its first character keeps
+        /// the body's size, unseen, kerned back by its width.
         func bodySized(_ at: Int, kern: CGFloat = 0) {
             add(at, at + 1, [.font: bodyFont, .kern: kern - width(text.substring(with: r(at, at + 1)), bodyFont)])
+            shrunk.remove(at)
         }
         /// Where a line's quote marks end, so a list item inside a quote
         /// hides only its own indentation.
@@ -479,7 +493,6 @@ public enum Styler {
                     block(at: s.from).file = (url, text.substring(with: r(m[1], s.marks.last?.first ?? s.to)))
                     if !touches(selection, s.from, s.to) {
                         hide(s.from, s.to)
-                        bodySized(s.from)
                         continue
                     }
                 }
@@ -508,7 +521,6 @@ public enum Styler {
                         add(s.from, s.to, [.foregroundColor: Palette.muted])
                     } else {
                         hide(s.from, s.to)
-                        bodySized(s.from)
                     }
                 } else if shown {
                     add(s.from, s.to, [.foregroundColor: Palette.muted])
@@ -594,7 +606,10 @@ public enum Styler {
                     for start in ownFences {
                         out.runs.append((text.lineRange(for: NSRange(location: start, length: 0)), [.paragraphStyle: paragraph(line: Console.codePadding), .baselineOffset: 0]))
                     }
-                    for m in fences { add(m[0], m[1], [.font: codeFont]) }
+                    for m in fences {
+                        add(m[0], m[1], [.font: codeFont])
+                        shrunk.remove(integersIn: m[0]..<m[1])
+                    }
                 }
             case "rule":
                 if !touches(selection, s.from, s.to) {
@@ -633,6 +648,25 @@ public enum Styler {
             }
         }
 
+        // A line of nothing but hidden markers (an empty list item, quote
+        // line or heading; an attachment's source) has no glyph to take back
+        // the room `paragraph(line:font:)` leaves for its font's descent, so
+        // its block sets it without. A glyph kept full-sized, as `bodySized`
+        // does, would take a click past the line's end into its markers.
+        var bare: Set<Int> = []
+        var pos = 0
+        while pos < text.length {
+            let line = text.lineRange(for: NSRange(location: pos, length: 0))
+            guard NSMaxRange(line) > pos else { break }
+            var end = NSMaxRange(line)
+            while end > line.location, [10, 13].contains(text.character(at: end - 1)) { end -= 1 }
+            if end > line.location, shrunk.contains(integersIn: line.location..<end) {
+                bare.insert(line.location)
+                _ = block(at: line.location)
+            }
+            pos = NSMaxRange(line)
+        }
+
         // A grid's source hides after everything else, so the styles of
         // what's in its cells don't show through.
         for g in out.grids {
@@ -663,8 +697,11 @@ public enum Styler {
                 p.tailIndent -= Console.codeInset
                 // The language sits at the end of the first line, which wraps short of it.
                 if let lang = b.lang { p.tailIndent -= codeLabel(lang).size().width + Console.codeInset }
+            } else if let h = headingLines[start] {
+                p = paragraph(line: h.line, font: bare.contains(start) ? nil : h.font, before: h.before, after: h.after, indent: b.indent)
+                b.lead += h.lead
             } else {
-                p = paragraph(line: Console.line, font: bodyFont, indent: b.indent)
+                p = paragraph(line: Console.line, font: bare.contains(start) ? nil : bodyFont, indent: b.indent)
             }
             // The text starts past the list's marker columns; what shows
             // before it on the first line hangs left of that.

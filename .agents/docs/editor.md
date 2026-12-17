@@ -22,6 +22,7 @@ When markers appear, the text they belong to stays where it was, and so does eve
 - A code block's fences show together, each in the padding it is while folded.
 - A rule shows its `---` on the line it's drawn on.
 - An attachment's image or file card sits below its line, which its source shows on; an image that isn't loaded is a box that fits its line.
+- A line of nothing but markers (an empty item, quote line or heading) is as tall as one with text, its markers shown or hidden.
 - Inline markers (`**`, backticks, link brackets) are the exception: they push their line's text aside.
 
 ## Tables

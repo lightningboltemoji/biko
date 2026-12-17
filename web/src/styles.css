@@ -1278,6 +1278,10 @@ body {
 .cm-md-rendered .cm-md-h {
   color: var(--head);
   font-weight: 600;
+  /* Its #s are out of the flow, and may be all its line has: it's still a
+     line tall inside its padding. */
+  box-sizing: content-box;
+  min-height: 1lh;
 }
 .cm-md-rendered .cm-md-h1 {
   font-size: 30px;
